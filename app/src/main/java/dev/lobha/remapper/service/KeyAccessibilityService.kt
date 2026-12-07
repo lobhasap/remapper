@@ -4,12 +4,10 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.app.KeyguardManager
-import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
@@ -23,11 +21,13 @@ import dev.lobha.remapper.Events
 import dev.lobha.remapper.KeyInfo
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.action.ActionRunner
+import dev.lobha.remapper.action.CameraKey
 import dev.lobha.remapper.action.CameraShutter
 import dev.lobha.remapper.action.GlobalAction
 import dev.lobha.remapper.action.Haptics
 import dev.lobha.remapper.action.KeyActions
 import dev.lobha.remapper.action.ScreenshotSaver
+import dev.lobha.remapper.action.discoverCameraPackages
 
 /**
  * Owns the Essential Key.
@@ -40,7 +40,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     private val handler = Handler(Looper.getMainLooper())
 
     private lateinit var press: PressResolver
-    private var foregroundPackage: String? = null
+    private lateinit var cameraKey: CameraKey
 
     /** Runs the press machine forward when a deadline passes. */
     private val tick = object : Runnable {
@@ -50,32 +50,16 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         }
     }
 
-    /** Packages that act as a camera: known ones plus whatever handles a camera intent. */
-    private val cameraPackages: Set<String> by lazy {
-        val found = mutableSetOf(
-            "com.nothing.camera",
-            "com.android.camera",
-            "com.android.camera2",
-            "com.google.android.GoogleCamera",
-            "com.sec.android.app.camera",
-        )
-        listOf(
-            MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA,
-            MediaStore.INTENT_ACTION_VIDEO_CAMERA,
-            MediaStore.ACTION_IMAGE_CAPTURE,
-        ).forEach { action ->
-            packageManager.queryIntentActivities(Intent(action), 0).forEach {
-                found += it.activityInfo.packageName
-            }
-        }
-        found
-    }
-
     override fun onCreate() {
         super.onCreate()
         instance = this
         val config = Config(this)
         press = PressResolver(config.longPressMs.toLong(), config.multiPressMs.toLong())
+        cameraKey = CameraKey(
+            cameraPackages = discoverCameraPackages(packageManager),
+            windowPackage = { rootInActiveWindow?.packageName?.toString() },
+            tapShutter = { CameraShutter.tap(this) },
+        )
     }
 
     override fun onServiceConnected() {
@@ -117,19 +101,16 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
 
         // In a camera app the key becomes a shutter: tap the on-screen button for
         // apps that ignore the hardware key entirely (the Nothing camera does).
-        if (config.cameraShutterMode) {
-            val pkg = rootInActiveWindow?.packageName?.toString() ?: foregroundPackage
-            if (pkg != null && pkg in cameraPackages) {
-                press.reset()
-                handler.removeCallbacks(tick)
-                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                    val handled = CameraShutter.tap(this)
-                    Log.i(TAG, "camera shutter in $pkg handled=$handled")
-                    if (handled) Events.publishTrigger("Camera shutter")
-                }
-                // Own the key completely here, so no mapped shortcut fires over the camera.
-                return true
+        if (config.cameraShutterMode && cameraKey.isCameraInFront()) {
+            press.reset()
+            handler.removeCallbacks(tick)
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val handled = cameraKey.tap()
+                Log.i(TAG, "camera shutter handled=$handled")
+                if (handled) Events.publishTrigger("Camera shutter")
             }
+            // Own the key completely here, so no mapped shortcut fires over the camera.
+            return true
         }
 
         when (event.action) {
@@ -151,7 +132,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            e.packageName?.let { foregroundPackage = it.toString() }
+            e.packageName?.let { cameraKey.onForeground(it.toString()) }
         }
     }
 
