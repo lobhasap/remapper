@@ -27,26 +27,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -55,7 +49,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -838,7 +831,6 @@ private fun StatusDot(on: Boolean) {
 
 // --------------------------------------------------------------------------- pickers
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ActionSheet(
     trigger: Trigger,
@@ -846,145 +838,73 @@ private fun ActionSheet(
     onDismiss: () -> Unit,
     onPick: (ActionType) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            Text(
-                trigger.label,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.4).sp,
-            )
-            Text(
-                trigger.hint,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(14.dp))
-            SheetSearch(query = query, placeholder = "Search actions", onQuery = { query = it })
-            Spacer(Modifier.height(6.dp))
-            Column(
-                Modifier
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                ActionType.categories.forEach { category ->
-                    val entries = ActionType.entries
-                        .filter { it.category == category }
-                        .filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }
-                    if (entries.isEmpty()) return@forEach
+    PickerSheet(
+        title = trigger.label,
+        subtitle = trigger.hint,
+        placeholder = "Search actions",
+        groups = ActionType.categories.map { category ->
+            PickerGroup(category, ActionType.entries.filter { it.category == category })
+        },
+        searchText = { it.label },
+        onDismiss = onDismiss,
+        onPick = onPick,
+    ) { type ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(type.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            if (type == current.type) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        category.uppercase(),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.4.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp),
+                        "✓",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 11.sp,
                     )
-                    entries.forEach { type ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onPick(type) }
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(type.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            if (type == current.type) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .background(
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                            CircleShape,
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        "✓",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontSize = 11.sp,
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppSheet(
     apps: List<AppEntry>,
     onDismiss: () -> Unit,
     onPick: (AppEntry) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val filtered = remember(query, apps) {
-        if (query.isBlank()) apps else apps.filter { it.label.contains(query, ignoreCase = true) }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
+    PickerSheet(
+        title = "Open an app",
+        placeholder = "Search apps",
+        groups = listOf(PickerGroup(null, apps)),
+        searchText = { it.label },
+        onDismiss = onDismiss,
+        onPick = onPick,
+    ) { app ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(app.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
             Text(
-                "Open an app",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.4).sp,
+                "›",
+                fontSize = 15.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(14.dp))
-            SheetSearch(query = query, placeholder = "Search apps", onQuery = { query = it })
-            Spacer(Modifier.height(6.dp))
-            LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                items(filtered, key = { it.pkg }) { app ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onPick(app) }
-                            .padding(vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(app.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            "›",
-                            fontSize = 15.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
         }
     }
-}
-
-@Composable
-private fun SheetSearch(query: String, placeholder: String, onQuery: (String) -> Unit) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQuery,
-        singleLine = true,
-        placeholder = { Text(placeholder, fontSize = 13.sp) },
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
 }
 
 // --------------------------------------------------------------------------- helpers
