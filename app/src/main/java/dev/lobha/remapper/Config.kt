@@ -1,0 +1,165 @@
+package dev.lobha.remapper
+
+import android.content.Context
+import org.json.JSONObject
+
+/** Everything a trigger can do. Keep the enum stable: it is persisted by name. */
+enum class ActionType(val label: String) {
+    NONE("Do nothing"),
+    TORCH("Toggle flashlight"),
+    CAMERA("Open camera"),
+    SCREENSHOT("Take screenshot"),
+    PLAY_PAUSE("Play / pause"),
+    NEXT_TRACK("Next track"),
+    PREV_TRACK("Previous track"),
+    VIBRATE("Toggle vibrate"),
+    HOME("Go home"),
+    BACK("Back"),
+    RECENTS("Recent apps"),
+    OPEN_APP("Open an app"),
+}
+
+data class ActionSpec(
+    val type: ActionType = ActionType.NONE,
+    val arg: String = "",
+    val label: String = "",
+) {
+    val display: String
+        get() = when {
+            type == ActionType.OPEN_APP && label.isNotBlank() -> label
+            else -> type.label
+        }
+}
+
+/** A trigger is one gesture on the Essential Key, or one motion gesture. */
+enum class Trigger(
+    val id: String,
+    val label: String,
+    val group: String,
+    val hint: String,
+) {
+    KEY_SINGLE("key.single", "Single press", "Essential Key", "One tap"),
+    KEY_DOUBLE("key.double", "Double press", "Essential Key", "Two taps"),
+    KEY_TRIPLE("key.triple", "Triple press", "Essential Key", "Three taps"),
+    KEY_LONG("key.long", "Long press", "Essential Key", "Hold for a moment"),
+    GESTURE_CHOP("gesture.chop", "Chop chop", "Motion", "Two quick shakes, Moto style"),
+    GESTURE_TWIST("gesture.twist", "Twist", "Motion", "One quick wrist twist"),
+    GESTURE_FLIP("gesture.flip", "Flip face down", "Motion", "Screen down and hold");
+
+    companion object {
+        fun keyTriggers() = entries.filter { it.group == "Essential Key" }
+        fun motionTriggers() = entries.filter { it.group == "Motion" }
+    }
+}
+
+/**
+ * Small persisted settings store. Deliberately dependency-free: one SharedPreferences
+ * file, actions serialised as JSON, two entries per gesture.
+ */
+class Config(context: Context) {
+
+    private val prefs = context.applicationContext
+        .getSharedPreferences("remapper", Context.MODE_PRIVATE)
+
+    var enabled: Boolean
+        get() = prefs.getBoolean("enabled", true)
+        set(value) = prefs.edit().putBoolean("enabled", value).apply()
+
+    /** When true, the accessibility service swallows the key so Nothing OS never sees it. */
+    var consumeKey: Boolean
+        get() = prefs.getBoolean("consume_key", true)
+        set(value) = prefs.edit().putBoolean("consume_key", value).apply()
+
+    var haptics: Boolean
+        get() = prefs.getBoolean("haptics", true)
+        set(value) = prefs.edit().putBoolean("haptics", value).apply()
+
+    var scanCode: Int
+        get() = prefs.getInt("scan_code", DEFAULT_SCAN_CODE)
+        set(value) = prefs.edit().putInt("scan_code", value).apply()
+
+    var deviceId: Int
+        get() = prefs.getInt("device_id", 0)
+        set(value) = prefs.edit().putInt("device_id", value).apply()
+
+    var longPressMs: Int
+        get() = prefs.getInt("long_press_ms", 450)
+        set(value) = prefs.edit().putInt("long_press_ms", value).apply()
+
+    var multiPressMs: Int
+        get() = prefs.getInt("multi_press_ms", 320)
+        set(value) = prefs.edit().putInt("multi_press_ms", value).apply()
+
+    var gesturesEnabled: Boolean
+        get() = prefs.getBoolean("gestures_enabled", false)
+        set(value) = prefs.edit().putBoolean("gestures_enabled", value).apply()
+
+    var chopSensitivity: Float
+        get() = prefs.getFloat("chop_sensitivity", 1f)
+        set(value) = prefs.edit().putFloat("chop_sensitivity", value).apply()
+
+    var twistSensitivity: Float
+        get() = prefs.getFloat("twist_sensitivity", 1f)
+        set(value) = prefs.edit().putFloat("twist_sensitivity", value).apply()
+
+    /** Arms "press the key now so the app can learn its scan code". Expires after 20s. */
+    var learning: Boolean
+        get() = prefs.getBoolean("learning", false) &&
+            System.currentTimeMillis() - prefs.getLong("learning_at", 0L) < 20_000L
+        set(value) {
+            prefs.edit()
+                .putBoolean("learning", value)
+                .putLong("learning_at", System.currentTimeMillis())
+                .apply()
+        }
+
+    fun actionFor(trigger: Trigger): ActionSpec {
+        val fallback = defaults[trigger] ?: ActionSpec()
+        val raw = prefs.getString(KEY_ACTIONS, null) ?: return fallback
+        return try {
+            val obj = JSONObject(raw).optJSONObject(trigger.id) ?: return fallback
+            val type = ActionType.entries
+                .firstOrNull { it.name == obj.optString("type") } ?: return fallback
+            ActionSpec(type, obj.optString("arg"), obj.optString("label"))
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+
+    fun setAction(trigger: Trigger, spec: ActionSpec) {
+        val root = try {
+            JSONObject(prefs.getString(KEY_ACTIONS, "{}") ?: "{}")
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        root.put(
+            trigger.id,
+            JSONObject()
+                .put("type", spec.type.name)
+                .put("arg", spec.arg)
+                .put("label", spec.label),
+        )
+        prefs.edit().putString(KEY_ACTIONS, root.toString()).apply()
+    }
+
+    fun resetActions() {
+        prefs.edit().remove(KEY_ACTIONS).apply()
+    }
+
+    companion object {
+        private const val KEY_ACTIONS = "actions"
+
+        /** Nothing Phone (3) / (3a) Essential Key: KeyEvent.KEYCODE_UNKNOWN + scanCode 250. */
+        const val DEFAULT_SCAN_CODE = 250
+
+        private val defaults = mapOf(
+            Trigger.KEY_SINGLE to ActionSpec(ActionType.NONE),
+            Trigger.KEY_DOUBLE to ActionSpec(ActionType.TORCH),
+            Trigger.KEY_TRIPLE to ActionSpec(ActionType.NONE),
+            Trigger.KEY_LONG to ActionSpec(ActionType.SCREENSHOT),
+            Trigger.GESTURE_CHOP to ActionSpec(ActionType.TORCH),
+            Trigger.GESTURE_TWIST to ActionSpec(ActionType.CAMERA),
+            Trigger.GESTURE_FLIP to ActionSpec(ActionType.VIBRATE),
+        )
+    }
+}

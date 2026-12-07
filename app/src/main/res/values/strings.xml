@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Remapper</string>
+    <string name="accessibility_label">Remapper Essential Key</string>
+    <string name="accessibility_description">Listens for the Nothing Essential Key and turns single, double, triple and long presses into the shortcuts you choose. It does not read screen content.</string>
+</resources>
