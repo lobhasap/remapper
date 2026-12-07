@@ -1,7 +1,5 @@
 # Remapper
 
-[![Build](https://github.com/lobhasap/remapper/actions/workflows/android.yml/badge.svg)](https://github.com/lobhasap/remapper/actions/workflows/android.yml)
-
 A small, no-root Android app for the **Nothing Phone (3)** that takes over the **Essential Key** and adds **Moto-style motion gestures** (chop-chop, twist, flip face-down) on top. Both feed one mapping table: any trigger can run any action.
 
 ```
