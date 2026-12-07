@@ -1,0 +1,132 @@
+package dev.lobha.remapper.ui
+
+import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.Trigger
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Everything the screen shows about the user's settings, in one snapshot. */
+data class Settings(
+    val consumeKey: Boolean,
+    val cameraShutter: Boolean,
+    val gesturesEnabled: Boolean,
+    val onlyWhenUnlocked: Boolean,
+    val hapticStrength: Int,
+    val chopSensitivity: Float,
+    val twistSensitivity: Float,
+)
+
+/**
+ * Where settings live. One adapter on the phone (SharedPreferences), one in
+ * memory for tests. Deliberately has no Android types in its interface.
+ */
+interface SettingsStore {
+    fun load(): Settings
+    fun save(settings: Settings)
+    fun scanCode(): Int
+    var learning: Boolean
+    fun actionFor(trigger: Trigger): ActionSpec
+    fun setAction(trigger: Trigger, spec: ActionSpec)
+    fun resetActions()
+}
+
+/** The sensor service behind the gesture toggle. */
+interface GestureControl {
+    val running: StateFlow<Boolean>
+    fun start()
+    fun stop()
+    fun updateSensitivity(chop: Float, twist: Float)
+}
+
+/**
+ * Single source of truth for the screen: the settings snapshot, the action map,
+ * learning mode, the key's scan code and the live gesture status.
+ *
+ * The interface is a handful of setters and one refresh; persistence and service
+ * calls happen behind it, so the whole screen can run on the JVM with fakes.
+ */
+class RemapperState(
+    private val store: SettingsStore,
+    private val gestures: GestureControl,
+    private val accessibilityEnabled: () -> Boolean,
+) {
+    private val _settings = MutableStateFlow(store.load())
+    val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    private val _actions = MutableStateFlow(Trigger.entries.associateWith(store::actionFor))
+    val actions: StateFlow<Map<Trigger, ActionSpec>> = _actions.asStateFlow()
+
+    private val _scanCode = MutableStateFlow(store.scanCode())
+    val scanCode: StateFlow<Int> = _scanCode.asStateFlow()
+
+    private val _learning = MutableStateFlow(store.learning)
+    val learning: StateFlow<Boolean> = _learning.asStateFlow()
+
+    private val _accessibilityOn = MutableStateFlow(accessibilityEnabled())
+    val accessibilityOn: StateFlow<Boolean> = _accessibilityOn.asStateFlow()
+
+    val gesturesRunning: StateFlow<Boolean> = gestures.running
+
+    /**
+     * Re-reads everything that can change while the app is in the background,
+     * and reconciles the gesture listener with the stored preference.
+     */
+    fun refresh() {
+        _settings.value = store.load()
+        _scanCode.value = store.scanCode()
+        _learning.value = store.learning
+        _accessibilityOn.value = accessibilityEnabled()
+
+        val current = _settings.value
+        when {
+            current.gesturesEnabled && !gestures.running.value -> gestures.start()
+            !current.gesturesEnabled && gestures.running.value -> gestures.stop()
+        }
+    }
+
+    fun setConsumeKey(value: Boolean) = update { it.copy(consumeKey = value) }
+
+    fun setCameraShutter(value: Boolean) = update { it.copy(cameraShutter = value) }
+
+    fun setGesturesEnabled(enabled: Boolean) {
+        update { it.copy(gesturesEnabled = enabled) }
+        if (enabled) gestures.start() else gestures.stop()
+    }
+
+    fun setOnlyWhenUnlocked(value: Boolean) = update { it.copy(onlyWhenUnlocked = value) }
+
+    fun setHapticStrength(value: Int) =
+        update { it.copy(hapticStrength = value.coerceIn(0, 3)) }
+
+    fun setChopSensitivity(value: Float) {
+        update { it.copy(chopSensitivity = value) }
+        gestures.updateSensitivity(value, _settings.value.twistSensitivity)
+    }
+
+    fun setTwistSensitivity(value: Float) {
+        update { it.copy(twistSensitivity = value) }
+        gestures.updateSensitivity(_settings.value.chopSensitivity, value)
+    }
+
+    fun setAction(trigger: Trigger, spec: ActionSpec) {
+        store.setAction(trigger, spec)
+        _actions.value = _actions.value + (trigger to spec)
+    }
+
+    fun resetActions() {
+        store.resetActions()
+        _actions.value = Trigger.entries.associateWith(store::actionFor)
+    }
+
+    fun startLearning() {
+        store.learning = true
+        _learning.value = true
+    }
+
+    private fun update(change: (Settings) -> Settings) {
+        val next = change(_settings.value)
+        _settings.value = next
+        store.save(next)
+    }
+}

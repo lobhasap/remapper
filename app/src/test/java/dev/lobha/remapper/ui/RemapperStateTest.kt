@@ -1,0 +1,230 @@
+package dev.lobha.remapper.ui
+
+import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.ActionType
+import dev.lobha.remapper.Trigger
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RemapperStateTest {
+
+    private fun settings(
+        consumeKey: Boolean = true,
+        cameraShutter: Boolean = true,
+        gesturesEnabled: Boolean = false,
+        onlyWhenUnlocked: Boolean = false,
+        hapticStrength: Int = 2,
+        chopSensitivity: Float = 1f,
+        twistSensitivity: Float = 1f,
+    ) = Settings(
+        consumeKey = consumeKey,
+        cameraShutter = cameraShutter,
+        gesturesEnabled = gesturesEnabled,
+        onlyWhenUnlocked = onlyWhenUnlocked,
+        hapticStrength = hapticStrength,
+        chopSensitivity = chopSensitivity,
+        twistSensitivity = twistSensitivity,
+    )
+
+    private class FakeStore(
+        var stored: Settings,
+        var scan: Int = 250,
+    ) : SettingsStore {
+        var saves = 0
+        val actions = mutableMapOf<Trigger, ActionSpec>(
+            Trigger.KEY_DOUBLE to ActionSpec(ActionType.TORCH),
+        )
+        override fun load(): Settings = stored
+        override fun save(settings: Settings) {
+            stored = settings
+            saves++
+        }
+
+        override fun scanCode(): Int = scan
+        override var learning: Boolean = false
+        override fun actionFor(trigger: Trigger): ActionSpec = actions[trigger] ?: ActionSpec()
+        override fun setAction(trigger: Trigger, spec: ActionSpec) {
+            actions[trigger] = spec
+        }
+
+        override fun resetActions() {
+            actions.clear()
+            actions[Trigger.KEY_DOUBLE] = ActionSpec(ActionType.TORCH)
+        }
+    }
+
+    private class FakeGestures : GestureControl {
+        override val running = MutableStateFlow(false)
+        var starts = 0
+        var stops = 0
+        var sensitivity: Pair<Float, Float>? = null
+        override fun start() {
+            starts++
+            running.value = true
+        }
+
+        override fun stop() {
+            stops++
+            running.value = false
+        }
+
+        override fun updateSensitivity(chop: Float, twist: Float) {
+            sensitivity = chop to twist
+        }
+    }
+
+    private fun state(
+        store: FakeStore = FakeStore(settings()),
+        gestures: FakeGestures = FakeGestures(),
+        accessibility: () -> Boolean = { true },
+    ) = RemapperState(store, gestures, accessibility) to gestures
+
+    @Test
+    fun loadsSettingsActionsAndScanCode() {
+        val store = FakeStore(settings(consumeKey = false), scan = 251)
+        val (state, _) = state(store)
+
+        assertFalse(state.settings.value.consumeKey)
+        assertEquals(251, state.scanCode.value)
+        assertEquals(ActionType.TORCH, state.actions.value[Trigger.KEY_DOUBLE]?.type)
+        assertTrue(state.accessibilityOn.value)
+    }
+
+    @Test
+    fun enablingGesturesPersistsAndStarts() {
+        val (state, gestures) = state()
+        state.setGesturesEnabled(true)
+
+        assertTrue(state.settings.value.gesturesEnabled)
+        assertEquals(1, gestures.starts)
+        assertTrue(gestures.running.value)
+    }
+
+    @Test
+    fun disablingGesturesPersistsAndStops() {
+        val (state, gestures) = state()
+        state.setGesturesEnabled(true)
+        state.setGesturesEnabled(false)
+
+        assertFalse(state.settings.value.gesturesEnabled)
+        assertEquals(1, gestures.stops)
+        assertFalse(gestures.running.value)
+    }
+
+    @Test
+    fun chopSensitivityPushesBothValues() {
+        val (state, gestures) = state()
+        state.setChopSensitivity(1.4f)
+
+        assertEquals(1.4f, state.settings.value.chopSensitivity)
+        assertEquals(1.4f to 1f, gestures.sensitivity)
+    }
+
+    @Test
+    fun twistSensitivityPushesBothValues() {
+        val (state, gestures) = state()
+        state.setTwistSensitivity(0.8f)
+
+        assertEquals(0.8f, state.settings.value.twistSensitivity)
+        assertEquals(1f to 0.8f, gestures.sensitivity)
+    }
+
+    @Test
+    fun hapticStrengthIsClamped() {
+        val (state, _) = state()
+        state.setHapticStrength(9)
+        assertEquals(3, state.settings.value.hapticStrength)
+        state.setHapticStrength(-2)
+        assertEquals(0, state.settings.value.hapticStrength)
+    }
+
+    @Test
+    fun setActionUpdatesSnapshotAndStore() {
+        val store = FakeStore(settings())
+        val (state, _) = state(store)
+        val spec = ActionSpec(ActionType.OPEN_APP, "com.example", "Example")
+
+        state.setAction(Trigger.KEY_SINGLE, spec)
+
+        assertEquals(spec, state.actions.value[Trigger.KEY_SINGLE])
+        assertEquals(spec, store.actions[Trigger.KEY_SINGLE])
+    }
+
+    @Test
+    fun resetActionsReloadsDefaults() {
+        val store = FakeStore(settings())
+        val (state, _) = state(store)
+        state.setAction(Trigger.KEY_SINGLE, ActionSpec(ActionType.CAMERA))
+
+        state.resetActions()
+
+        assertEquals(ActionSpec(), state.actions.value[Trigger.KEY_SINGLE])
+        assertEquals(ActionType.TORCH, state.actions.value[Trigger.KEY_DOUBLE]?.type)
+    }
+
+    @Test
+    fun refreshPicksUpExternalChanges() {
+        val store = FakeStore(settings())
+        var accessibility = false
+        val (state, _) = state(store, accessibility = { accessibility })
+
+        store.stored = settings(onlyWhenUnlocked = true, hapticStrength = 3)
+        store.scan = 260
+        store.learning = true
+        accessibility = true
+        state.refresh()
+
+        assertTrue(state.settings.value.onlyWhenUnlocked)
+        assertEquals(3, state.settings.value.hapticStrength)
+        assertEquals(260, state.scanCode.value)
+        assertTrue(state.learning.value)
+        assertTrue(state.accessibilityOn.value)
+    }
+
+    @Test
+    fun refreshStartsGesturesWhenEnabledButNotRunning() {
+        val store = FakeStore(settings(gesturesEnabled = true))
+        val (state, gestures) = state(store)
+
+        state.refresh()
+
+        assertEquals(1, gestures.starts)
+    }
+
+    @Test
+    fun refreshStopsGesturesWhenDisabledButRunning() {
+        val (state, gestures) = state()
+        gestures.running.value = true
+
+        state.refresh()
+
+        assertEquals(1, gestures.stops)
+        assertFalse(gestures.running.value)
+    }
+
+    @Test
+    fun savesNeverClobberTheLearnedScanCode() {
+        val store = FakeStore(settings(), scan = 250)
+        val (state, _) = state(store)
+
+        store.scan = 253 // the service learned a new code in the background
+        state.setConsumeKey(false)
+
+        // Settings has no scan code field, so a save cannot overwrite it.
+        assertEquals(253, store.scanCode())
+    }
+
+    @Test
+    fun startLearningPersistsAndFlipsSnapshot() {
+        val store = FakeStore(settings())
+        val (state, _) = state(store)
+
+        state.startLearning()
+
+        assertTrue(store.learning)
+        assertTrue(state.learning.value)
+    }
+}

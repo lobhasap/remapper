@@ -60,8 +60,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -89,7 +87,6 @@ import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.Trigger
-import dev.lobha.remapper.service.GestureService
 import dev.lobha.remapper.service.KeyAccessibilityService
 
 private const val ESSENTIAL_SPACE = "com.nothing.ntessentialspace"
@@ -98,34 +95,31 @@ private const val ESSENTIAL_RECORDER = "com.nothing.ntessentialrecorder"
 @Composable
 fun RemapperScreen() {
     val context = LocalContext.current
-    val config = remember { Config(context) }
+    val state = remember {
+        RemapperState(
+            store = ConfigSettingsStore(Config(context)),
+            gestures = AndroidGestureControl(context),
+            accessibilityEnabled = { KeyAccessibilityService.isEnabled(context) },
+        )
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     val clipboard = LocalClipboardManager.current
 
-    var accessibilityOn by remember { mutableStateOf(KeyAccessibilityService.isEnabled(context)) }
-    var gesturesOn by remember { mutableStateOf(config.gesturesEnabled) }
-    var consumeKey by remember { mutableStateOf(config.consumeKey) }
-    var cameraShutter by remember { mutableStateOf(config.cameraShutterMode) }
-    var onlyWhenUnlocked by remember { mutableStateOf(config.onlyWhenUnlocked) }
-    var hapticStrength by remember { mutableStateOf(config.hapticStrength) }
-    var chopSensitivity by remember { mutableFloatStateOf(config.chopSensitivity) }
-    var twistSensitivity by remember { mutableFloatStateOf(config.twistSensitivity) }
+    val settings by state.settings.collectAsState()
+    val actions by state.actions.collectAsState()
+    val accessibilityOn by state.accessibilityOn.collectAsState()
+    val gesturesRunning by state.gesturesRunning.collectAsState()
+    val learning by state.learning.collectAsState()
+    val scanCode by state.scanCode.collectAsState()
+    val lastTrigger by Events.lastTrigger.collectAsState()
+    val lastKey by Events.lastKey.collectAsState()
+
     var dndAccess by remember { mutableStateOf(hasDndAccess(context)) }
-    var learning by remember { mutableStateOf(config.learning) }
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
     var packages by remember { mutableStateOf(packageStates(context)) }
 
-    val actions = remember {
-        mutableStateMapOf<Trigger, ActionSpec>().also { map ->
-            Trigger.entries.forEach { map[it] = config.actionFor(it) }
-        }
-    }
     val apps = remember { loadApps(context) }
-
-    val lastTrigger by Events.lastTrigger.collectAsState()
-    val gesturesRunning by Events.gesturesRunning.collectAsState()
-    val lastKey by Events.lastKey.collectAsState()
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -134,28 +128,13 @@ fun RemapperScreen() {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                accessibilityOn = KeyAccessibilityService.isEnabled(context)
-                learning = config.learning
-                gesturesOn = config.gesturesEnabled
-                onlyWhenUnlocked = config.onlyWhenUnlocked
-                hapticStrength = config.hapticStrength
-                cameraShutter = config.cameraShutterMode
-                chopSensitivity = config.chopSensitivity
-                twistSensitivity = config.twistSensitivity
+                state.refresh()
                 dndAccess = hasDndAccess(context)
                 packages = packageStates(context)
-                if (config.gesturesEnabled && !GestureService.running) {
-                    GestureService.start(context)
-                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    fun applyAction(trigger: Trigger, spec: ActionSpec) {
-        actions[trigger] = spec
-        config.setAction(trigger, spec)
     }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -171,13 +150,13 @@ fun RemapperScreen() {
                 accessibilityOn = accessibilityOn,
                 gesturesRunning = gesturesRunning,
                 lastTrigger = lastTrigger,
-                scanCode = config.scanCode,
+                scanCode = scanCode,
             )
 
             SectionCard(
                 title = "Essential Key",
-                subtitle = "scanCode ${config.scanCode} · " +
-                    if (consumeKey) "app owns the press" else "Nothing OS also sees it",
+                subtitle = "scanCode $scanCode · " +
+                    if (settings.consumeKey) "app owns the press" else "Nothing OS also sees it",
             ) {
                 ServiceRow(
                     title = "Accessibility service",
@@ -192,19 +171,17 @@ fun RemapperScreen() {
                 SwitchRow(
                     title = "Capture the press",
                     subtitle = "Stop Nothing OS handling the key too",
-                    checked = consumeKey,
+                    checked = settings.consumeKey,
                 ) {
-                    consumeKey = it
-                    config.consumeKey = it
+                    state.setConsumeKey(it)
                 }
                 Divider()
                 SwitchRow(
                     title = "Camera shutter",
                     subtitle = "While a camera is open, the key takes the photo",
-                    checked = cameraShutter,
+                    checked = settings.cameraShutter,
                 ) {
-                    cameraShutter = it
-                    config.cameraShutterMode = it
+                    state.setCameraShutter(it)
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -226,47 +203,34 @@ fun RemapperScreen() {
                     title = "Gesture listener",
                     subtitle = when {
                         gesturesRunning -> "Listening for chop, twist and flip"
-                        gesturesOn -> "Starting…"
+                        settings.gesturesEnabled -> "Starting…"
                         else -> "Off"
                     },
-                    checked = gesturesOn,
+                    checked = settings.gesturesEnabled,
                 ) { checked ->
-                    gesturesOn = checked
-                    config.gesturesEnabled = checked
-                    if (checked) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            ) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        GestureService.start(context)
-                    } else {
-                        GestureService.stop(context)
+                    if (checked &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
+                    state.setGesturesEnabled(checked)
                 }
 
                 Spacer(Modifier.height(8.dp))
                 Divider()
                 SensitivitySlider(
                     label = "Chop sensitivity",
-                    value = chopSensitivity,
-                    onChange = {
-                        chopSensitivity = it
-                        config.chopSensitivity = it
-                        GestureService.updateSensitivity(it, twistSensitivity)
-                    },
+                    value = settings.chopSensitivity,
+                    onChange = state::setChopSensitivity,
                 )
                 SensitivitySlider(
                     label = "Twist sensitivity",
-                    value = twistSensitivity,
-                    onChange = {
-                        twistSensitivity = it
-                        config.twistSensitivity = it
-                        GestureService.updateSensitivity(chopSensitivity, it)
-                    },
+                    value = settings.twistSensitivity,
+                    onChange = state::setTwistSensitivity,
                 )
                 Text(
                     "Lower a slider if chop and twist get confused.",
@@ -297,11 +261,8 @@ fun RemapperScreen() {
                     listOf("Off" to 0, "Light" to 1, "Medium" to 2, "Strong" to 3)
                         .forEach { (label, value) ->
                             FilterChip(
-                                selected = hapticStrength == value,
-                                onClick = {
-                                    hapticStrength = value
-                                    config.hapticStrength = value
-                                },
+                                selected = settings.hapticStrength == value,
+                                onClick = { state.setHapticStrength(value) },
                                 label = { Text(label, fontSize = 12.sp) },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = FilterChipDefaults.filterChipColors(
@@ -316,10 +277,9 @@ fun RemapperScreen() {
                 SwitchRow(
                     title = "Ignore key when locked",
                     subtitle = "Blocks pocket presses — chop and twist still work",
-                    checked = onlyWhenUnlocked,
+                    checked = settings.onlyWhenUnlocked,
                 ) {
-                    onlyWhenUnlocked = it
-                    config.onlyWhenUnlocked = it
+                    state.setOnlyWhenUnlocked(it)
                 }
                 Divider()
                 ServiceRow(
@@ -372,10 +332,7 @@ fun RemapperScreen() {
                 }
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(
-                    onClick = {
-                        config.learning = true
-                        learning = true
-                    },
+                    onClick = state::startLearning,
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(if (learning) "Listening… press the key" else "Learn this key", fontSize = 12.sp)
@@ -437,10 +394,7 @@ fun RemapperScreen() {
                     subtitle = "Every trigger back to stock",
                     value = "RESET",
                     valueColor = MaterialTheme.colorScheme.primary,
-                    onClick = {
-                        config.resetActions()
-                        Trigger.entries.forEach { actions[it] = config.actionFor(it) }
-                    },
+                    onClick = state::resetActions,
                 )
             }
         }
@@ -456,7 +410,7 @@ fun RemapperScreen() {
                 if (type == ActionType.OPEN_APP) {
                     appPickerFor = triggerForSheet
                 } else {
-                    applyAction(triggerForSheet, ActionSpec(type))
+                    state.setAction(triggerForSheet, ActionSpec(type))
                 }
                 pendingTrigger = null
             },
@@ -469,7 +423,7 @@ fun RemapperScreen() {
             apps = apps,
             onDismiss = { appPickerFor = null },
             onPick = { app ->
-                applyAction(triggerForApp, ActionSpec(ActionType.OPEN_APP, app.pkg, app.label))
+                state.setAction(triggerForApp, ActionSpec(ActionType.OPEN_APP, app.pkg, app.label))
                 appPickerFor = null
             },
         )
