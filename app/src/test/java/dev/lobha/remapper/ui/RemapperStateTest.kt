@@ -61,17 +61,12 @@ class RemapperStateTest {
 
     private class FakeGestures : GestureControl {
         override val running = MutableStateFlow(false)
-        var starts = 0
-        var stops = 0
+        val syncs = mutableListOf<Boolean>()
         var sensitivity: Pair<Float, Float>? = null
-        override fun start() {
-            starts++
-            running.value = true
-        }
 
-        override fun stop() {
-            stops++
-            running.value = false
+        override fun sync(enabled: Boolean) {
+            syncs += enabled
+            running.value = enabled
         }
 
         override fun updateSensitivity(chop: Float, twist: Float) {
@@ -102,7 +97,7 @@ class RemapperStateTest {
         state.setGesturesEnabled(true)
 
         assertTrue(state.settings.value.gesturesEnabled)
-        assertEquals(1, gestures.starts)
+        assertEquals(listOf(true), gestures.syncs)
         assertTrue(gestures.running.value)
     }
 
@@ -113,7 +108,7 @@ class RemapperStateTest {
         state.setGesturesEnabled(false)
 
         assertFalse(state.settings.value.gesturesEnabled)
-        assertEquals(1, gestures.stops)
+        assertEquals(listOf(true, false), gestures.syncs)
         assertFalse(gestures.running.value)
     }
 
@@ -188,23 +183,23 @@ class RemapperStateTest {
     }
 
     @Test
-    fun refreshStartsGesturesWhenEnabledButNotRunning() {
+    fun refreshSyncsGesturesWithThePreference() {
         val store = FakeStore(settings(gesturesEnabled = true))
         val (state, gestures) = state(store)
 
         state.refresh()
 
-        assertEquals(1, gestures.starts)
+        assertEquals(listOf(true), gestures.syncs)
     }
 
     @Test
-    fun refreshStopsGesturesWhenDisabledButRunning() {
+    fun refreshStopsGesturesWhenThePreferenceIsOff() {
         val (state, gestures) = state()
         gestures.running.value = true
 
         state.refresh()
 
-        assertEquals(1, gestures.stops)
+        assertEquals(listOf(false), gestures.syncs)
         assertFalse(gestures.running.value)
     }
 

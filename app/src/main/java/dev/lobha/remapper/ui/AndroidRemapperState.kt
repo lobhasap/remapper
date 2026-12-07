@@ -5,6 +5,7 @@ import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.Trigger
+import dev.lobha.remapper.service.GestureLifecycle
 import dev.lobha.remapper.service.GestureService
 import kotlinx.coroutines.flow.StateFlow
 
@@ -53,9 +54,7 @@ class AndroidGestureControl(private val context: Context) : GestureControl {
 
     override val running: StateFlow<Boolean> = Events.gesturesRunning
 
-    override fun start() = GestureService.start(context)
-
-    override fun stop() = GestureService.stop(context)
+    override fun sync(enabled: Boolean) = GestureLifecycle.apply(context, enabled)
 
     override fun updateSensitivity(chop: Float, twist: Float) =
         GestureService.updateSensitivity(chop, twist)

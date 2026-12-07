@@ -35,8 +35,10 @@ interface SettingsStore {
 /** The sensor service behind the gesture toggle. */
 interface GestureControl {
     val running: StateFlow<Boolean>
-    fun start()
-    fun stop()
+
+    /** Starts or stops the listener so it matches [enabled]. */
+    fun sync(enabled: Boolean)
+
     fun updateSensitivity(chop: Float, twist: Float)
 }
 
@@ -80,10 +82,7 @@ class RemapperState(
         _accessibilityOn.value = accessibilityEnabled()
 
         val current = _settings.value
-        when {
-            current.gesturesEnabled && !gestures.running.value -> gestures.start()
-            !current.gesturesEnabled && gestures.running.value -> gestures.stop()
-        }
+        gestures.sync(current.gesturesEnabled)
     }
 
     fun setConsumeKey(value: Boolean) = update { it.copy(consumeKey = value) }
@@ -92,7 +91,7 @@ class RemapperState(
 
     fun setGesturesEnabled(enabled: Boolean) {
         update { it.copy(gesturesEnabled = enabled) }
-        if (enabled) gestures.start() else gestures.stop()
+        gestures.sync(enabled)
     }
 
     fun setOnlyWhenUnlocked(value: Boolean) = update { it.copy(onlyWhenUnlocked = value) }
