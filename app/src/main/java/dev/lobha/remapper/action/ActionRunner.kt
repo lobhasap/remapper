@@ -20,6 +20,7 @@ import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.service.KeyAccessibilityService
@@ -56,7 +57,8 @@ object ActionRunner {
                 ActionType.HOME -> global(context, service, AccessibilityService.GLOBAL_ACTION_HOME)
                 ActionType.BACK -> global(context, service, AccessibilityService.GLOBAL_ACTION_BACK)
                 ActionType.RECENTS -> global(context, service, AccessibilityService.GLOBAL_ACTION_RECENTS)
-                ActionType.OPEN_APP -> openApp(context, spec.arg)
+                ActionType.OPEN_APP ->
+                    openApp(context, (spec.params as? ActionParams.App)?.packageName.orEmpty())
             }
         } catch (t: Throwable) {
             Log.w(TAG, "Action ${spec.type} failed", t)

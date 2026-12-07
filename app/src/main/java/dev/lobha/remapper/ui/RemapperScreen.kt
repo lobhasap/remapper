@@ -82,10 +82,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
+import dev.lobha.remapper.Picker
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.KeyAccessibilityService
 
@@ -407,10 +409,9 @@ fun RemapperScreen() {
             current = actions[triggerForSheet] ?: ActionSpec(),
             onDismiss = { pendingTrigger = null },
             onPick = { type ->
-                if (type == ActionType.OPEN_APP) {
-                    appPickerFor = triggerForSheet
-                } else {
-                    state.setAction(triggerForSheet, ActionSpec(type))
+                when (type.picker) {
+                    Picker.APP -> appPickerFor = triggerForSheet
+                    Picker.NONE -> state.setAction(triggerForSheet, ActionSpec(type))
                 }
                 pendingTrigger = null
             },
@@ -423,7 +424,7 @@ fun RemapperScreen() {
             apps = apps,
             onDismiss = { appPickerFor = null },
             onPick = { app ->
-                state.setAction(triggerForApp, ActionSpec(ActionType.OPEN_APP, app.pkg, app.label))
+                state.setAction(triggerForApp, ActionSpec(ActionType.OPEN_APP, ActionParams.App(app.pkg, app.label)))
                 appPickerFor = null
             },
         )

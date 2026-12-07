@@ -1,5 +1,6 @@
 package dev.lobha.remapper.ui
 
+import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Trigger
@@ -145,7 +146,7 @@ class RemapperStateTest {
     fun setActionUpdatesSnapshotAndStore() {
         val store = FakeStore(settings())
         val (state, _) = state(store)
-        val spec = ActionSpec(ActionType.OPEN_APP, "com.example", "Example")
+        val spec = ActionSpec(ActionType.OPEN_APP, ActionParams.App("com.example", "Example"))
 
         state.setAction(Trigger.KEY_SINGLE, spec)
 

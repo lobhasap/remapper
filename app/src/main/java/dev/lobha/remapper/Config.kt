@@ -3,8 +3,11 @@ package dev.lobha.remapper
 import android.content.Context
 import org.json.JSONObject
 
+/** Which extra picker an action needs, if any. */
+enum class Picker { NONE, APP }
+
 /** Everything a trigger can do. Keep the enum stable: it is persisted by name. */
-enum class ActionType(val label: String, val category: String) {
+enum class ActionType(val label: String, val category: String, val picker: Picker = Picker.NONE) {
     NONE("Do nothing", "Quick"),
     TORCH("Toggle flashlight", "Quick"),
     CAMERA("Open camera", "Quick"),
@@ -19,23 +22,52 @@ enum class ActionType(val label: String, val category: String) {
     VIBRATE("Toggle vibrate", "System"),
     RINGER_CYCLE("Cycle ring / vibrate / silent", "System"),
     LOCK_SCREEN("Lock screen", "System"),
-    OPEN_APP("Open an app", "Apps");
+    OPEN_APP("Open an app", "Apps", Picker.APP);
 
     companion object {
         val categories = listOf("Quick", "Media", "Navigation", "System", "Apps")
     }
 }
 
+/** Extra input an action needs, typed instead of a string union. */
+sealed interface ActionParams {
+    data object None : ActionParams
+    data class App(val packageName: String, val label: String) : ActionParams
+}
+
 data class ActionSpec(
     val type: ActionType = ActionType.NONE,
-    val arg: String = "",
-    val label: String = "",
+    val params: ActionParams = ActionParams.None,
 ) {
     val display: String
-        get() = when {
-            type == ActionType.OPEN_APP && label.isNotBlank() -> label
-            else -> type.label
+        get() = when (val p = params) {
+            is ActionParams.App -> p.label.ifBlank { p.packageName.ifBlank { type.label } }
+            ActionParams.None -> type.label
         }
+}
+
+/** Maps ActionSpec to the persisted fields and back; keyed by name for stability. */
+object ActionCodec {
+
+    data class Fields(val type: String, val arg: String, val label: String)
+
+    fun encode(spec: ActionSpec): Fields {
+        val app = spec.params as? ActionParams.App
+        return Fields(
+            type = spec.type.name,
+            arg = app?.packageName.orEmpty(),
+            label = app?.label.orEmpty(),
+        )
+    }
+
+    fun decode(typeName: String, arg: String, label: String, fallback: ActionSpec): ActionSpec {
+        val type = ActionType.entries.firstOrNull { it.name == typeName } ?: return fallback
+        val params = when (type.picker) {
+            Picker.APP -> ActionParams.App(arg, label)
+            Picker.NONE -> ActionParams.None
+        }
+        return ActionSpec(type, params)
+    }
 }
 
 /** A trigger is one gesture on the Essential Key, or one motion gesture. */
@@ -141,9 +173,12 @@ class Config(context: Context) {
         val raw = prefs.getString(KEY_ACTIONS, null) ?: return fallback
         return try {
             val obj = JSONObject(raw).optJSONObject(trigger.id) ?: return fallback
-            val type = ActionType.entries
-                .firstOrNull { it.name == obj.optString("type") } ?: return fallback
-            ActionSpec(type, obj.optString("arg"), obj.optString("label"))
+            ActionCodec.decode(
+                typeName = obj.optString("type"),
+                arg = obj.optString("arg"),
+                label = obj.optString("label"),
+                fallback = fallback,
+            )
         } catch (_: Exception) {
             fallback
         }
@@ -155,12 +190,13 @@ class Config(context: Context) {
         } catch (_: Exception) {
             JSONObject()
         }
+        val fields = ActionCodec.encode(spec)
         root.put(
             trigger.id,
             JSONObject()
-                .put("type", spec.type.name)
-                .put("arg", spec.arg)
-                .put("label", spec.label),
+                .put("type", fields.type)
+                .put("arg", fields.arg)
+                .put("label", fields.label),
         )
         prefs.edit().putString(KEY_ACTIONS, root.toString()).apply()
     }

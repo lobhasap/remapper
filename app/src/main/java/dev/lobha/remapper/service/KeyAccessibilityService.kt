@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
@@ -219,7 +220,11 @@ class KeyAccessibilityService : AccessibilityService() {
         ) {
             return
         }
-        Log.i(TAG, "trigger ${trigger.label} -> ${spec.type}${if (spec.arg.isNotBlank()) " (${spec.arg})" else ""}")
+        val target = (spec.params as? ActionParams.App)?.packageName
+        Log.i(
+            TAG,
+            "trigger ${trigger.label} -> ${spec.type}${if (!target.isNullOrBlank()) " ($target)" else ""}",
+        )
         Events.publishTrigger(trigger.label)
         Haptics.tick(this, config.hapticStrength)
         ActionRunner.run(this, this, spec)
