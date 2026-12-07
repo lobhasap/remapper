@@ -12,6 +12,27 @@ Chop / twist / flip ──────────┘
 
 Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
 
+## Contents
+
+- [Screenshots](#screenshots)
+- [Why this exists](#why-this-exists)
+- [Supported devices](#supported-devices)
+- [Why scanCode 250](#why-scancode-250)
+- [Features](#features)
+- [Install](#install)
+- [Setup on the phone](#setup-on-the-phone)
+- [How it works](#how-it-works)
+- [Nothing OS settings the app cares about](#nothing-os-settings-the-app-cares-about)
+- [What is disabled, and why](#what-is-disabled-and-why)
+- [Permissions & privacy](#permissions--privacy)
+- [Tuning gestures](#tuning-gestures)
+- [Troubleshooting](#troubleshooting)
+- [Project layout](#project-layout)
+- [Development](#development)
+- [Existing alternatives](#existing-alternatives)
+- [Notes and limits](#notes-and-limits)
+- [License](#license)
+
 ## Screenshots
 
 <table>
@@ -256,7 +277,6 @@ The app cannot change these itself (they are secure settings), which is why it s
 - **Ring cycle** only offers silent when you have granted notification policy access. Without it, it cycles ring ↔ vibrate rather than failing silently.
 - **Capture the press** is on so Nothing OS does not react to the same press. Turning it off re-enables Nothing's handling.
 
-
 ## Permissions & privacy
 
 - **Accessibility**: needed to intercept the key. It reads only the active window's name (to know a camera is in front) and, in a camera, the shutter button. It never reads or stores screen text.
@@ -325,6 +345,8 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 
 The unit tests cover the state holder, the event bus, the action codec, the picker filtering and the press state machine (45 tests). They run on the JVM without an emulator because the UI logic sits behind plain interfaces with fake adapters.
 
+CI runs the same tests and builds the APK on every push and pull request ([.github/workflows/android.yml](.github/workflows/android.yml)).
+
 ## Existing alternatives
 
 See [docs/RESEARCH.md](docs/RESEARCH.md): Button Mapper, Key Mapper, Essential Key Tools, The Everything Key, Automate flows and shake-to-torch apps. None of them combine the Essential Key with motion gestures.
@@ -336,3 +358,7 @@ See [docs/RESEARCH.md](docs/RESEARCH.md): Button Mapper, Key Mapper, Essential K
 - If **Capture the press** is off, Nothing OS also receives the key.
 - Gesture detection costs a little battery; sensors run at `SENSOR_DELAY_GAME` (~50 Hz).
 - Nothing OS is not a documented target for third-party key filtering. If Nothing changes key handling, **Learn this key** is the first thing to try.
+
+## License
+
+[MIT](LICENSE) © lobhas
