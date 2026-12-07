@@ -17,6 +17,7 @@ Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
 - [Supported devices](#supported-devices)
 - [Why scanCode 250](#why-scancode-250)
 - [Features](#features)
+- [Download](#download)
 - [Install](#install)
 - [Setup on the phone](#setup-on-the-phone)
 - [How it works](#how-it-works)
@@ -156,7 +157,17 @@ Details worth knowing:
 
 A live panel that shows the last raw hardware event (`scanCode`, `keyCode`, `deviceId`, DOWN/UP) without firing anything, plus the last action that fired. Use **Learn this key** to re-learn the key after a system update.
 
+## Download
+
+Grab the latest APK from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. No release published yet? Build it from source below.
+
 ## Install
+
+### From a release
+
+1. Download the APK on the phone and open it.
+2. Allow installs from this source if Android asks.
+3. Because it did not come from the Play Store, Android marks it *restricted*: when you enable the accessibility service, use **Allow restricted settings** if the toggle is greyed out (see step 1 of the setup).
 
 ### From source
 
@@ -172,15 +183,27 @@ On Windows: `.\gradlew.bat :app:assembleDebug`.
 
 ## Setup on the phone
 
-1. Open **Remapper**.
-2. Tap **Accessibility service** and enable **Remapper Essential Key**.
-3. Turn on the **Gesture listener** (grant notifications when asked; it shows a quiet foreground notification).
-4. Map triggers to actions. Tap any trigger row to pick an action.
+### 1. Enable the Essential Key service (required)
 
-Optional, to make the single press truly yours:
+1. Open **Remapper** and tap **Accessibility service**; it opens the right Settings page.
+2. Pick **Remapper Essential Key** and turn it on, accepting the warning.
+3. If the toggle is greyed out: app info (ⓘ next to Remapper in Settings) → ⋮ → **Allow restricted settings**, then try again.
+4. Check it worked: the home card shows **Essential Key · CONNECTED**, and pressing the key updates the **Key test** panel.
 
-- Settings → **Intelligence toolkit** → **Essential Key Settings** → turn on **Activate with single tap before use**.
-- Or free the key once over ADB:
+### 2. Let the gestures run (optional, for chop / twist / flip)
+
+Turn on the **Gesture listener** and allow notifications. A quiet foreground notification appears; that is how Android keeps the sensor listener alive. If chop and twist get confused, adjust the two sensitivity sliders.
+
+### 3. Map your triggers
+
+Tap any trigger row and pick an action from the sheet. *Open an app* asks you to choose the app from a searchable list.
+
+### 4. Optional: free the single press
+
+Nothing OS keeps the single press for Essential Space.
+
+- Preferred: Settings → **Intelligence toolkit** → **Essential Key Settings** → **Activate with single tap before use**.
+- Or disable the two handlers once over ADB:
 
   ```bash
   adb shell pm disable-user --user 0 com.nothing.ntessentialspace
@@ -189,12 +212,36 @@ Optional, to make the single press truly yours:
 
   Restore with `pm enable` and the same package names.
 
-Optional, if double press still opens Essential Space:
+If double press still opens Essential Space:
 
 ```bash
 adb shell settings put secure nt_essential_voice_action_double_click 0
 adb shell settings put secure nt_essential_voice_action_hold 0
 ```
+
+### 5. Optional: keep it enabled after updates
+
+Android can drop the accessibility service when the app updates. Grant this once over ADB, then turn on **Keep enabled after updates** in the app:
+
+```bash
+adb shell pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS
+```
+
+### 6. Optional: silent mode in the ring cycle
+
+Grant notification policy access from the **Feel** section (the app links you to the page). Without it, the ring cycle is ring ↔ vibrate.
+
+### All one-time ADB commands in one place
+
+| Command | Unlocks | Needed for |
+| --- | --- | --- |
+| `pm disable-user --user 0 com.nothing.ntessentialspace` | Single press | Essential Space off the key |
+| `pm disable-user --user 0 com.nothing.ntessentialrecorder` | Single press | Same, for the recorder |
+| `settings put secure nt_essential_voice_action_double_click 0` | Double press | Stops Nothing's own double-click |
+| `settings put secure nt_essential_voice_action_hold 0` | Long press | Stops Nothing's own hold action |
+| `pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS` | Auto-restore | Keeping the key enabled after updates |
+
+All are optional: without them the app still works, but Nothing OS keeps parts of the key to itself.
 
 ## How it works
 
@@ -202,9 +249,9 @@ adb shell settings put secure nt_essential_voice_action_hold 0
 ┌─────────────────────────────┐        ┌──────────────────────────────┐
 │ KeyAccessibilityService     │        │ GestureService               │
 │  filters the Essential Key  │        │  foreground sensor listener  │
-│  PressResolver:             │        │  ChopDetector                │
-│   single/double/triple/long │        │  TwistDetector               │
-│  camera-shutter branch      │        │  FlipDetector                │
+│  PressResolver:             │        │  GestureRecognizer:          │
+│   single/double/triple/long │        │   chop / twist / flip        │
+│  CameraKey shutter branch   │        │   cross-gating · arbitration │
 └──────────────┬──────────────┘        └──────────────┬───────────────┘
                │                                       │
                ▼                                       ▼
@@ -215,9 +262,9 @@ adb shell settings put secure nt_essential_voice_action_hold 0
         └──────────────────────────────────────────────────┘
 ```
 
-- **KeyAccessibilityService** is an accessibility service with `flagRequestFilterKeyEvents`. It sees the key, matches the scan code, and feeds a plain `PressResolver` state machine (no Android types, fully unit-tested). In a camera app it finds the shutter button in the accessibility tree and taps it, with an injected tap as fallback for apps whose shutter is not clickable.
-- **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It restarts after a reboot, and the screen reconciles it whenever the app opens.
-- **ActionRunner** executes one action. It never keeps state except the torch flag, so a gesture and a key press behave identically.
+- **KeyAccessibilityService** is an accessibility service with `flagRequestFilterKeyEvents`. It sees the key, matches the scan code, and feeds a plain `PressResolver` state machine (no Android types, fully unit-tested). A `CameraKey` module decides whether a camera is in front and taps its shutter, with an injected tap as fallback for apps whose shutter is not clickable.
+- **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It forwards samples to a `GestureRecognizer` and restarts after a reboot; the screen reconciles it whenever the app opens.
+- **ActionRunner** executes one action through a narrow `KeyActions` interface for the accessibility-bound capabilities. It never keeps state except the torch flag, so a gesture and a key press behave identically.
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates.
 - **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
 - **Events** is a read-only in-process bus between the services and the UI.
