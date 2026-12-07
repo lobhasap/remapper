@@ -9,6 +9,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
+import android.app.NotificationManager
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +17,9 @@ import android.provider.MediaStore
 import android.util.Log
 import android.view.KeyEvent
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.service.KeyAccessibilityService
@@ -40,11 +44,15 @@ object ActionRunner {
                 ActionType.NONE -> Unit
                 ActionType.TORCH -> toggleTorch(context)
                 ActionType.CAMERA -> openCamera(context)
+                ActionType.CAMERA_SHUTTER -> shutter(context, service)
                 ActionType.SCREENSHOT -> takeScreenshot(context, service)
                 ActionType.PLAY_PAUSE -> mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
                 ActionType.NEXT_TRACK -> mediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT)
                 ActionType.PREV_TRACK -> mediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                 ActionType.VIBRATE -> toggleVibrate(context)
+                ActionType.RINGER_CYCLE -> cycleRinger(context)
+                ActionType.LOCK_SCREEN ->
+                    global(context, service, AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
                 ActionType.HOME -> global(context, service, AccessibilityService.GLOBAL_ACTION_HOME)
                 ActionType.BACK -> global(context, service, AccessibilityService.GLOBAL_ACTION_BACK)
                 ActionType.RECENTS -> global(context, service, AccessibilityService.GLOBAL_ACTION_RECENTS)
@@ -90,6 +98,16 @@ object ActionRunner {
         context.startActivity(intent)
     }
 
+    private fun shutter(context: Context, service: KeyAccessibilityService?) {
+        if (service == null) {
+            toast(context, "Enable the accessibility service first")
+            return
+        }
+        if (!CameraShutter.tap(service)) {
+            toast(context, "No camera shutter on screen")
+        }
+    }
+
     private fun openApp(context: Context, packageName: String) {
         if (packageName.isBlank()) {
             toast(context, "No app chosen yet")
@@ -125,11 +143,34 @@ object ActionRunner {
         }
     }
 
+    /** Ring → vibrate → silent, but only offers silent when DND access is granted. */
+    private fun cycleRinger(context: Context) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val policy = context.getSystemService(NotificationManager::class.java)
+        val canSilent = policy.isNotificationPolicyAccessGranted
+        val order = if (canSilent) {
+            listOf(
+                AudioManager.RINGER_MODE_NORMAL,
+                AudioManager.RINGER_MODE_VIBRATE,
+                AudioManager.RINGER_MODE_SILENT,
+            )
+        } else {
+            listOf(AudioManager.RINGER_MODE_NORMAL, AudioManager.RINGER_MODE_VIBRATE)
+        }
+        val index = order.indexOf(audio.ringerMode).coerceAtLeast(-1)
+        audio.ringerMode = order[(index + 1) % order.size]
+    }
+
     // ------------------------------------------------------------------- screenshots
 
     private fun takeScreenshot(context: Context, service: KeyAccessibilityService?) {
         if (service == null) {
             toast(context, "Enable the accessibility service first")
+            return
+        }
+        // The system flow (same as volume down + power) shows the preview with
+        // share, edit and delete, so prefer it over saving silently.
+        if (service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)) {
             return
         }
         service.takeScreenshot(
@@ -160,13 +201,16 @@ object ActionRunner {
 
     private fun saveScreenshot(context: Context, bitmap: Bitmap) {
         val resolver = context.contentResolver
-        val name = "remapper-${System.currentTimeMillis()}.png"
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val name = "Screenshot_$stamp.png"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            // Same folder and naming as the system screenshot tool, so it shows up
+            // in the stock Screenshots collection.
             put(
                 MediaStore.Images.Media.RELATIVE_PATH,
-                "${Environment.DIRECTORY_PICTURES}/Remapper",
+                "${Environment.DIRECTORY_PICTURES}/Screenshots",
             )
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }

@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Remapper</string>
     <string name="accessibility_label">Remapper Essential Key</string>
-    <string name="accessibility_description">Listens for the Nothing Essential Key and turns single, double, triple and long presses into the shortcuts you choose. It does not read screen content.</string>
+    <string name="accessibility_description">Listens for the Nothing Essential Key and turns presses into the shortcuts you choose. While a camera app is open it finds the shutter button and taps it for you. It does not read or store screen text.</string>
 </resources>

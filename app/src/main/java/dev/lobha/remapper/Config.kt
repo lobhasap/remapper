@@ -4,19 +4,26 @@ import android.content.Context
 import org.json.JSONObject
 
 /** Everything a trigger can do. Keep the enum stable: it is persisted by name. */
-enum class ActionType(val label: String) {
-    NONE("Do nothing"),
-    TORCH("Toggle flashlight"),
-    CAMERA("Open camera"),
-    SCREENSHOT("Take screenshot"),
-    PLAY_PAUSE("Play / pause"),
-    NEXT_TRACK("Next track"),
-    PREV_TRACK("Previous track"),
-    VIBRATE("Toggle vibrate"),
-    HOME("Go home"),
-    BACK("Back"),
-    RECENTS("Recent apps"),
-    OPEN_APP("Open an app"),
+enum class ActionType(val label: String, val category: String) {
+    NONE("Do nothing", "Quick"),
+    TORCH("Toggle flashlight", "Quick"),
+    CAMERA("Open camera", "Quick"),
+    SCREENSHOT("Take screenshot", "Quick"),
+    CAMERA_SHUTTER("Camera shutter", "Quick"),
+    PLAY_PAUSE("Play / pause", "Media"),
+    NEXT_TRACK("Next track", "Media"),
+    PREV_TRACK("Previous track", "Media"),
+    HOME("Go home", "Navigation"),
+    BACK("Back", "Navigation"),
+    RECENTS("Recent apps", "Navigation"),
+    VIBRATE("Toggle vibrate", "System"),
+    RINGER_CYCLE("Cycle ring / vibrate / silent", "System"),
+    LOCK_SCREEN("Lock screen", "System"),
+    OPEN_APP("Open an app", "Apps");
+
+    companion object {
+        val categories = listOf("Quick", "Media", "Navigation", "System", "Apps")
+    }
 }
 
 data class ActionSpec(
@@ -37,14 +44,15 @@ enum class Trigger(
     val label: String,
     val group: String,
     val hint: String,
+    val badge: String,
 ) {
-    KEY_SINGLE("key.single", "Single press", "Essential Key", "One tap"),
-    KEY_DOUBLE("key.double", "Double press", "Essential Key", "Two taps"),
-    KEY_TRIPLE("key.triple", "Triple press", "Essential Key", "Three taps"),
-    KEY_LONG("key.long", "Long press", "Essential Key", "Hold for a moment"),
-    GESTURE_CHOP("gesture.chop", "Chop chop", "Motion", "Two quick shakes, Moto style"),
-    GESTURE_TWIST("gesture.twist", "Twist", "Motion", "One quick wrist twist"),
-    GESTURE_FLIP("gesture.flip", "Flip face down", "Motion", "Screen down and hold");
+    KEY_SINGLE("key.single", "Single press", "Essential Key", "One tap", "1×"),
+    KEY_DOUBLE("key.double", "Double press", "Essential Key", "Two taps", "2×"),
+    KEY_TRIPLE("key.triple", "Triple press", "Essential Key", "Three taps", "3×"),
+    KEY_LONG("key.long", "Long press", "Essential Key", "Hold for a moment", "⏱"),
+    GESTURE_CHOP("gesture.chop", "Chop chop", "Motion", "Two quick shakes, Moto style", "⇅"),
+    GESTURE_TWIST("gesture.twist", "Twist", "Motion", "One quick wrist twist", "↻"),
+    GESTURE_FLIP("gesture.flip", "Flip face down", "Motion", "Screen down and hold", "⇩");
 
     companion object {
         fun keyTriggers() = entries.filter { it.group == "Essential Key" }
@@ -73,6 +81,21 @@ class Config(context: Context) {
     var haptics: Boolean
         get() = prefs.getBoolean("haptics", true)
         set(value) = prefs.edit().putBoolean("haptics", value).apply()
+
+    /** 0 = off, 1 = light, 2 = medium, 3 = strong. */
+    var hapticStrength: Int
+        get() = prefs.getInt("haptic_strength", 2)
+        set(value) = prefs.edit().putInt("haptic_strength", value.coerceIn(0, 3)).apply()
+
+    /** Safety for pocket presses: ignore the Essential Key while the lock screen is up. */
+    var onlyWhenUnlocked: Boolean
+        get() = prefs.getBoolean("only_when_unlocked", false)
+        set(value) = prefs.edit().putBoolean("only_when_unlocked", value).apply()
+
+    /** While a camera app is in front, turn any Essential Key press into a shutter tap. */
+    var cameraShutterMode: Boolean
+        get() = prefs.getBoolean("camera_shutter_mode", true)
+        set(value) = prefs.edit().putBoolean("camera_shutter_mode", value).apply()
 
     var scanCode: Int
         get() = prefs.getInt("scan_code", DEFAULT_SCAN_CODE)
@@ -159,7 +182,7 @@ class Config(context: Context) {
             Trigger.KEY_LONG to ActionSpec(ActionType.SCREENSHOT),
             Trigger.GESTURE_CHOP to ActionSpec(ActionType.TORCH),
             Trigger.GESTURE_TWIST to ActionSpec(ActionType.CAMERA),
-            Trigger.GESTURE_FLIP to ActionSpec(ActionType.VIBRATE),
+            Trigger.GESTURE_FLIP to ActionSpec(ActionType.RINGER_CYCLE),
         )
     }
 }

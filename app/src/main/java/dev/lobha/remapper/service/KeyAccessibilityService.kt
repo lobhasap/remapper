@@ -3,16 +3,22 @@ package dev.lobha.remapper.service
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
+import android.app.KeyguardManager
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
+import dev.lobha.remapper.KeyInfo
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.action.ActionRunner
+import dev.lobha.remapper.action.CameraShutter
 import dev.lobha.remapper.action.Haptics
 
 /**
@@ -29,6 +35,28 @@ class KeyAccessibilityService : AccessibilityService() {
     private var longFired = false
     private var pendingResolve: Runnable? = null
     private var pendingLong: Runnable? = null
+    private var foregroundPackage: String? = null
+
+    /** Packages that act as a camera: known ones plus whatever handles a camera intent. */
+    private val cameraPackages: Set<String> by lazy {
+        val found = mutableSetOf(
+            "com.nothing.camera",
+            "com.android.camera",
+            "com.android.camera2",
+            "com.google.android.GoogleCamera",
+            "com.sec.android.app.camera",
+        )
+        listOf(
+            MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA,
+            MediaStore.INTENT_ACTION_VIDEO_CAMERA,
+            MediaStore.ACTION_IMAGE_CAPTURE,
+        ).forEach { action ->
+            packageManager.queryIntentActivities(Intent(action), 0).forEach {
+                found += it.activityInfo.packageName
+            }
+        }
+        found
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -44,6 +72,21 @@ class KeyAccessibilityService : AccessibilityService() {
         val config = Config(this)
         if (!config.enabled) return false
 
+        if (event.scanCode == config.scanCode || config.learning) {
+            Events.lastKey.value = KeyInfo(
+                scanCode = event.scanCode,
+                keyCode = event.keyCode,
+                deviceId = event.deviceId,
+                action = event.action,
+                at = System.currentTimeMillis(),
+            )
+            Log.d(
+                TAG,
+                "key candidate: action=${event.action} scan=${event.scanCode} " +
+                    "code=${event.keyCode} device=${event.deviceId} repeat=${event.repeatCount}",
+            )
+        }
+
         if (config.learning) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 config.learning = false
@@ -55,6 +98,22 @@ class KeyAccessibilityService : AccessibilityService() {
         }
 
         if (!matches(event, config)) return false
+
+        // In a camera app the key becomes a shutter: tap the on-screen button for
+        // apps that ignore the hardware key entirely (the Nothing camera does).
+        if (config.cameraShutterMode) {
+            val pkg = rootInActiveWindow?.packageName?.toString() ?: foregroundPackage
+            if (pkg != null && pkg in cameraPackages) {
+                resetPress()
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    val handled = CameraShutter.tap(this)
+                    Log.i(TAG, "camera shutter in $pkg handled=$handled")
+                    if (handled) Events.lastTrigger.value = "Camera shutter"
+                }
+                // Own the key completely here, so no mapped shortcut fires over the camera.
+                return true
+            }
+        }
 
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
@@ -78,7 +137,12 @@ class KeyAccessibilityService : AccessibilityService() {
         return config.consumeKey
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val e = event ?: return
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            e.packageName?.let { foregroundPackage = it.toString() }
+        }
+    }
 
     override fun onInterrupt() = Unit
 
@@ -89,10 +153,17 @@ class KeyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
+        resetPress()
+        super.onDestroy()
+    }
+
+    /** Forgets any half-finished multi-press so the next key press starts clean. */
+    private fun resetPress() {
         cancelLongPress()
         pendingResolve?.let(handler::removeCallbacks)
         pendingResolve = null
-        super.onDestroy()
+        pressCount = 0
+        longFired = false
     }
 
     private fun matches(event: KeyEvent, config: Config): Boolean {
@@ -142,12 +213,19 @@ class KeyAccessibilityService : AccessibilityService() {
     private fun fire(trigger: Trigger, config: Config) {
         val spec = config.actionFor(trigger)
         if (spec.type == ActionType.NONE) return
+        if (config.onlyWhenUnlocked &&
+            getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        ) {
+            return
+        }
+        Log.i(TAG, "trigger ${trigger.label} -> ${spec.type}${if (spec.arg.isNotBlank()) " (${spec.arg})" else ""}")
         Events.lastTrigger.value = trigger.label
-        if (config.haptics) Haptics.tick(this)
+        Haptics.tick(this, config.hapticStrength)
         ActionRunner.run(this, this, spec)
     }
 
     companion object {
+        private const val TAG = "Remapper"
         @Volatile
         var instance: KeyAccessibilityService? = null
             private set

@@ -15,6 +15,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -28,6 +29,8 @@ import dev.lobha.remapper.action.Haptics
 import dev.lobha.remapper.gesture.ChopDetector
 import dev.lobha.remapper.gesture.FlipDetector
 import dev.lobha.remapper.gesture.TwistDetector
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * Foreground sensor listener for the Moto-style motion gestures. Runs separately from
@@ -44,8 +47,20 @@ class GestureService : Service(), SensorEventListener {
     private lateinit var twistDetector: TwistDetector
     private lateinit var flipDetector: FlipDetector
 
+    /** Latest high-passed acceleration, shared so twist can reject a chop. */
+    private var lastLinearMagnitude = 0f
+
+    /** When the gyro last spun fast; used to stop a twist counting as a chop. */
+    private var lastHighRotationAt = 0L
+
+    /** One motion episode should fire one shortcut; the next needs a fresh gesture. */
+    private var lastGestureAt = 0L
+
     override fun onCreate() {
         super.onCreate()
+        running = true
+        instance = this
+        Events.gesturesRunning.value = true
         config = Config(this)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
@@ -68,21 +83,39 @@ class GestureService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         sensorManager.unregisterListener(this)
+        running = false
+        instance = null
+        Events.gesturesRunning.value = false
         super.onDestroy()
     }
 
     override fun onSensorChanged(event: SensorEvent) {
         val now = SystemClock.elapsedRealtime()
         when (event.sensor.type) {
-            Sensor.TYPE_LINEAR_ACCELERATION -> chopDetector.onLinear(event.values, now)
-            Sensor.TYPE_ACCELEROMETER -> {
-                flipDetector.onRawAccel(event.values, now)
-                if (linearAcceleration == null) chopDetector.onRawAccel(event.values, now)
+            Sensor.TYPE_LINEAR_ACCELERATION -> {
+                lastLinearMagnitude = magnitude(event.values)
+                chopDetector.onLinear(event.values, now, recentlyRotating(now))
             }
 
-            Sensor.TYPE_GYROSCOPE -> twistDetector.onGyro(event.values, now)
+            Sensor.TYPE_ACCELEROMETER -> {
+                flipDetector.onRawAccel(event.values, now)
+                if (linearAcceleration == null) {
+                    lastLinearMagnitude =
+                        chopDetector.onRawAccel(event.values, now, recentlyRotating(now))
+                }
+            }
+
+            Sensor.TYPE_GYROSCOPE -> {
+                // Only rotation around the phone's long axis means "twist"; pitch and
+                // roll are how a chop moves, so they must not suppress chop detection.
+                if (abs(event.values[1]) > ROTATION_GATE) lastHighRotationAt = now
+                twistDetector.onGyro(event.values, now, lastLinearMagnitude)
+            }
         }
     }
+
+    private fun recentlyRotating(now: Long): Boolean =
+        now - lastHighRotationAt < ROTATION_HOLD_MS
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
@@ -104,9 +137,16 @@ class GestureService : Service(), SensorEventListener {
     private fun fire(trigger: Trigger) {
         val spec = config.actionFor(trigger)
         if (spec.type == ActionType.NONE) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastGestureAt < ARBITRATION_MS) return
+        lastGestureAt = now
+        Log.i(TAG, "gesture ${trigger.label} -> ${spec.type}")
         Events.lastTrigger.value = trigger.label
-        if (config.haptics) Haptics.tick(this)
+        Haptics.tick(this, config.hapticStrength)
         ActionRunner.run(this, KeyAccessibilityService.instance, spec)
+        // The same wrist movement can look like both gestures; start the next one clean.
+        chopDetector.reset()
+        twistDetector.reset()
     }
 
     private fun startForegroundInternal() {
@@ -154,8 +194,27 @@ class GestureService : Service(), SensorEventListener {
     }
 
     companion object {
+        private const val TAG = "Remapper"
         private const val CHANNEL_ID = "gestures"
         private const val NOTIFICATION_ID = 42
+        private const val ARBITRATION_MS = 1000L
+        private const val ROTATION_GATE = 4.0f
+        private const val ROTATION_HOLD_MS = 220L
+
+        @Volatile
+        var running: Boolean = false
+            private set
+
+        @Volatile
+        private var instance: GestureService? = null
+
+        /** Lets the settings UI change sensitivity without restarting the listener. */
+        fun updateSensitivity(chop: Float, twist: Float) {
+            instance?.let {
+                it.chopDetector.sensitivity = chop
+                it.twistDetector.sensitivity = twist
+            }
+        }
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(
@@ -169,3 +228,6 @@ class GestureService : Service(), SensorEventListener {
         }
     }
 }
+
+private fun magnitude(values: FloatArray): Float =
+    sqrt(values[0] * values[0] + values[1] * values[1] + values[2] * values[2])

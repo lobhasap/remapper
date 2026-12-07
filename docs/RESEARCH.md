@@ -41,6 +41,20 @@ Nothing OS 4.x also ships **Settings → Intelligence toolkit → Essential Key 
 - Motion gestures: **solved** by shake-to-torch apps, all single-purpose.
 - Key + gestures in one app with one config: **nothing exists**. That is the gap this project fills.
 
+## What this project borrowed
+
+From **Essential Key Tools**: tri-state ringer with DND access, haptic strength, a live key-test panel with "Learn this key", the free-single-press guidance, and the lock-screen guard for the key.
+
+From the shake-to-torch apps: two-peak chop detection with high-pass gravity removal, plus a foreground sensor service so gestures work with the screen off.
+
+Verified on the Nothing Phone (3) (Android 17, Nothing OS 4.x) during development:
+
+- The stock camera **does not** act on a pass-through Essential Key; making it a shutter requires tapping the on-screen shutter via accessibility.
+- `nt_essential_voice_action_double_click=0` stops Essential Space opening on a double press.
+- The accessibility global action for screenshots (`GLOBAL_ACTION_TAKE_SCREENSHOT`) produces the full system screenshot preview with share, edit and delete, exactly like volume down + power.
+- Chop and twist need cross-gating: chop is cancelled by recent long-axis rotation, twist is cancelled by high linear acceleration.
+- The Google Assistant surface **cannot** be launched by a third-party app: the exported Google entry points render blank and the real surface is only startable by the system (corner swipe). Intent-based assistant triggers were removed.
+
 ## Hardware notes
 
 - Essential Key: `scanCode 250`, `KEYCODE_UNKNOWN`, `deviceId 2`, clean `ACTION_DOWN`/`ACTION_UP` (~77 ms hold), no auto-repeat.
