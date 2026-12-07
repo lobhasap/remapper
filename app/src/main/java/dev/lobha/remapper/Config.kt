@@ -124,6 +124,14 @@ class Config(context: Context) {
         get() = prefs.getBoolean("only_when_unlocked", false)
         set(value) = prefs.edit().putBoolean("only_when_unlocked", value).apply()
 
+    /**
+     * Opt-in: re-enable the accessibility service after an app update or reboot.
+     * Needs WRITE_SECURE_SETTINGS, which can only be granted over ADB.
+     */
+    var keepAccessibility: Boolean
+        get() = prefs.getBoolean("keep_accessibility", false)
+        set(value) = prefs.edit().putBoolean("keep_accessibility", value).apply()
+
     /** While a camera app is in front, turn any Essential Key press into a shutter tap. */
     var cameraShutterMode: Boolean
         get() = prefs.getBoolean("camera_shutter_mode", true)

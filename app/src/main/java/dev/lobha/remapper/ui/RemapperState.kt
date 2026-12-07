@@ -15,6 +15,7 @@ data class Settings(
     val hapticStrength: Int,
     val chopSensitivity: Float,
     val twistSensitivity: Float,
+    val keepAccessibility: Boolean,
 )
 
 /**
@@ -95,6 +96,8 @@ class RemapperState(
     }
 
     fun setOnlyWhenUnlocked(value: Boolean) = update { it.copy(onlyWhenUnlocked = value) }
+
+    fun setKeepAccessibility(value: Boolean) = update { it.copy(keepAccessibility = value) }
 
     fun setHapticStrength(value: Int) =
         update { it.copy(hapticStrength = value.coerceIn(0, 3)) }

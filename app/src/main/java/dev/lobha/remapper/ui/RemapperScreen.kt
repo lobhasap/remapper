@@ -86,6 +86,8 @@ import dev.lobha.remapper.service.KeyAccessibilityService
 
 private const val ESSENTIAL_SPACE = "com.nothing.ntessentialspace"
 private const val ESSENTIAL_RECORDER = "com.nothing.ntessentialrecorder"
+private const val GRANT_COMMAND =
+    "adb shell pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS"
 
 @Composable
 fun RemapperScreen() {
@@ -110,6 +112,7 @@ fun RemapperScreen() {
     val lastKey by Events.lastKey.collectAsState()
 
     var dndAccess by remember { mutableStateOf(hasDndAccess(context)) }
+    var canWriteSettings by remember { mutableStateOf(canWriteSecureSettings(context)) }
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
     var packages by remember { mutableStateOf(packageStates(context)) }
@@ -125,6 +128,7 @@ fun RemapperScreen() {
             if (event == Lifecycle.Event.ON_RESUME) {
                 state.refresh()
                 dndAccess = hasDndAccess(context)
+                canWriteSettings = canWriteSecureSettings(context)
                 packages = packageStates(context)
             }
         }
@@ -177,6 +181,34 @@ fun RemapperScreen() {
                     checked = settings.cameraShutter,
                 ) {
                     state.setCameraShutter(it)
+                }
+                Divider()
+                SwitchRow(
+                    title = "Keep enabled after updates",
+                    subtitle = if (canWriteSettings) {
+                        "Restores the key service after an update or reboot"
+                    } else {
+                        "Needs a one-time ADB grant"
+                    },
+                    checked = settings.keepAccessibility,
+                ) { state.setKeepAccessibility(it) }
+                if (settings.keepAccessibility && !canWriteSettings) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        GRANT_COMMAND,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black)
+                            .padding(12.dp),
+                    )
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(GRANT_COMMAND)) }) {
+                        Text("Copy command", fontSize = 12.sp)
+                    }
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -917,6 +949,12 @@ private data class PackageStates(val space: Boolean, val recorder: Boolean)
 
 private fun hasDndAccess(context: Context): Boolean =
     context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+
+private fun canWriteSecureSettings(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.WRITE_SECURE_SETTINGS,
+    ) == PackageManager.PERMISSION_GRANTED
 
 private fun packageStates(context: Context) = PackageStates(
     space = isEnabled(context, ESSENTIAL_SPACE),

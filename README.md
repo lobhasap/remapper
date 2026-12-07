@@ -103,6 +103,7 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 
 - **Capture the press** (on): the service swallows the key, so Nothing OS never sees it. Turn it off to let Nothing OS keep handling the key (useful if you want Essential Space on single press and only want to steal double/long).
 - **Camera shutter** (on): while a camera app is in front, any key press taps the on-screen shutter instead of running shortcuts. Works in photo and video modes, in Nothing's camera and other camera apps. Off means the key keeps its normal mapping inside the camera.
+- **Keep enabled after updates** (off): Android can drop enabled accessibility services when an app is updated, which silently kills the key. With this on, the app re-enables its own service after an update or reboot. It needs a one-time `WRITE_SECURE_SETTINGS` grant over ADB; the app shows the exact command when the toggle is on.
 - **Ignore key when locked**: blocks pocket presses on the lock screen. Chop and twist keep working with the screen off, because those do not go through the key.
 
 ### Motion gestures
@@ -282,6 +283,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 - **Notifications**: the unavoidable foreground notification.
 - **Boot completed**: restarts the gesture listener after a reboot.
 - **Notification policy access** (optional): lets ring cycling reach silent mode.
+- **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*.
 - The app has **no internet permission**. Nothing leaves the phone.
 
 ## Tuning gestures
@@ -299,6 +301,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 | Double press opens Essential Space | Set `nt_essential_voice_action_double_click 0` (see above) |
 | Single press opens Essential Space | "Activate with single tap before use", or disable the two packages |
 | Gestures stop after an update | Open the app once; the listener restarts on resume |
+| Key stops after an update | Turn on *Keep enabled after updates* (needs the ADB grant) or re-enable the service in Settings |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
 | Ring cycle never goes silent | Grant notification policy access from the Feel section |
 | Torch doesn't turn on | Some devices disable the flash while the camera is active |
@@ -320,6 +323,7 @@ app/src/main/java/dev/lobha/remapper/
     KeyAccessibilityService.kt  Essential Key interception
     PressResolver.kt         single/double/triple/long state machine
     GestureService.kt        sensor foreground service
+    AccessibilityKeeper.kt   restores the key service after updates
     BootReceiver.kt
   ui/
     RemapperScreen.kt        the screen
@@ -341,7 +345,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleDebug        # debug APK
 ```
 
-The unit tests cover the state holder, the event bus, the action codec, the picker filtering and the press state machine (45 tests). They run on the JVM without an emulator because the UI logic sits behind plain interfaces with fake adapters.
+The unit tests cover the state holder, the event bus, the action codec, the picker filtering, the accessibility keeper and the press state machine (50 tests). They run on the JVM without an emulator because the UI logic sits behind plain interfaces with fake adapters.
 
 CI runs the same tests and builds the APK on every push and pull request ([.github/workflows/android.yml](.github/workflows/android.yml)).
 

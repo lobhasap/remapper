@@ -20,6 +20,7 @@ class RemapperStateTest {
         hapticStrength: Int = 2,
         chopSensitivity: Float = 1f,
         twistSensitivity: Float = 1f,
+        keepAccessibility: Boolean = false,
     ) = Settings(
         consumeKey = consumeKey,
         cameraShutter = cameraShutter,
@@ -28,6 +29,7 @@ class RemapperStateTest {
         hapticStrength = hapticStrength,
         chopSensitivity = chopSensitivity,
         twistSensitivity = twistSensitivity,
+        keepAccessibility = keepAccessibility,
     )
 
     private class FakeStore(
@@ -227,5 +229,14 @@ class RemapperStateTest {
 
         assertTrue(store.learning)
         assertTrue(state.learning.value)
+    }
+
+    @Test
+    fun keepAccessibilityIsPersisted() {
+        val (state, _) = state()
+
+        state.setKeepAccessibility(true)
+
+        assertTrue(state.settings.value.keepAccessibility)
     }
 }

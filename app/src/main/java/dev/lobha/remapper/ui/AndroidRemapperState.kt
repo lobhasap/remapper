@@ -19,6 +19,7 @@ class ConfigSettingsStore(private val config: Config) : SettingsStore {
         hapticStrength = config.hapticStrength,
         chopSensitivity = config.chopSensitivity,
         twistSensitivity = config.twistSensitivity,
+        keepAccessibility = config.keepAccessibility,
     )
 
     override fun save(settings: Settings) {
@@ -29,6 +30,7 @@ class ConfigSettingsStore(private val config: Config) : SettingsStore {
         config.hapticStrength = settings.hapticStrength
         config.chopSensitivity = settings.chopSensitivity
         config.twistSensitivity = settings.twistSensitivity
+        config.keepAccessibility = settings.keepAccessibility
     }
 
     override fun scanCode(): Int = config.scanCode
