@@ -7,6 +7,7 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
@@ -32,11 +33,16 @@ class KeyAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    private var pressCount = 0
-    private var longFired = false
-    private var pendingResolve: Runnable? = null
-    private var pendingLong: Runnable? = null
+    private lateinit var press: PressResolver
     private var foregroundPackage: String? = null
+
+    /** Runs the press machine forward when a deadline passes. */
+    private val tick = object : Runnable {
+        override fun run() {
+            press.onTick(SystemClock.uptimeMillis())?.let { fire(it, Config(this@KeyAccessibilityService)) }
+            scheduleNext()
+        }
+    }
 
     /** Packages that act as a camera: known ones plus whatever handles a camera intent. */
     private val cameraPackages: Set<String> by lazy {
@@ -62,6 +68,8 @@ class KeyAccessibilityService : AccessibilityService() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        val config = Config(this)
+        press = PressResolver(config.longPressMs.toLong(), config.multiPressMs.toLong())
     }
 
     override fun onServiceConnected() {
@@ -106,7 +114,8 @@ class KeyAccessibilityService : AccessibilityService() {
         if (config.cameraShutterMode) {
             val pkg = rootInActiveWindow?.packageName?.toString() ?: foregroundPackage
             if (pkg != null && pkg in cameraPackages) {
-                resetPress()
+                press.reset()
+                handler.removeCallbacks(tick)
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     val handled = CameraShutter.tap(this)
                     Log.i(TAG, "camera shutter in $pkg handled=$handled")
@@ -120,20 +129,14 @@ class KeyAccessibilityService : AccessibilityService() {
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
                 if (event.repeatCount == 0) {
-                    longFired = false
-                    scheduleLongPress(config)
+                    press.onDown(event.eventTime)
+                    scheduleNext()
                 }
             }
 
             KeyEvent.ACTION_UP -> {
-                cancelLongPress()
-                if (longFired) {
-                    longFired = false
-                    pressCount = 0
-                } else {
-                    pressCount++
-                    scheduleResolve(config)
-                }
+                press.onUp(event.eventTime)
+                scheduleNext()
             }
         }
         return config.consumeKey
@@ -155,17 +158,16 @@ class KeyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
-        resetPress()
+        handler.removeCallbacks(tick)
+        press.reset()
         super.onDestroy()
     }
 
-    /** Forgets any half-finished multi-press so the next key press starts clean. */
-    private fun resetPress() {
-        cancelLongPress()
-        pendingResolve?.let(handler::removeCallbacks)
-        pendingResolve = null
-        pressCount = 0
-        longFired = false
+    /** Schedules the next press-machine deadline, if any. */
+    private fun scheduleNext() {
+        handler.removeCallbacks(tick)
+        val deadline = press.nextDeadline() ?: return
+        handler.postAtTime(tick, deadline)
     }
 
     private fun matches(event: KeyEvent, config: Config): Boolean {
@@ -174,42 +176,6 @@ class KeyAccessibilityService : AccessibilityService() {
         if (event.scanCode != config.scanCode) return false
         if (config.deviceId > 0 && event.deviceId != config.deviceId) return false
         return true
-    }
-
-    private fun scheduleLongPress(config: Config) {
-        cancelLongPress()
-        val runnable = Runnable {
-            longFired = true
-            pendingResolve?.let(handler::removeCallbacks)
-            pendingResolve = null
-            pressCount = 0
-            fire(Trigger.KEY_LONG, config)
-        }
-        pendingLong = runnable
-        handler.postDelayed(runnable, config.longPressMs.toLong())
-    }
-
-    private fun cancelLongPress() {
-        pendingLong?.let(handler::removeCallbacks)
-        pendingLong = null
-    }
-
-    private fun scheduleResolve(config: Config) {
-        pendingResolve?.let(handler::removeCallbacks)
-        val runnable = Runnable { resolve(config) }
-        pendingResolve = runnable
-        handler.postDelayed(runnable, config.multiPressMs.toLong())
-    }
-
-    private fun resolve(config: Config) {
-        val count = pressCount
-        pressCount = 0
-        pendingResolve = null
-        when {
-            count >= 3 -> fire(Trigger.KEY_TRIPLE, config)
-            count == 2 -> fire(Trigger.KEY_DOUBLE, config)
-            count == 1 -> fire(Trigger.KEY_SINGLE, config)
-        }
     }
 
     private fun fire(trigger: Trigger, config: Config) {
