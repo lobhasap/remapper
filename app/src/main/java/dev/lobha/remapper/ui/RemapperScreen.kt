@@ -10,6 +10,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +41,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -41,12 +49,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,6 +67,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -66,6 +77,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -83,7 +95,6 @@ import dev.lobha.remapper.service.KeyAccessibilityService
 private const val ESSENTIAL_SPACE = "com.nothing.ntessentialspace"
 private const val ESSENTIAL_RECORDER = "com.nothing.ntessentialrecorder"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RemapperScreen() {
     val context = LocalContext.current
@@ -147,33 +158,14 @@ fun RemapperScreen() {
         config.setAction(trigger, spec)
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Remapper", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "${Build.MANUFACTURER} ${Build.MODEL} · Nothing OS",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
-        },
-    ) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 18.dp)
+                .padding(top = 6.dp, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             HeroCard(
                 accessibilityOn = accessibilityOn,
@@ -311,6 +303,12 @@ fun RemapperScreen() {
                                     config.hapticStrength = value
                                 },
                                 label = { Text(label, fontSize = 12.sp) },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = Color.Black,
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                ),
                             )
                         }
                 }
@@ -344,32 +342,43 @@ fun RemapperScreen() {
                 subtitle = "Live hardware events — nothing is fired",
             ) {
                 val key = lastKey
-                Text(
-                    text = if (key == null) {
-                        "Press the Essential Key…"
-                    } else {
-                        "scan ${key.scanCode}  code ${key.keyCode}\n" +
-                            "device ${key.deviceId}  ${if (key.action == 0) "DOWN" else "UP"}"
-                    },
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Last action: ${lastTrigger.ifBlank { "—" }}",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.Black)
+                        .padding(14.dp),
+                ) {
+                    Text(
+                        text = if (key == null) {
+                            "Press the Essential Key…"
+                        } else {
+                            "scan ${key.scanCode}  code ${key.keyCode}\n" +
+                                "device ${key.deviceId}  ${if (key.action == 0) "DOWN" else "UP"}"
+                        },
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        lineHeight = 19.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "LAST ACTION · ${lastTrigger.ifBlank { "none" }}".uppercase(),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.sp,
+                        letterSpacing = 0.8.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
                         config.learning = true
                         learning = true
-                    }) {
-                        Text(if (learning) "Listening… press the key" else "Learn this key", fontSize = 12.sp)
-                    }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(if (learning) "Listening… press the key" else "Learn this key", fontSize = 12.sp)
                 }
             }
 
@@ -404,6 +413,11 @@ fun RemapperScreen() {
                     fontSize = 10.sp,
                     lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black)
+                        .padding(12.dp),
                 )
                 TextButton(onClick = {
                     clipboard.setText(
@@ -471,41 +485,129 @@ private fun HeroCard(
     lastTrigger: String,
     scanCode: Int,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(22.dp),
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF1E1E1E), Color(0xFF0B0B0B)),
+                ),
+            ),
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(accessibilityOn)
-                Spacer(Modifier.width(10.dp))
-                Text("Essential Key", fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Text(
-                    if (accessibilityOn) "CONNECTED" else "OFF",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (accessibilityOn) Good else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        // Nothing-style dot matrix, tucked into the corner.
+        Canvas(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(width = 118.dp, height = 76.dp)
+                .padding(top = 14.dp, end = 14.dp),
+        ) {
+            val gap = 9.dp.toPx()
+            val radius = 1.5.dp.toPx()
+            var y = gap / 2
+            while (y < size.height) {
+                var x = gap / 2
+                while (x < size.width) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.10f),
+                        radius = radius,
+                        center = Offset(x, y),
+                    )
+                    x += gap
+                }
+                y += gap
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(gesturesRunning)
-                Spacer(Modifier.width(10.dp))
-                Text("Motion gestures", fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Text(
-                    if (gesturesRunning) "LISTENING" else "OFF",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (gesturesRunning) Good else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Text(
-                "scanCode $scanCode  ·  last: ${lastTrigger.ifBlank { "—" }}",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
+
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column {
+                Text(
+                    "${Build.MANUFACTURER} ${Build.MODEL}".uppercase(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.6.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Remapper",
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-1).sp,
+                )
+                Text(
+                    "Essential Key + motion gestures",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusPill(
+                    label = "Essential Key",
+                    on = accessibilityOn,
+                    state = if (accessibilityOn) "Connected" else "Off",
+                )
+                StatusPill(
+                    label = "Motion gestures",
+                    on = gesturesRunning,
+                    state = if (gesturesRunning) "Listening" else "Off",
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "SCAN $scanCode",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "LAST · ${lastTrigger.ifBlank { "none" }}".uppercase(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.6.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (lastTrigger.isBlank()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(label: String, on: Boolean, state: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(100))
+            .background(Color.White.copy(alpha = 0.045f))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusDot(on)
+        Spacer(Modifier.width(10.dp))
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.weight(1f))
+        Text(
+            state.uppercase(),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.9.sp,
+            color = if (on) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -515,17 +617,40 @@ private fun SectionCard(
     subtitle: String?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(22.dp),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(width = 3.dp, height = 12.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+            )
+            Spacer(Modifier.width(9.dp))
+            Text(
+                title.uppercase(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp,
+            )
             if (subtitle != null) {
-                Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    subtitle,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            Spacer(Modifier.height(10.dp))
-            content()
+        }
+        Spacer(Modifier.height(10.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(16.dp), content = content)
         }
     }
 }
@@ -549,16 +674,31 @@ private fun ServiceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(2.dp))
             Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Text(value, color = valueColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(100))
+                .background(valueColor.copy(alpha = 0.12f))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Text(
+                value,
+                color = valueColor,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                letterSpacing = 0.8.sp,
+            )
+        }
     }
 }
 
@@ -572,16 +712,29 @@ private fun SwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .clickable { onChecked(!checked) }
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(2.dp))
             Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChecked)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChecked,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.Black,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedBorderColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = Color(0xFF8A8A8A),
+                uncheckedTrackColor = Color(0xFF232323),
+                uncheckedBorderColor = Color(0xFF3A3A3A),
+            ),
+        )
     }
 }
 
@@ -591,19 +744,27 @@ private fun SensitivitySlider(
     value: Float,
     onChange: (Float) -> Unit,
 ) {
-    Column(Modifier.padding(top = 8.dp)) {
+    Column(Modifier.padding(top = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text(
                 "${(value * 100).toInt()}%",
+                fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
         Slider(
             value = value,
             onValueChange = onChange,
             valueRange = 0.6f..1.8f,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = Color(0xFF2A2A2A),
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -615,21 +776,27 @@ private fun TriggerCard(
     action: ActionSpec,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = shape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
             .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp)),
+                    .size(36.dp)
+                    .background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        RoundedCornerShape(11.dp),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -641,7 +808,8 @@ private fun TriggerCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(trigger.label, fontSize = 14.sp)
+                Text(trigger.label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(1.dp))
                 Text(
                     trigger.hint,
                     fontSize = 10.sp,
@@ -651,8 +819,10 @@ private fun TriggerCard(
             Spacer(Modifier.width(8.dp))
             Text(
                 action.display,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,
                 color = if (action.type == ActionType.NONE) {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -660,8 +830,15 @@ private fun TriggerCard(
                     MaterialTheme.colorScheme.primary
                 },
             )
-            Spacer(Modifier.width(6.dp))
-            Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .background(Color.White.copy(alpha = 0.05f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("›", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -679,8 +856,9 @@ private fun PackageRow(label: String, packageName: String, enabled: Boolean) {
         Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text(
             if (enabled) "INSTALLED" else "DISABLED",
-            fontSize = 10.sp,
+            fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
             color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else Good,
         )
     }
@@ -688,14 +866,19 @@ private fun PackageRow(label: String, packageName: String, enabled: Boolean) {
 
 @Composable
 private fun StatusDot(on: Boolean) {
-    Box(
-        Modifier
-            .size(8.dp)
-            .background(
-                color = if (on) Good else Color(0xFF4A4A4A),
-                shape = CircleShape,
-            ),
+    val color = if (on) Good else Color(0xFF4A4A4A)
+    val pulse by rememberInfiniteTransition(label = "statusPulse").animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.7f,
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        label = "statusPulseAlpha",
     )
+    Box(Modifier.size(10.dp), contentAlignment = Alignment.Center) {
+        if (on) {
+            Box(Modifier.size(10.dp).background(color.copy(alpha = pulse * 0.35f), CircleShape))
+        }
+        Box(Modifier.size(6.dp).background(color, CircleShape))
+    }
 }
 
 // --------------------------------------------------------------------------- pickers
@@ -717,21 +900,20 @@ private fun ActionSheet(
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(Modifier.padding(horizontal = 20.dp)) {
-            Text(trigger.label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                trigger.label,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.4).sp,
+            )
             Text(
                 trigger.hint,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                placeholder = { Text("Search actions") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(14.dp))
+            SheetSearch(query = query, placeholder = "Search actions", onQuery = { query = it })
+            Spacer(Modifier.height(6.dp))
             Column(
                 Modifier
                     .heightIn(max = 460.dp)
@@ -744,22 +926,38 @@ private fun ActionSheet(
                     if (entries.isEmpty()) return@forEach
                     Text(
                         category.uppercase(),
-                        fontSize = 10.sp,
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp),
                     )
                     entries.forEach { type ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { onPick(type) }
-                                .padding(vertical = 11.dp),
+                                .padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(type.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
                             if (type == current.type) {
-                                Text("✓", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .background(
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                            CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "✓",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 11.sp,
+                                    )
+                                }
                             }
                         }
                     }
@@ -789,31 +987,49 @@ private fun AppSheet(
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(Modifier.padding(horizontal = 20.dp)) {
-            Text("Open an app", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                placeholder = { Text("Search apps") },
-                modifier = Modifier.fillMaxWidth(),
+            Text(
+                "Open an app",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.4).sp,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(14.dp))
+            SheetSearch(query = query, placeholder = "Search apps", onQuery = { query = it })
+            Spacer(Modifier.height(6.dp))
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 items(filtered, key = { it.pkg }) { app ->
-                    Text(
-                        app.label,
-                        fontSize = 14.sp,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable { onPick(app) }
-                            .padding(vertical = 12.dp),
-                    )
+                            .padding(vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(app.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            "›",
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+@Composable
+private fun SheetSearch(query: String, placeholder: String, onQuery: (String) -> Unit) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQuery,
+        singleLine = true,
+        placeholder = { Text(placeholder, fontSize = 13.sp) },
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 // --------------------------------------------------------------------------- helpers
