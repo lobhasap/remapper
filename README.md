@@ -1,17 +1,51 @@
 # Remapper
 
-A small, no-root Android app for the **Nothing Phone (3)** that does two things in one place:
-
-1. **Takes over the Essential Key** — single, double, triple and long press, each mapped to any action.
-2. **Adds Moto-style motion gestures** — chop-chop, twist, flip face-down — using the phone's own sensors.
-
-Nothing OS gives you neither. This app gives you both without Magisk.
+A small, no-root Android app for the **Nothing Phone (3)** that takes over the **Essential Key** and adds **Moto-style motion gestures** (chop-chop, twist, flip face-down) on top. Both feed one mapping table: any trigger can run any action.
 
 ```
 Essential Key (scanCode 250) ─┐
                               ├─► trigger ─► action
 Chop / twist / flip ──────────┘
 ```
+
+Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — live status for the key and the gesture listener</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/02-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — per-gesture actions and sensitivity</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/03-feel-keytest.png" width="280"/><br/><sub><b>Feel + Key test</b> — haptics, lock-screen guard, live hardware events</sub></td>
+    <td align="center"><img src="docs/screenshots/04-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — the optional ADB part</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/05-action-picker.png" width="280"/><br/><sub><b>Action picker</b> — searchable, grouped by category</sub></td>
+    <td align="center"><img src="docs/screenshots/06-app-picker.png" width="280"/><br/><sub><b>App picker</b> — for "Open an app"</sub></td>
+  </tr>
+</table>
+
+## Why this exists
+
+Nothing OS gives the Essential Key exactly one job (Essential Space) and gives you no motion gestures at all. This app gives you both:
+
+- **The key** becomes a fully remappable button: single, double, triple and long press.
+- **The phone** becomes a Moto: chop to toggle the torch, twist to open the camera, flip to cycle the ringer.
+- **In the camera** the key becomes a physical shutter, even though Nothing's camera ignores the hardware key.
+- **Screenshots** go through the system flow, so you get the preview with share, edit and delete.
+
+## Supported devices
+
+| | |
+| --- | --- |
+| Tested on | Nothing Phone (3) (`A024`), Android 17, Nothing OS 4.x |
+| Expected to work | Nothing Phone (3a) and other Nothing phones with the Essential Key |
+| Min SDK | 30 (Android 11) |
+| Target SDK | 34 |
+
+The app matches the key by **scan code**, not key code, so it keeps working even if Nothing OS changes the key code it reports.
 
 ## Why scanCode 250
 
@@ -24,35 +58,85 @@ The Essential Key is not a normal button. On Nothing OS it arrives as:
 | `source`   | `0x101` (`SOURCE_KEYBOARD`)            |
 | `flags`    | `0x8` (`FLAG_FROM_SYSTEM`)             |
 
-Because the keycode is unknown, remappers that match on `keyCode` cannot see it. This app matches on **scanCode 250**, and optionally on the input device id, which is stable per phone. If a Nothing OS update changes the scan code, use **Learn this key** in the app.
+Because the keycode is unknown, remappers that match on `keyCode` cannot see it. Remapper matches on **scanCode 250** (optionally scoped to the input device id, which is stable per phone). If a Nothing OS update changes the scan code, use **Learn this key** in the Key test section: press the key once and the app stores whatever it reports.
 
-## Camera shutter
+## Features
 
-The stock Nothing camera ignores the Essential Key when another app owns it. With **Camera shutter** on, Remapper recognises a camera app in front, finds its shutter button through the accessibility tree, and taps it for you. That makes the key a physical shutter in photo and video modes.
+### Essential Key
 
-It is on by default and can be switched off in the Essential Key card. The same shutter tap is available as a normal action (**Camera shutter**) for any trigger.
+| Trigger | Default |
+| --- | --- |
+| Single press | Do nothing |
+| Double press | Toggle flashlight |
+| Triple press | Do nothing |
+| Long press | Take screenshot |
 
-## Actions
+**How it works.** The accessibility service receives every key event before it reaches the system, matches it by scan code, and feeds a press state machine:
 
-Flashlight · camera · **camera shutter** · screenshot · play/pause · next/previous track · vibrate/normal · **cycle ring/vibrate/silent** · **lock screen** · home · back · recents · open any app · do nothing.
+- A release starts a **320 ms window**. Another press inside it counts as a double, a third as a triple.
+- Holding for **450 ms** fires the long press immediately, even before release.
+- After firing, the count resets, so the next gesture starts clean.
+- The window and the long-press delay are stored in preferences (`multi_press_ms`, `long_press_ms`).
 
-The screenshot action uses the system screenshot flow, the same one as volume down + power, so you get the preview with share, edit and delete. If the system refuses, the app falls back to capturing and saving the image itself into `Pictures/Screenshots` with the same `Screenshot_yyyyMMdd-HHmmss.png` naming as the stock tool.
+The defaults are just a starting point: single and triple are left as **Do nothing** because single is reserved by Nothing OS until you free it, and triple rarely has a natural job. Nothing fires unless you map it.
 
-## Defaults
+- **Capture the press** (on): the service swallows the key, so Nothing OS never sees it. Turn it off to let Nothing OS keep handling the key (useful if you want Essential Space on single press and only want to steal double/long).
+- **Camera shutter** (on): while a camera app is in front, any key press taps the on-screen shutter instead of running shortcuts. Works in photo and video modes, in Nothing's camera and other camera apps. Off means the key keeps its normal mapping inside the camera.
+- **Ignore key when locked**: blocks pocket presses on the lock screen. Chop and twist keep working with the screen off, because those do not go through the key.
 
-| Trigger              | Default                     |
-| -------------------- | --------------------------- |
-| Single press         | Do nothing                  |
-| Double press         | Toggle flashlight           |
-| Triple press         | Do nothing                  |
-| Long press           | Take screenshot             |
-| Chop chop            | Toggle flashlight           |
-| Twist                | Open camera                 |
-| Flip face down       | Cycle ring / vibrate / silent |
+### Motion gestures
 
-Everything is configurable in the app.
+| Gesture | Detection | Default |
+| --- | --- | --- |
+| Chop chop | Two sharp acceleration peaks in quick succession | Toggle flashlight |
+| Twist | Two alternating swings around the phone's long axis | Open camera |
+| Flip face down | Screen down and held for half a second | Cycle ring / vibrate / silent |
 
-## Build
+**How it works.** The gesture listener is a foreground service reading the accelerometer and gyroscope at `SENSOR_DELAY_GAME` (~50 Hz):
+
+- **Chop** removes gravity with a low-pass filter, then counts two acceleration peaks inside a short window. Two strokes of the same direction are one long movement, not a chop.
+- **Twist** counts two peaks of alternating sign around the phone's long axis (gyroscope Y), and only accepts rotation clearly dominated by that axis.
+- **Flip** watches the gravity vector: it fires once the screen has genuinely faced down for 500 ms, and re-arms when the phone turns back over.
+- **Arbitration**: recent rotation around the twist axis cancels a chop, strong linear acceleration cancels a twist, and one motion episode fires at most one shortcut. That is why a chop no longer opens the camera.
+- **Sensitivity sliders** scale each detector's threshold. Lower a slider if the two gestures get confused; raise it if a gesture needs too much force.
+
+Gestures work with the screen off, and gesture detection does not depend on the accessibility service (actions that need it, like navigation or screenshots, still do).
+
+### Actions
+
+Every action works the same from a key press and from a gesture.
+
+| Action | What it does | How |
+| --- | --- | --- |
+| Do nothing | Ignores the trigger | — |
+| Toggle flashlight | Torch on/off | `CameraManager.setTorchMode` |
+| Open camera | Opens the default camera app | `STILL_IMAGE_CAMERA` intent |
+| Camera shutter | Takes a photo, or starts/stops video | Finds the shutter in the accessibility tree and taps it |
+| Take screenshot | Opens the system screenshot UI | `GLOBAL_ACTION_TAKE_SCREENSHOT` |
+| Play / pause, next, previous | Media transport | `AudioManager.dispatchMediaKeyEvent` |
+| Toggle vibrate | Normal ↔ vibrate | `AudioManager.ringerMode` |
+| Cycle ring / vibrate / silent | Ringer cycle | `AudioManager`; silent only with policy access |
+| Lock screen | Locks the phone | Accessibility `GLOBAL_ACTION_LOCK_SCREEN` |
+| Go home, back, recents | Navigation | Accessibility global actions |
+| Open an app | Launches the chosen app | Launcher intent for its package |
+
+Details worth knowing:
+
+- **Torch** works with the screen off, but a phone may refuse to turn the flash on while a camera is active. That is the system's limitation, not the app's.
+- **Open camera** asks the system for the default camera app rather than hardcoding Nothing's.
+- **Camera shutter** is also the automatic behavior while a camera is open (see above). It needs the accessibility service; without it, you get a toast.
+- **Screenshot** uses the system screenshot flow (the same one as volume down + power), so you get the preview with share, edit and delete. If the system refuses, the app falls back to capturing and saving the image itself into `Pictures/Screenshots` with the stock `Screenshot_yyyyMMdd-HHmmss.png` naming.
+- **Ring cycle** can only reach *silent* if you grant notification policy access (the app links you straight to the right Settings page). Without it, the cycle is ring ↔ vibrate.
+- **Navigation and lock** need the accessibility service; they are performed by the service, not injected.
+- **Open an app** remembers the app's label, so the row still shows what you picked even if the package is later uninstalled (the action then says so).
+
+### Key test
+
+A live panel that shows the last raw hardware event (`scanCode`, `keyCode`, `deviceId`, DOWN/UP) without firing anything, plus the last action that fired. Use **Learn this key** to re-learn the key after a system update.
+
+## Install
+
+### From source
 
 Requirements: JDK 17+, Android SDK platform 34.
 
@@ -62,41 +146,191 @@ Requirements: JDK 17+, Android SDK platform 34.
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+On Windows: `.\gradlew.bat :app:assembleDebug`.
+
 ## Setup on the phone
 
 1. Open **Remapper**.
 2. Tap **Accessibility service** and enable **Remapper Essential Key**.
-3. Optional — make single press truly yours:
-   - Settings → **Intelligence toolkit** → **Essential Key Settings** → turn on **Activate with single tap before use**.
-   - Or free the key once over ADB:
+3. Turn on the **Gesture listener** (grant notifications when asked; it shows a quiet foreground notification).
+4. Map triggers to actions. Tap any trigger row to pick an action.
 
-     ```bash
-     adb shell pm disable-user --user 0 com.nothing.ntessentialspace
-     adb shell pm disable-user --user 0 com.nothing.ntessentialrecorder
-     ```
+Optional, to make the single press truly yours:
 
-     Restore with `pm enable` and the same package names.
-4. If double press still opens Essential Space, stop Nothing OS acting on the key:
+- Settings → **Intelligence toolkit** → **Essential Key Settings** → turn on **Activate with single tap before use**.
+- Or free the key once over ADB:
+
+  ```bash
+  adb shell pm disable-user --user 0 com.nothing.ntessentialspace
+  adb shell pm disable-user --user 0 com.nothing.ntessentialrecorder
+  ```
+
+  Restore with `pm enable` and the same package names.
+
+Optional, if double press still opens Essential Space:
+
+```bash
+adb shell settings put secure nt_essential_voice_action_double_click 0
+adb shell settings put secure nt_essential_voice_action_hold 0
+```
+
+## How it works
+
+```
+┌─────────────────────────────┐        ┌──────────────────────────────┐
+│ KeyAccessibilityService     │        │ GestureService               │
+│  filters the Essential Key  │        │  foreground sensor listener  │
+│  PressResolver:             │        │  ChopDetector                │
+│   single/double/triple/long │        │  TwistDetector               │
+│  camera-shutter branch      │        │  FlipDetector                │
+└──────────────┬──────────────┘        └──────────────┬───────────────┘
+               │                                       │
+               ▼                                       ▼
+        ┌──────────────────────────────────────────────────┐
+        │ ActionRunner: torch, camera, shutter, screenshot,│
+        │ media keys, ringer, lock screen, global actions,  │
+        │ launch app                                       │
+        └──────────────────────────────────────────────────┘
+```
+
+- **KeyAccessibilityService** is an accessibility service with `flagRequestFilterKeyEvents`. It sees the key, matches the scan code, and feeds a plain `PressResolver` state machine (no Android types, fully unit-tested). In a camera app it finds the shutter button in the accessibility tree and taps it, with an injected tap as fallback for apps whose shutter is not clickable.
+- **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It restarts after a reboot, and the screen reconciles it whenever the app opens.
+- **ActionRunner** executes one action. It never keeps state except the torch flag, so a gesture and a key press behave identically.
+- **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates.
+- **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
+- **Events** is a read-only in-process bus between the services and the UI.
+
+## Nothing OS settings the app cares about
+
+| Setting | Meaning | Notes |
+| --- | --- | --- |
+| `nt_essential_voice_action_double_click` | Nothing's double-click action | `0` stops Essential Space on double press |
+| `nt_essential_voice_action_hold` | Nothing's hold action | `0` stops it on hold |
+| `nt_block_essential_key` | Whether Nothing blocks the key | Leave as is |
+| `nt_essential_key_mistouch_prevention` | Pocket protection | Leave as is |
+
+## What is disabled, and why
+
+The app itself never disables anything on your phone and never writes system settings. Everything below is either a default you can change in the app, or a one-time change you can make yourself.
+
+### Defaults that are deliberately inactive
+
+| Default | Why |
+| --- | --- |
+| Gesture listener **off** | It runs a foreground service and keeps sensors awake; it should be your choice, not a surprise battery cost |
+| Single press **Do nothing** | Nothing OS owns the single press until you free it; mapping it blindly would collide with Essential Space |
+| Triple press **Do nothing** | There is no natural third action; nothing fires unless you map it |
+| No Google Assistant action | Android only lets the system launch the assistant surface; third-party apps cannot, so the app does not pretend |
+| Haptics **Medium**, not Strong | A tick should confirm, not shout; you can pick Off, Light, Medium or Strong |
+
+### Optional things you can disable
+
+**Essential Space and Essential Recorder.** Nothing OS routes the key to these handlers, and Essential Space takes the single press. Two ways to free it:
+
+1. Settings → Intelligence toolkit → Essential Key Settings → **Activate with single tap before use** (keeps the apps installed).
+2. Disable the handlers over ADB (the app's *Free the single press* section shows these commands and copies them):
 
    ```bash
-   adb shell settings put secure nt_essential_voice_action_double_click 0
-   adb shell settings put secure nt_essential_voice_action_hold 0
+   adb shell pm disable-user --user 0 com.nothing.ntessentialspace
+   adb shell pm disable-user --user 0 com.nothing.ntessentialrecorder
    ```
 
-   The app shows the same commands under **Free the single press**.
-5. Turn on **Gesture listener** for chop / twist / flip.
-6. Map anything you like. If chop and twist get confused, use the sensitivity sliders in **Motion gestures**.
+   Restore with `pm enable` and the same package names.
 
-## Notes and limits
+Why both packages? Recorder also listens to the key, so leaving it enabled keeps half of Nothing's key handling alive.
 
-- The accessibility service reads the active camera window only to locate its shutter button (`canRetrieveWindowContent=true`). It does not read or store screen text.
-- The stock camera does not handle the Essential Key itself, so forcing the shutter requires the accessibility tap. If a camera app exposes a clickable shutter, Remapper clicks it directly; otherwise it injects a tap at the button's centre.
-- If **Capture the press** is off, Nothing OS also receives the key — useful if you want to keep Essential Space on single press and only steal double/long.
-- Gesture detection runs in a foreground service. Expect a small, permanent battery cost; sensor rate is `SENSOR_DELAY_GAME` (~50 Hz). It restarts after a reboot and after an app update.
-- Chop is gated on the twist axis: recent rotation around the phone's long axis cancels a chop, and high linear acceleration cancels a twist. One motion episode fires one shortcut.
-- Actions that launch apps rely on the accessibility service being enabled; Android blocks background activity starts otherwise.
-- Nothing OS 4 is not a documented target for third-party key filtering. If Nothing changes the key handling, **Learn this key** is the first thing to try.
+**Nothing's double-click and hold voice actions.** If double press still opens Essential Space even with the packages untouched, Nothing's own flags are handing the key to it:
+
+```bash
+adb shell settings put secure nt_essential_voice_action_double_click 0
+adb shell settings put secure nt_essential_voice_action_hold 0
+```
+
+The app cannot change these itself (they are secure settings), which is why it shows the commands instead.
+
+### Things the app switches on when needed
+
+- **Camera shutter mode** only affects presses while a camera is in front; everywhere else the key behaves normally.
+- **Ring cycle** only offers silent when you have granted notification policy access. Without it, it cycles ring ↔ vibrate rather than failing silently.
+- **Capture the press** is on so Nothing OS does not react to the same press. Turning it off re-enables Nothing's handling.
+
+
+## Permissions & privacy
+
+- **Accessibility**: needed to intercept the key. It reads only the active window's name (to know a camera is in front) and, in a camera, the shutter button. It never reads or stores screen text.
+- **Foreground service (special use)**: keeps the sensor listener alive.
+- **Notifications**: the unavoidable foreground notification.
+- **Boot completed**: restarts the gesture listener after a reboot.
+- **Notification policy access** (optional): lets ring cycling reach silent mode.
+- The app has **no internet permission**. Nothing leaves the phone.
+
+## Tuning gestures
+
+- Chop misfires as twist (or the reverse): lower the chop slider first, then the twist slider. Chop is gated by rotation around the twist axis, twist by strong linear acceleration.
+- The detector windows are tuned for a phone held in the hand. Very light shakes may not register; very aggressive wrist motion may.
+- Flip needs the screen genuinely facing down for about half a second.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| Key does nothing | Enable the accessibility service; press the key in **Key test** to see it arrive |
+| Key test shows a different scan code | Tap **Learn this key**, then press the key |
+| Double press opens Essential Space | Set `nt_essential_voice_action_double_click 0` (see above) |
+| Single press opens Essential Space | "Activate with single tap before use", or disable the two packages |
+| Gestures stop after an update | Open the app once; the listener restarts on resume |
+| Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
+| Ring cycle never goes silent | Grant notification policy access from the Feel section |
+| Torch doesn't turn on | Some devices disable the flash while the camera is active |
+
+## Project layout
+
+```
+app/src/main/java/dev/lobha/remapper/
+  Config.kt                  settings, Trigger/ActionType/ActionSpec, JSON codec
+  Events.kt                  read-only event bus between services and UI
+  MainActivity.kt
+  action/
+    ActionRunner.kt          executes one action
+    CameraShutter.kt         finds and taps a camera shutter
+    Haptics.kt
+  gesture/
+    Detectors.kt             chop / twist / flip math
+  service/
+    KeyAccessibilityService.kt  Essential Key interception
+    PressResolver.kt         single/double/triple/long state machine
+    GestureService.kt        sensor foreground service
+    BootReceiver.kt
+  ui/
+    RemapperScreen.kt        the screen
+    RemapperState.kt         UI state holder (JVM-testable)
+    AndroidRemapperState.kt  Config + service adapters
+    Picker.kt                shared picker sheet
+    Theme.kt
+app/src/test/java/...        JVM unit tests
+docs/RESEARCH.md             what already existed on the market
+docs/screenshots/            the images above
+```
+
+## Development
+
+Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/targetSdk 34, minSdk 30.
+
+```bash
+./gradlew :app:testDebugUnitTest    # JVM tests
+./gradlew :app:assembleDebug        # debug APK
+```
+
+The unit tests cover the state holder, the event bus, the action codec, the picker filtering and the press state machine (45 tests). They run on the JVM without an emulator because the UI logic sits behind plain interfaces with fake adapters.
 
 ## Existing alternatives
 
-See [docs/RESEARCH.md](docs/RESEARCH.md) — Button Mapper, Key Mapper, Essential Key Tools, The Everything Key, Automate flows. None of them combine the Essential Key with motion gestures.
+See [docs/RESEARCH.md](docs/RESEARCH.md): Button Mapper, Key Mapper, Essential Key Tools, The Everything Key, Automate flows and shake-to-torch apps. None of them combine the Essential Key with motion gestures.
+
+## Notes and limits
+
+- Android does not let a third-party app launch the Google Assistant; the system corner swipe remains the way. The app therefore has no Assistant action.
+- The stock camera does not handle the Essential Key itself, so forcing the shutter requires the accessibility tap.
+- If **Capture the press** is off, Nothing OS also receives the key.
+- Gesture detection costs a little battery; sensors run at `SENSOR_DELAY_GAME` (~50 Hz).
+- Nothing OS is not a documented target for third-party key filtering. If Nothing changes key handling, **Learn this key** is the first thing to try.
