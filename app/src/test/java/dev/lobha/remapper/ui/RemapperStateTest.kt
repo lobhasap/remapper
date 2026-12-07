@@ -3,6 +3,7 @@ package dev.lobha.remapper.ui
 import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
+import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals

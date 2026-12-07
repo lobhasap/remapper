@@ -1,22 +1,11 @@
 package dev.lobha.remapper.ui
 
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-/** Everything the screen shows about the user's settings, in one snapshot. */
-data class Settings(
-    val consumeKey: Boolean,
-    val cameraShutter: Boolean,
-    val gesturesEnabled: Boolean,
-    val onlyWhenUnlocked: Boolean,
-    val hapticStrength: Int,
-    val chopSensitivity: Float,
-    val twistSensitivity: Float,
-    val keepAccessibility: Boolean,
-)
 
 /**
  * Where settings live. One adapter on the phone (SharedPreferences), one in

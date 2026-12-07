@@ -310,19 +310,24 @@ The app cannot change these itself (they are secure settings), which is why it s
 
 ```
 app/src/main/java/dev/lobha/remapper/
-  Config.kt                  settings, Trigger/ActionType/ActionSpec, JSON codec
+  Config.kt                  settings snapshot, Trigger/ActionType/ActionSpec, JSON codec
   Events.kt                  read-only event bus between services and UI
   MainActivity.kt
   action/
     ActionRunner.kt          executes one action
+    KeyActions.kt            accessibility capabilities actions need
     CameraShutter.kt         finds and taps a camera shutter
+    CameraKey.kt             camera-in-front policy
+    ScreenshotSaver.kt       saves captures like the stock tool
     Haptics.kt
   gesture/
     Detectors.kt             chop / twist / flip math
+    GestureRecognizer.kt     samples in, one trigger out
   service/
     KeyAccessibilityService.kt  Essential Key interception
     PressResolver.kt         single/double/triple/long state machine
     GestureService.kt        sensor foreground service
+    GestureLifecycle.kt      the one start/stop rule
     AccessibilityKeeper.kt   restores the key service after updates
     BootReceiver.kt
   ui/
@@ -345,7 +350,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleDebug        # debug APK
 ```
 
-The unit tests cover the state holder, the event bus, the action codec, the picker filtering, the accessibility keeper and the press state machine (50 tests). They run on the JVM without an emulator because the UI logic sits behind plain interfaces with fake adapters.
+86 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the picker filtering, the accessibility keeper and the gesture lifecycle.
 
 CI runs the same tests and builds the APK on every push and pull request ([.github/workflows/android.yml](.github/workflows/android.yml)).
 
