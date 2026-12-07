@@ -1,6 +1,8 @@
 package dev.lobha.remapper
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** One raw hardware event, kept only in memory for the Key test panel. */
 data class KeyInfo(
@@ -11,13 +13,37 @@ data class KeyInfo(
     val at: Long,
 )
 
+/** Everything a reader is allowed to observe from the event bus. */
+interface EventReader {
+    val lastTrigger: StateFlow<String>
+    val gesturesRunning: StateFlow<Boolean>
+    val lastKey: StateFlow<KeyInfo?>
+}
+
 /**
- * In-process bus between the services and the UI. Both run in the same process, so a
- * few StateFlows are all we need; no broadcasts, no IPC.
+ * In-process bus between the services and the UI. Readers only get read-only
+ * flows; publishing goes through the write functions below.
  */
-object Events {
-    val learnedScanCode = MutableStateFlow<Int?>(null)
-    val lastTrigger = MutableStateFlow("")
-    val gesturesRunning = MutableStateFlow(false)
-    val lastKey = MutableStateFlow<KeyInfo?>(null)
+object Events : EventReader {
+
+    private val _lastTrigger = MutableStateFlow("")
+    override val lastTrigger: StateFlow<String> = _lastTrigger.asStateFlow()
+
+    private val _gesturesRunning = MutableStateFlow(false)
+    override val gesturesRunning: StateFlow<Boolean> = _gesturesRunning.asStateFlow()
+
+    private val _lastKey = MutableStateFlow<KeyInfo?>(null)
+    override val lastKey: StateFlow<KeyInfo?> = _lastKey.asStateFlow()
+
+    internal fun publishTrigger(label: String) {
+        _lastTrigger.value = label
+    }
+
+    internal fun publishKey(info: KeyInfo) {
+        _lastKey.value = info
+    }
+
+    internal fun setGesturesRunning(running: Boolean) {
+        _gesturesRunning.value = running
+    }
 }

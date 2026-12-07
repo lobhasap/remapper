@@ -73,12 +73,14 @@ class KeyAccessibilityService : AccessibilityService() {
         if (!config.enabled) return false
 
         if (event.scanCode == config.scanCode || config.learning) {
-            Events.lastKey.value = KeyInfo(
-                scanCode = event.scanCode,
-                keyCode = event.keyCode,
-                deviceId = event.deviceId,
-                action = event.action,
-                at = System.currentTimeMillis(),
+            Events.publishKey(
+                KeyInfo(
+                    scanCode = event.scanCode,
+                    keyCode = event.keyCode,
+                    deviceId = event.deviceId,
+                    action = event.action,
+                    at = System.currentTimeMillis(),
+                ),
             )
             Log.d(
                 TAG,
@@ -92,7 +94,6 @@ class KeyAccessibilityService : AccessibilityService() {
                 config.learning = false
                 config.scanCode = event.scanCode
                 config.deviceId = event.deviceId
-                Events.learnedScanCode.value = event.scanCode
             }
             return false
         }
@@ -108,7 +109,7 @@ class KeyAccessibilityService : AccessibilityService() {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     val handled = CameraShutter.tap(this)
                     Log.i(TAG, "camera shutter in $pkg handled=$handled")
-                    if (handled) Events.lastTrigger.value = "Camera shutter"
+                    if (handled) Events.publishTrigger("Camera shutter")
                 }
                 // Own the key completely here, so no mapped shortcut fires over the camera.
                 return true
@@ -219,7 +220,7 @@ class KeyAccessibilityService : AccessibilityService() {
             return
         }
         Log.i(TAG, "trigger ${trigger.label} -> ${spec.type}${if (spec.arg.isNotBlank()) " (${spec.arg})" else ""}")
-        Events.lastTrigger.value = trigger.label
+        Events.publishTrigger(trigger.label)
         Haptics.tick(this, config.hapticStrength)
         ActionRunner.run(this, this, spec)
     }

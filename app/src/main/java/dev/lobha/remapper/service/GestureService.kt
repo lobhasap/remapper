@@ -58,9 +58,8 @@ class GestureService : Service(), SensorEventListener {
 
     override fun onCreate() {
         super.onCreate()
-        running = true
         instance = this
-        Events.gesturesRunning.value = true
+        Events.setGesturesRunning(true)
         config = Config(this)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
@@ -83,9 +82,8 @@ class GestureService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         sensorManager.unregisterListener(this)
-        running = false
         instance = null
-        Events.gesturesRunning.value = false
+        Events.setGesturesRunning(false)
         super.onDestroy()
     }
 
@@ -141,7 +139,7 @@ class GestureService : Service(), SensorEventListener {
         if (now - lastGestureAt < ARBITRATION_MS) return
         lastGestureAt = now
         Log.i(TAG, "gesture ${trigger.label} -> ${spec.type}")
-        Events.lastTrigger.value = trigger.label
+        Events.publishTrigger(trigger.label)
         Haptics.tick(this, config.hapticStrength)
         ActionRunner.run(this, KeyAccessibilityService.instance, spec)
         // The same wrist movement can look like both gestures; start the next one clean.
@@ -200,10 +198,6 @@ class GestureService : Service(), SensorEventListener {
         private const val ARBITRATION_MS = 1000L
         private const val ROTATION_GATE = 4.0f
         private const val ROTATION_HOLD_MS = 220L
-
-        @Volatile
-        var running: Boolean = false
-            private set
 
         @Volatile
         private var instance: GestureService? = null
