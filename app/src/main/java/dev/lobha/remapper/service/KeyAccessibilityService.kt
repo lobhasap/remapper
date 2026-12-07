@@ -5,14 +5,17 @@ import android.content.ComponentName
 import android.content.Context
 import android.app.KeyguardManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
 import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
@@ -21,7 +24,10 @@ import dev.lobha.remapper.KeyInfo
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.action.ActionRunner
 import dev.lobha.remapper.action.CameraShutter
+import dev.lobha.remapper.action.GlobalAction
 import dev.lobha.remapper.action.Haptics
+import dev.lobha.remapper.action.KeyActions
+import dev.lobha.remapper.action.ScreenshotSaver
 
 /**
  * Owns the Essential Key.
@@ -29,7 +35,7 @@ import dev.lobha.remapper.action.Haptics
  * Nothing Phone (3) delivers the key as KeyEvent.KEYCODE_UNKNOWN with scanCode 250,
  * so the stable identifier is the scan code, optionally scoped to the device id.
  */
-class KeyAccessibilityService : AccessibilityService() {
+class KeyAccessibilityService : AccessibilityService(), KeyActions {
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -175,6 +181,56 @@ class KeyAccessibilityService : AccessibilityService() {
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
         if (event.scanCode != config.scanCode) return false
         if (config.deviceId > 0 && event.deviceId != config.deviceId) return false
+        return true
+    }
+
+    // ------------------------------------------------------------ action capabilities
+
+    override fun global(action: GlobalAction): Boolean = performGlobalAction(
+        when (action) {
+            GlobalAction.HOME -> GLOBAL_ACTION_HOME
+            GlobalAction.BACK -> GLOBAL_ACTION_BACK
+            GlobalAction.RECENTS -> GLOBAL_ACTION_RECENTS
+            GlobalAction.LOCK_SCREEN -> GLOBAL_ACTION_LOCK_SCREEN
+            GlobalAction.SCREENSHOT -> GLOBAL_ACTION_TAKE_SCREENSHOT
+        },
+    )
+
+    override fun tapShutter(): Boolean = CameraShutter.tap(this)
+
+    override fun captureScreen(): Boolean {
+        takeScreenshot(
+            Display.DEFAULT_DISPLAY,
+            mainExecutor,
+            object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                    val buffer = result.hardwareBuffer
+                    val bitmap = try {
+                        Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                            ?.copy(Bitmap.Config.ARGB_8888, false)
+                    } finally {
+                        buffer.close()
+                    }
+                    if (bitmap == null) {
+                        Toast.makeText(
+                            this@KeyAccessibilityService,
+                            "Screenshot failed",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        return
+                    }
+                    ScreenshotSaver.save(this@KeyAccessibilityService, bitmap)
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    Toast.makeText(
+                        this@KeyAccessibilityService,
+                        "Screenshot failed ($errorCode)",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+        )
         return true
     }
 
