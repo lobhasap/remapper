@@ -11,7 +11,13 @@ import kotlin.math.sqrt
  * A twist rotates the wrist around the phone's long axis; a chop throws the phone
  * forward and back. Recent rotation around that twist axis therefore cancels a chop.
  */
-class ChopDetector(private val onTrigger: () -> Unit) {
+class ChopDetector {
+
+    var sensitivity: Float = 1f
+
+    /** High-passed acceleration magnitude of the last sample. */
+    var lastMagnitude: Float = 0f
+        private set
 
     private val gravity = FloatArray(3)
     private var lastPeakAt = 0L
@@ -19,31 +25,28 @@ class ChopDetector(private val onTrigger: () -> Unit) {
     private var peaks = 0
     private var cooldownUntil = 0L
 
-    var sensitivity: Float = 1f
-
-    fun onLinear(values: FloatArray, now: Long, rotating: Boolean) {
+    fun onLinear(values: FloatArray, now: Long, rotating: Boolean): Boolean {
+        lastMagnitude = magnitudeOf(values)
         if (rotating) {
             reset()
-            return
+            return false
         }
-        evaluate(magnitudeOf(values), now)
+        return evaluate(lastMagnitude, now)
     }
 
-    /** Returns the high-passed magnitude so callers can share it with the twist gate. */
-    fun onRawAccel(values: FloatArray, now: Long, rotating: Boolean): Float {
+    fun onRawAccel(values: FloatArray, now: Long, rotating: Boolean): Boolean {
         var magnitudeSquared = 0f
         for (axis in 0..2) {
             gravity[axis] = ALPHA * gravity[axis] + (1 - ALPHA) * values[axis]
             val linear = values[axis] - gravity[axis]
             magnitudeSquared += linear * linear
         }
-        val magnitude = sqrt(magnitudeSquared)
+        lastMagnitude = sqrt(magnitudeSquared)
         if (rotating) {
             reset()
-            return magnitude
+            return false
         }
-        evaluate(magnitude, now)
-        return magnitude
+        return evaluate(lastMagnitude, now)
     }
 
     fun reset() {
@@ -51,11 +54,11 @@ class ChopDetector(private val onTrigger: () -> Unit) {
         firstPeakAt = 0L
     }
 
-    private fun evaluate(magnitude: Float, now: Long) {
-        if (now < cooldownUntil) return
-        val threshold = BASE_THRESHOLD / sensitivity.coerceIn(0.4f, 2.5f)
-        if (magnitude < threshold) return
-        if (now - lastPeakAt < REFRACTORY_MS) return
+    private fun evaluate(magnitude: Float, now: Long): Boolean {
+        if (now < cooldownUntil) return false
+        val threshold = BASE_THRESHOLD / sensitivity
+        if (magnitude < threshold) return false
+        if (now - lastPeakAt < REFRACTORY_MS) return false
 
         lastPeakAt = now
         if (now - firstPeakAt > WINDOW_MS) peaks = 0
@@ -65,8 +68,9 @@ class ChopDetector(private val onTrigger: () -> Unit) {
         if (peaks >= REQUIRED_PEAKS) {
             peaks = 0
             cooldownUntil = now + COOLDOWN_MS
-            onTrigger()
+            return true
         }
+        return false
     }
 
     private companion object {
@@ -86,21 +90,21 @@ class ChopDetector(private val onTrigger: () -> Unit) {
  * Twisting moves the wrist without throwing the phone through the air, so a high
  * linear acceleration means this is really a chop: reset instead of counting it.
  */
-class TwistDetector(private val onTrigger: () -> Unit) {
+class TwistDetector {
+
+    var sensitivity: Float = 1f
 
     private var lastSign = 0
     private var lastPeakAt = 0L
     private var swings = 0
     private var cooldownUntil = 0L
 
-    var sensitivity: Float = 1f
-
-    fun onGyro(values: FloatArray, now: Long, linearMagnitude: Float) {
-        if (now < cooldownUntil) return
+    fun onGyro(values: FloatArray, now: Long, linearMagnitude: Float): Boolean {
+        if (now < cooldownUntil) return false
         if (linearMagnitude > MAX_LINEAR) {
             // A shake, not a twist: forget the half-finished gesture.
             reset()
-            return
+            return false
         }
 
         val x = abs(values[0])
@@ -109,9 +113,9 @@ class TwistDetector(private val onTrigger: () -> Unit) {
 
         // Only count rotation that is clearly around the long axis; pitch and roll
         // belong to other motions (including a chop).
-        if (y < AXIS_DOMINANCE * max(x, z)) return
-        if (y < BASE_THRESHOLD / sensitivity.coerceIn(0.4f, 2.5f)) return
-        if (now - lastPeakAt < REFRACTORY_MS) return
+        if (y < AXIS_DOMINANCE * max(x, z)) return false
+        if (y < BASE_THRESHOLD / sensitivity) return false
+        if (now - lastPeakAt < REFRACTORY_MS) return false
 
         if (now - lastPeakAt > WINDOW_MS) {
             swings = 0
@@ -123,9 +127,9 @@ class TwistDetector(private val onTrigger: () -> Unit) {
         if (swings == 0) {
             swings = 1
             lastSign = sign
-            return
+            return false
         }
-        if (sign == lastSign) return
+        if (sign == lastSign) return false
 
         swings++
         lastSign = sign
@@ -133,8 +137,9 @@ class TwistDetector(private val onTrigger: () -> Unit) {
             swings = 0
             lastSign = 0
             cooldownUntil = now + COOLDOWN_MS
-            onTrigger()
+            return true
         }
+        return false
     }
 
     fun reset() {
@@ -144,8 +149,8 @@ class TwistDetector(private val onTrigger: () -> Unit) {
     }
 
     private companion object {
-        const val BASE_THRESHOLD = 3.15f
-        const val AXIS_DOMINANCE = 1.05f
+        const val BASE_THRESHOLD = 3.3f
+        const val AXIS_DOMINANCE = 1.1f
         const val MAX_LINEAR = 9.0f
         const val REFRACTORY_MS = 110L
         const val WINDOW_MS = 700L
@@ -158,23 +163,24 @@ class TwistDetector(private val onTrigger: () -> Unit) {
  * Flip the phone face down and keep it there for a moment. Fires once per flip;
  * re-arms when the phone is turned back over.
  */
-class FlipDetector(private val onTrigger: () -> Unit) {
+class FlipDetector {
 
     private var faceDownSince = 0L
     private var armed = true
 
-    fun onRawAccel(values: FloatArray, now: Long) {
+    fun onRawAccel(values: FloatArray, now: Long): Boolean {
         val z = values[2]
         if (z < FACE_DOWN) {
             if (faceDownSince == 0L) faceDownSince = now
             if (armed && now - faceDownSince >= HOLD_MS) {
                 armed = false
-                onTrigger()
+                return true
             }
         } else if (z > FACE_UP) {
             faceDownSince = 0L
             armed = true
         }
+        return false
     }
 
     private companion object {
