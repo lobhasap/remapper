@@ -82,7 +82,9 @@ import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.Picker
 import dev.lobha.remapper.Trigger
+import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.KeyAccessibilityService
+import kotlin.math.roundToInt
 
 private const val ESSENTIAL_SPACE = "com.nothing.ntessentialspace"
 private const val ESSENTIAL_RECORDER = "com.nothing.ntessentialrecorder"
@@ -106,6 +108,7 @@ fun RemapperScreen() {
     val actions by state.actions.collectAsState()
     val accessibilityOn by state.accessibilityOn.collectAsState()
     val gesturesRunning by state.gesturesRunning.collectAsState()
+    val gesturesPaused by Events.gesturesPaused.collectAsState()
     val learning by state.learning.collectAsState()
     val scanCode by state.scanCode.collectAsState()
     val lastTrigger by Events.lastTrigger.collectAsState()
@@ -148,6 +151,7 @@ fun RemapperScreen() {
             HeroCard(
                 accessibilityOn = accessibilityOn,
                 gesturesRunning = gesturesRunning,
+                gesturesPaused = gesturesPaused,
                 lastTrigger = lastTrigger,
                 scanCode = scanCode,
             )
@@ -229,6 +233,7 @@ fun RemapperScreen() {
                 SwitchRow(
                     title = "Gesture listener",
                     subtitle = when {
+                        gesturesPaused -> "Paused to save battery"
                         gesturesRunning -> "Listening for chop, twist and flip"
                         settings.gesturesEnabled -> "Starting…"
                         else -> "Off"
@@ -249,14 +254,18 @@ fun RemapperScreen() {
 
                 Spacer(Modifier.height(8.dp))
                 Divider()
-                SensitivitySlider(
+                SettingSlider(
                     label = "Chop sensitivity",
                     value = settings.chopSensitivity,
+                    valueText = "${(settings.chopSensitivity * 100).toInt()}%",
+                    range = 0.6f..1.8f,
                     onChange = state::setChopSensitivity,
                 )
-                SensitivitySlider(
+                SettingSlider(
                     label = "Twist sensitivity",
                     value = settings.twistSensitivity,
+                    valueText = "${(settings.twistSensitivity * 100).toInt()}%",
+                    range = 0.6f..1.8f,
                     onChange = state::setTwistSensitivity,
                 )
                 Text(
@@ -337,6 +346,34 @@ fun RemapperScreen() {
                     subtitle = "The Open camera action does nothing when locked",
                     checked = settings.ignoreCameraWhenLocked,
                 ) { state.setIgnoreCameraWhenLocked(it) }
+            }
+
+            SectionCard(
+                title = "Battery",
+                subtitle = "Pause the remapper to save power",
+            ) {
+                SwitchRow(
+                    title = "Pause on low battery",
+                    subtitle = "Key and gestures stop below the limit",
+                    checked = settings.batteryGuard,
+                ) { state.setBatteryGuard(it) }
+                if (settings.batteryGuard) {
+                    Divider()
+                    SettingSlider(
+                        label = "Pause below",
+                        value = settings.batteryGuardPercent.toFloat(),
+                        valueText = "${settings.batteryGuardPercent}%",
+                        range = BatteryPolicy.MIN_PERCENT.toFloat()..
+                            BatteryPolicy.MAX_PERCENT.toFloat(),
+                        onChange = { state.setBatteryGuardPercent(it.roundToInt()) },
+                    )
+                    Divider()
+                    SwitchRow(
+                        title = "Pause in battery saver",
+                        subtitle = "Also stop while Android Battery Saver is on",
+                        checked = settings.batteryGuardSaver,
+                    ) { state.setBatteryGuardSaver(it) }
+                }
             }
 
             SectionCard(
@@ -477,6 +514,7 @@ fun RemapperScreen() {
 private fun HeroCard(
     accessibilityOn: Boolean,
     gesturesRunning: Boolean,
+    gesturesPaused: Boolean,
     lastTrigger: String,
     scanCode: Int,
 ) {
@@ -548,8 +586,12 @@ private fun HeroCard(
                 )
                 StatusPill(
                     label = "Motion gestures",
-                    on = gesturesRunning,
-                    state = if (gesturesRunning) "Listening" else "Off",
+                    on = gesturesRunning && !gesturesPaused,
+                    state = when {
+                        gesturesPaused -> "Paused"
+                        gesturesRunning -> "Listening"
+                        else -> "Off"
+                    },
                 )
             }
 
@@ -734,16 +776,18 @@ private fun SwitchRow(
 }
 
 @Composable
-private fun SensitivitySlider(
+private fun SettingSlider(
     label: String,
     value: Float,
+    valueText: String,
+    range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
 ) {
     Column(Modifier.padding(top = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text(
-                "${(value * 100).toInt()}%",
+                valueText,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.primary,
@@ -752,7 +796,7 @@ private fun SensitivitySlider(
         Slider(
             value = value,
             onValueChange = onChange,
-            valueRange = 0.6f..1.8f,
+            valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,

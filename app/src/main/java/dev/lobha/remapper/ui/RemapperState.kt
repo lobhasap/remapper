@@ -3,6 +3,7 @@ package dev.lobha.remapper.ui
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
+import dev.lobha.remapper.service.BatteryPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +91,19 @@ class RemapperState(
 
     fun setIgnoreCameraWhenLocked(value: Boolean) =
         update { it.copy(ignoreCameraWhenLocked = value) }
+
+    fun setBatteryGuard(value: Boolean) = update { it.copy(batteryGuard = value) }
+
+    fun setBatteryGuardPercent(value: Int) = update {
+        it.copy(
+            batteryGuardPercent = value.coerceIn(
+                BatteryPolicy.MIN_PERCENT,
+                BatteryPolicy.MAX_PERCENT,
+            ),
+        )
+    }
+
+    fun setBatteryGuardSaver(value: Boolean) = update { it.copy(batteryGuardSaver = value) }
 
     fun setKeepAccessibility(value: Boolean) = update { it.copy(keepAccessibility = value) }
 

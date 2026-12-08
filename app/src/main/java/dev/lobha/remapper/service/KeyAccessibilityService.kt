@@ -99,8 +99,18 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
 
         if (!matches(event, config)) return false
 
-        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val settings = config.settings()
+        if (BatteryPolicy.paused(
+                settings,
+                BatteryStatus.levelPercent(this),
+                BatteryStatus.saverOn(this),
+            )
+        ) {
+            // Fully disabled: leave the press to the system instead of swallowing it.
+            return false
+        }
+
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
         // In a camera app the key becomes a shutter: tap the on-screen button for
         // apps that ignore the hardware key entirely (the Nothing camera does).
@@ -227,6 +237,14 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         if (spec.type == ActionType.NONE) return
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val settings = config.settings()
+        if (BatteryPolicy.paused(
+                settings,
+                BatteryStatus.levelPercent(this),
+                BatteryStatus.saverOn(this),
+            )
+        ) {
+            return
+        }
         if (LockGuard.blocksKey(settings, locked)) return
         if (LockGuard.blocksAction(settings, spec.type, locked)) return
         val target = (spec.params as? ActionParams.App)?.packageName

@@ -20,6 +20,9 @@ class RemapperStateTest {
         onlyWhenUnlocked: Boolean = false,
         ignoreGesturesWhenLocked: Boolean = false,
         ignoreCameraWhenLocked: Boolean = false,
+        batteryGuard: Boolean = false,
+        batteryGuardPercent: Int = 15,
+        batteryGuardSaver: Boolean = true,
         hapticStrength: Int = 2,
         chopSensitivity: Float = 1f,
         twistSensitivity: Float = 1f,
@@ -31,6 +34,9 @@ class RemapperStateTest {
         onlyWhenUnlocked = onlyWhenUnlocked,
         ignoreGesturesWhenLocked = ignoreGesturesWhenLocked,
         ignoreCameraWhenLocked = ignoreCameraWhenLocked,
+        batteryGuard = batteryGuard,
+        batteryGuardPercent = batteryGuardPercent,
+        batteryGuardSaver = batteryGuardSaver,
         hapticStrength = hapticStrength,
         chopSensitivity = chopSensitivity,
         twistSensitivity = twistSensitivity,
@@ -252,5 +258,23 @@ class RemapperStateTest {
         assertTrue(state.settings.value.ignoreCameraWhenLocked)
         assertTrue(store.stored.ignoreGesturesWhenLocked)
         assertTrue(store.stored.ignoreCameraWhenLocked)
+    }
+
+    @Test
+    fun batteryGuardPersistsAndClampsTheLimit() {
+        val store = FakeStore(settings())
+        val (state, _) = state(store)
+
+        state.setBatteryGuard(true)
+        state.setBatteryGuardSaver(false)
+        state.setBatteryGuardPercent(0)
+
+        assertTrue(state.settings.value.batteryGuard)
+        assertFalse(state.settings.value.batteryGuardSaver)
+        assertEquals(1, state.settings.value.batteryGuardPercent)
+        assertTrue(store.stored.batteryGuard)
+
+        state.setBatteryGuardPercent(99)
+        assertEquals(50, store.stored.batteryGuardPercent)
     }
 }

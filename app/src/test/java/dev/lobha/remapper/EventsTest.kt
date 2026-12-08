@@ -30,12 +30,23 @@ class EventsTest {
     }
 
     @Test
+    fun gesturesPausedIsPublished() {
+        Events.setGesturesPaused(true)
+        assertTrue(Events.gesturesPaused.value)
+
+        Events.setGesturesPaused(false)
+        assertFalse(Events.gesturesPaused.value)
+    }
+
+    @Test
     fun readerInterfaceExposesTheSameFlows() {
         val reader: EventReader = Events
         Events.publishTrigger("Long press")
         Events.setGesturesRunning(true)
+        Events.setGesturesPaused(true)
 
         assertEquals("Long press", reader.lastTrigger.value)
         assertTrue(reader.gesturesRunning.value)
+        assertTrue(reader.gesturesPaused.value)
     }
 }

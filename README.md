@@ -40,7 +40,7 @@ Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
     <td align="center" width="50%"><img src="docs/screenshots/02-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — per-gesture actions and sensitivity</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/03-feel-keytest.png" width="280"/><br/><sub><b>Feel + When locked</b> — haptics, the three lock-screen guards, live key events</sub></td>
+    <td align="center"><img src="docs/screenshots/03-feel-keytest.png" width="280"/><br/><sub><b>Feel + When locked</b> — haptics, the three lock-screen guards, battery pause</sub></td>
     <td align="center"><img src="docs/screenshots/04-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — the optional ADB part</sub></td>
   </tr>
   <tr>
@@ -136,6 +136,25 @@ The **When locked** card holds three independent guards so a pocket press or an 
 | Ignore camera launch | off | The **Open camera** action does nothing while locked. Every other action, and the in-app **Camera shutter**, is unaffected. |
 
 The guards are independent, so you can, for example, leave chop-to-torch working with the screen off while blocking the key and camera launch on the lock screen. *Ignore camera launch* only covers opening the camera: the **Camera shutter** taps a shutter that is already on screen and never launches an app by itself (unless *Ignore key* is on, which silences the key entirely).
+
+### Battery guard
+
+The **Battery** card can park the remapper when the phone is low, so neither the key handling nor the sensor listener keeps costing power.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| Pause on low battery | off | At or below the chosen percentage, every key and gesture action stops. |
+| Pause below | 15% | The limit, adjustable from 1% to 50%. |
+| Pause in Battery Saver | on | Also pauses whenever Android Battery Saver is on, even if the percentage is still high. |
+
+**How it works.** The battery check is a plain function of the settings, the battery percentage and `PowerManager.isPowerSaveMode()`, so it is unit-tested like the lock guards. While the gesture service is alive it listens for `ACTION_BATTERY_CHANGED` and `ACTION_POWER_SAVE_MODE_CHANGED`, so the change takes effect immediately rather than on the next app launch. When paused:
+
+- The gesture sensors are unregistered, so chop, twist and flip cannot fire.
+- The key service still receives the key (Android gives no way to unregister selectively), but it runs no action and returns the press to the system, exactly as if the remapper were off.
+- The automatic camera shutter is paused too.
+- The home pill reads **PAUSED** and the foreground notification says *Motion gestures paused*.
+
+Battery Saver is linked by default because it is Android itself asking you to save power; turn that row off if you still want gestures while the system is in saver mode. The percentage limit has no bearing on anything until *Pause on low battery* is on.
 
 ### Actions
 
@@ -277,6 +296,7 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 - **KeyAccessibilityService** is an accessibility service with `flagRequestFilterKeyEvents`. It sees the key, matches the scan code, and feeds a plain `PressResolver` state machine (no Android types, fully unit-tested). A `CameraKey` module decides whether a camera is in front and taps its shutter, with an injected tap as fallback for apps whose shutter is not clickable.
 - **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It forwards samples to a `GestureRecognizer` and restarts after a reboot; the screen reconciles it whenever the app opens.
 - **ActionRunner** executes one action through a narrow `KeyActions` interface for the accessibility-bound capabilities. It never keeps state except the torch flag, so a gesture and a key press behave identically.
+- **BatteryPolicy** is a pure decision over the settings snapshot, battery percentage and Battery Saver state. Both services consult it before firing; the gesture service also watches the battery broadcasts and stops or restarts its sensors to match.
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates.
 - **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
 - **Events** is a read-only in-process bus between the services and the UI.
@@ -302,6 +322,7 @@ The app itself never disables anything on your phone and never writes system set
 | Single press **Do nothing** | Nothing OS owns the single press until you free it; mapping it blindly would collide with Essential Space |
 | Triple press **Do nothing** | There is no natural third action; nothing fires unless you map it |
 | Lock guards **off** | Key, gestures and camera launch work everywhere by default; turn on only the lock-screen guards you want |
+| Battery guard **off** | Pausing the remapper is your choice; when you do enable it, the Battery Saver link starts on because the system has already asked you to save power |
 | No Google Assistant action | Android only lets the system launch the assistant surface; third-party apps cannot, so the app does not pretend |
 | Haptics **Medium**, not Strong | A tick should confirm, not shout; you can pick Off, Light, Medium or Strong |
 
@@ -342,6 +363,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 - **Foreground service (special use)**: keeps the sensor listener alive.
 - **Notifications**: the unavoidable foreground notification.
 - **Boot completed**: restarts the gesture listener after a reboot.
+- **Battery**: reads the percentage and Battery Saver state locally (no permission, no network) so the optional battery guard can pause the remapper.
 - **Notification policy access** (optional): lets ring cycling reach silent mode.
 - **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*.
 - The app has **no internet permission**. Nothing leaves the phone.
@@ -364,6 +386,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 | Key stops after an update | Turn on *Keep enabled after updates* (needs the ADB grant) or re-enable the service in Settings |
 | Gestures fire in your pocket | Turn on *Ignore gestures* in **When locked** |
 | The camera opens from the lock screen | Turn on *Ignore camera launch* in **When locked** |
+| Key and gestures do nothing on low battery | Turn off *Pause on low battery*, raise *Pause below*, or turn off *Pause in Battery Saver* |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
 | Ring cycle never goes silent | Grant notification policy access from the Feel section |
 | Torch doesn't turn on | Some devices disable the flash while the camera is active |
@@ -389,6 +412,8 @@ app/src/main/java/dev/lobha/remapper/
     KeyAccessibilityService.kt  Essential Key interception
     PressResolver.kt         single/double/triple/long state machine
     GestureService.kt        sensor foreground service
+    BatteryPolicy.kt         low battery / Battery Saver policy
+    BatteryStatus.kt         reads the battery level and saver state
     LockGuard.kt             key / gesture / camera policy for the lock screen
     GestureLifecycle.kt      the one start/stop rule
     AccessibilityKeeper.kt   restores the key service after updates
@@ -413,7 +438,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleDebug        # debug APK
 ```
 
-91 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the picker filtering, the accessibility keeper and the gesture lifecycle.
+100 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the picker filtering, the accessibility keeper and the gesture lifecycle.
 
 CI runs the same tests and builds the APK on every push and pull request ([.github/workflows/android.yml](.github/workflows/android.yml)).
 

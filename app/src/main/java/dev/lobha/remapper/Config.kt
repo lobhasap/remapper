@@ -101,6 +101,9 @@ data class Settings(
     val onlyWhenUnlocked: Boolean,
     val ignoreGesturesWhenLocked: Boolean,
     val ignoreCameraWhenLocked: Boolean,
+    val batteryGuard: Boolean,
+    val batteryGuardPercent: Int,
+    val batteryGuardSaver: Boolean,
     val hapticStrength: Int,
     val chopSensitivity: Float,
     val twistSensitivity: Float,
@@ -202,6 +205,21 @@ class Config internal constructor(
         get() = store.getBoolean("ignore_camera_when_locked", false)
         set(value) = store.put("ignore_camera_when_locked", value)
 
+    /** Pause the whole remapper when the battery drops to or below [batteryGuardPercent]. */
+    var batteryGuard: Boolean
+        get() = store.getBoolean("battery_guard", false)
+        set(value) = store.put("battery_guard", value)
+
+    /** Low-battery limit in percent, clamped to 1..50. */
+    var batteryGuardPercent: Int
+        get() = store.getInt("battery_guard_percent", 15).coerceIn(1, 50)
+        set(value) = store.put("battery_guard_percent", value.coerceIn(1, 50))
+
+    /** Battery Saver is Android telling you to save power, so respect it by default. */
+    var batteryGuardSaver: Boolean
+        get() = store.getBoolean("battery_guard_saver", true)
+        set(value) = store.put("battery_guard_saver", value)
+
     /**
      * Opt-in: re-enable the accessibility service after an app update or reboot.
      * Needs WRITE_SECURE_SETTINGS, which can only be granted over ADB.
@@ -260,6 +278,9 @@ class Config internal constructor(
         onlyWhenUnlocked = onlyWhenUnlocked,
         ignoreGesturesWhenLocked = ignoreGesturesWhenLocked,
         ignoreCameraWhenLocked = ignoreCameraWhenLocked,
+        batteryGuard = batteryGuard,
+        batteryGuardPercent = batteryGuardPercent,
+        batteryGuardSaver = batteryGuardSaver,
         hapticStrength = hapticStrength,
         chopSensitivity = chopSensitivity,
         twistSensitivity = twistSensitivity,
@@ -273,6 +294,9 @@ class Config internal constructor(
         onlyWhenUnlocked = settings.onlyWhenUnlocked
         ignoreGesturesWhenLocked = settings.ignoreGesturesWhenLocked
         ignoreCameraWhenLocked = settings.ignoreCameraWhenLocked
+        batteryGuard = settings.batteryGuard
+        batteryGuardPercent = settings.batteryGuardPercent
+        batteryGuardSaver = settings.batteryGuardSaver
         hapticStrength = settings.hapticStrength
         chopSensitivity = settings.chopSensitivity
         twistSensitivity = settings.twistSensitivity

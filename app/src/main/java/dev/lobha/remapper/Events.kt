@@ -17,6 +17,7 @@ data class KeyInfo(
 interface EventReader {
     val lastTrigger: StateFlow<String>
     val gesturesRunning: StateFlow<Boolean>
+    val gesturesPaused: StateFlow<Boolean>
     val lastKey: StateFlow<KeyInfo?>
 }
 
@@ -32,6 +33,9 @@ object Events : EventReader {
     private val _gesturesRunning = MutableStateFlow(false)
     override val gesturesRunning: StateFlow<Boolean> = _gesturesRunning.asStateFlow()
 
+    private val _gesturesPaused = MutableStateFlow(false)
+    override val gesturesPaused: StateFlow<Boolean> = _gesturesPaused.asStateFlow()
+
     private val _lastKey = MutableStateFlow<KeyInfo?>(null)
     override val lastKey: StateFlow<KeyInfo?> = _lastKey.asStateFlow()
 
@@ -45,5 +49,9 @@ object Events : EventReader {
 
     internal fun setGesturesRunning(running: Boolean) {
         _gesturesRunning.value = running
+    }
+
+    internal fun setGesturesPaused(paused: Boolean) {
+        _gesturesPaused.value = paused
     }
 }

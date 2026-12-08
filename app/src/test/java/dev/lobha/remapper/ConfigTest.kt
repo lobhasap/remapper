@@ -52,6 +52,9 @@ class ConfigTest {
         assertFalse(config.onlyWhenUnlocked)
         assertFalse(config.ignoreGesturesWhenLocked)
         assertFalse(config.ignoreCameraWhenLocked)
+        assertFalse(config.batteryGuard)
+        assertEquals(15, config.batteryGuardPercent)
+        assertTrue(config.batteryGuardSaver)
         assertFalse(config.keepAccessibility)
         assertEquals(2, config.hapticStrength)
         assertEquals(250, config.scanCode)
@@ -70,6 +73,15 @@ class ConfigTest {
 
         config.hapticStrength = -1
         assertEquals(0, config.hapticStrength)
+    }
+
+    @Test
+    fun batteryPercentIsClamped() {
+        config.batteryGuardPercent = 0
+        assertEquals(1, config.batteryGuardPercent)
+
+        config.batteryGuardPercent = 99
+        assertEquals(50, config.batteryGuardPercent)
     }
 
     @Test
@@ -124,6 +136,9 @@ class ConfigTest {
             onlyWhenUnlocked = true,
             ignoreGesturesWhenLocked = true,
             ignoreCameraWhenLocked = true,
+            batteryGuard = true,
+            batteryGuardPercent = 20,
+            batteryGuardSaver = false,
             hapticStrength = 3,
             chopSensitivity = 1.4f,
             twistSensitivity = 0.7f,

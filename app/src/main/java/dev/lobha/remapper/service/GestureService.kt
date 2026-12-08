@@ -6,8 +6,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -15,6 +17,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -40,7 +43,17 @@ class GestureService : Service(), SensorEventListener {
 
     private var linearAcceleration: Sensor? = null
 
+    /** null until the first battery read, so onCreate always applies the state. */
+    private var batteryPaused: Boolean? = null
+    private var receiverRegistered = false
+
     private val recognizer = GestureRecognizer()
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            refreshBatteryGuard()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -51,12 +64,13 @@ class GestureService : Service(), SensorEventListener {
 
         createChannel()
         startForegroundInternal()
-        registerSensors()
+        registerBatteryReceiver()
+        refreshBatteryGuard()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundInternal()
-        registerSensors()
+        refreshBatteryGuard()
         return START_STICKY
     }
 
@@ -64,12 +78,18 @@ class GestureService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         sensorManager.unregisterListener(this)
+        if (receiverRegistered) {
+            unregisterReceiver(batteryReceiver)
+            receiverRegistered = false
+        }
         instance = null
+        Events.setGesturesPaused(false)
         Events.setGesturesRunning(false)
         super.onDestroy()
     }
 
     override fun onSensorChanged(event: SensorEvent) {
+        if (batteryPaused == true) return
         val now = SystemClock.elapsedRealtime()
         val trigger = when (event.sensor.type) {
             Sensor.TYPE_LINEAR_ACCELERATION ->
@@ -103,9 +123,42 @@ class GestureService : Service(), SensorEventListener {
             ?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
     }
 
+    private fun registerBatteryReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            batteryReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        receiverRegistered = true
+    }
+
+    /** Reads the battery and stops or resumes the sensors to match the policy. */
+    private fun refreshBatteryGuard() {
+        val paused = BatteryPolicy.paused(
+            config.settings(),
+            BatteryStatus.levelPercent(this),
+            BatteryStatus.saverOn(this),
+        )
+        if (paused == batteryPaused) return
+        batteryPaused = paused
+        if (paused) {
+            sensorManager.unregisterListener(this)
+        } else {
+            registerSensors()
+        }
+        Events.setGesturesPaused(paused)
+        startForegroundInternal()
+    }
+
     private fun fire(trigger: Trigger) {
         val spec = config.actionFor(trigger)
         if (spec.type == ActionType.NONE) return
+        if (batteryPaused == true) return
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val settings = config.settings()
         if (LockGuard.blocksGesture(settings, locked)) return
@@ -150,10 +203,13 @@ class GestureService : Service(), SensorEventListener {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
+        val paused = batteryPaused == true
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("Motion gestures on")
-            .setContentText("Chop and twist are listening")
+            .setContentTitle(if (paused) "Motion gestures paused" else "Motion gestures on")
+            .setContentText(
+                if (paused) "Battery guard: not listening" else "Chop and twist are listening",
+            )
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)
