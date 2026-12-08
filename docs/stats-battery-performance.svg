@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-label="Remapper CPU and battery measurements on Nothing Phone (3)">
+  <rect width="1200" height="640" fill="#0A0A0B"/>
+
+  <text x="60" y="62" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="32" font-weight="600">Remapper on Nothing Phone (3)</text>
+  <text x="60" y="92" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15">Measured 8 Dec 2026 · screen off · unplugged · signed v1.3 release · 4823 mAh reported capacity</text>
+
+  <!-- CPU panel -->
+  <text x="60" y="150" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="600">CPU while listening</text>
+  <text x="60" y="172" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">% of one core, 60 s samples</text>
+
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="60" y="222" fill="#C8C8CC" font-size="16">Gestures on</text>
+    <rect x="190" y="204" width="334" height="24" rx="4" fill="#F2F2F2"/>
+    <text x="536" y="222" fill="#F2F2F2" font-size="16" font-weight="600">2.2%</text>
+
+    <text x="60" y="272" fill="#C8C8CC" font-size="16">Battery-paused</text>
+    <rect x="190" y="254" width="4" height="24" rx="2" fill="#8A8A8E"/>
+    <text x="210" y="272" fill="#F2F2F2" font-size="16" font-weight="600">0.02%</text>
+
+    <text x="60" y="322" fill="#C8C8CC" font-size="16">App stopped</text>
+    <rect x="190" y="304" width="1" height="24" fill="#3A3A3E"/>
+    <text x="210" y="322" fill="#F2F2F2" font-size="16" font-weight="600">0%</text>
+  </g>
+
+  <line x1="60" y1="352" x2="570" y2="352" stroke="#1E1E22" stroke-width="1"/>
+  <text x="60" y="382" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Only the gesture sensor listener costs anything;</text>
+  <text x="60" y="402" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">the key service and the paused state are effectively free.</text>
+
+  <!-- Battery panel -->
+  <text x="630" y="150" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="600">Battery drain, 10 min</text>
+  <text x="630" y="172" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">mAh, screen off, same conditions</text>
+
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="630" y="222" fill="#C8C8CC" font-size="16">App off</text>
+    <rect x="760" y="204" width="270" height="24" rx="4" fill="#F2F2F2"/>
+    <text x="1042" y="222" fill="#F2F2F2" font-size="16" font-weight="600">54 mAh</text>
+
+    <text x="630" y="272" fill="#C8C8CC" font-size="16">App on</text>
+    <rect x="760" y="254" width="275" height="24" rx="4" fill="#D71921"/>
+    <text x="1042" y="272" fill="#F2F2F2" font-size="16" font-weight="600">55 mAh</text>
+  </g>
+
+  <line x1="630" y1="352" x2="1140" y2="352" stroke="#1E1E22" stroke-width="1"/>
+  <text x="630" y="382" fill="#D71921" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Difference: 1 mAh - below the 1 mAh fuel-gauge step.</text>
+  <text x="630" y="402" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Android per-UID accounting: 0.85 mAh / 30 min for the</text>
+  <text x="630" y="420" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">whole app, 0.50 mAh of it the foreground listener.</text>
+
+  <!-- Footer -->
+  <line x1="60" y1="480" x2="1140" y2="480" stroke="#1E1E22" stroke-width="1"/>
+  <text x="60" y="512" fill="#C8C8CC" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600">≈ 1.7 mAh/h  ·  ≈ 0.04% of the battery per hour</text>
+  <text x="60" y="540" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Phone idle in this test was 54 mAh / 10 min (≈ 6.7%/h), dominated by the always-on display, background</text>
+  <text x="60" y="560" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">apps and the held wireless-ADB shell - not by Remapper. Both phases shared those conditions.</text>
+  <text x="60" y="600" fill="#5A5A5E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12">Source: README · Battery &amp; performance · measured via adb on an unrooted retail device</text>
+</svg>

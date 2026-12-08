@@ -24,6 +24,7 @@ Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
 - [Install](#install)
 - [Setup on the phone](#setup-on-the-phone)
 - [How it works](#how-it-works)
+- [Battery & performance](#battery--performance)
 - [Nothing OS settings the app cares about](#nothing-os-settings-the-app-cares-about)
 - [What is disabled, and why](#what-is-disabled-and-why)
 - [Permissions & privacy](#permissions--privacy)
@@ -347,6 +348,29 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates.
 - **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
 - **Events** is a read-only in-process bus between the services and the UI.
+
+## Battery & performance
+
+_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity._
+
+![CPU and battery measurements](docs/stats-battery-performance.svg)
+
+| Metric | Gestures on | Battery-paused | App stopped |
+| --- | --- | --- | --- |
+| CPU, screen off | 2.2% of one core | 0.02% | 0% |
+| Battery, 10 min | 55 mAh | not measured | 54 mAh |
+
+Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** (0.50 mAh of it the foreground gesture service): about **1.7 mAh/h, or 0.04% of the battery per hour** on this phone. The 1 mAh difference between the two 10-minute phases is below the fuel gauge's 1 mAh step, so the app cannot be distinguished from idle noise. The phone itself drained 54 mAh in 10 minutes (≈6.7%/h) in this test, dominated by the always-on display, background apps and the wireless-ADB session; both phases shared those conditions.
+
+| Other measured numbers | Value |
+| --- | --- |
+| Cold start | 282 ms |
+| Memory (PSS) | ~165 MB foreground, ~35 MB background |
+| Release APK | 2.01 MB |
+| Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
+| Processes | one app process, one foreground service |
+
+How they were measured: CPU from `/proc/<pid>/stat` deltas over 60 s with the PID verified stable; battery from the `Charge counter` before and after each 10-minute phase; the app's share from `dumpsys batterystats`; memory from `dumpsys meminfo`; cold start from `am start -W`. These are one-device numbers, not a lab benchmark.
 
 ## Nothing OS settings the app cares about
 
