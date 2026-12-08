@@ -161,6 +161,8 @@ Battery Saver is linked by default because it is Android itself asking you to sa
 
 A few edge cases are handled deliberately. An unreadable battery level (`-1`) never pauses on its own, though the Battery Saver signal still can. The limit is clamped to **1–50%**, so a corrupted preference cannot pause the app above half charge. The guard is evaluated on every key event and on each battery/saver broadcast, so there is no polling loop and no extra wakelock; it still applies while charging, because the percentage is what you chose to care about. The policy is a pure function over the settings snapshot, the level and the saver flag, which is why the tests can cover every combination without an emulator.
 
+Two interactions are worth knowing. If a lock guard and the battery guard are both on, the battery pause is the broader one: the key is returned to the system rather than swallowed, so Nothing OS's own handlers can act again, exactly as when the remapper is off. The **Key test** panel still shows raw presses while paused, because the guard only gates actions, not observation; **Learn this key** also keeps working.
+
 ### Actions
 
 Every action works the same from a key press and from a gesture.
