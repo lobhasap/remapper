@@ -10,6 +10,8 @@ Chop / twist / flip ──────────┘
 
 Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
 
+> **v1.2 — battery guard.** The remapper can now pause itself below a battery limit or while Android Battery Saver is on, and the key and gestures both respect it. See [Battery guard](#battery-guard) and [Version history](#version-history).
+
 ## Contents
 
 - [Screenshots](#screenshots)
@@ -18,6 +20,7 @@ Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
 - [Why scanCode 250](#why-scancode-250)
 - [Features](#features)
 - [Download](#download)
+  - [Version history](#version-history)
 - [Install](#install)
 - [Setup on the phone](#setup-on-the-phone)
 - [How it works](#how-it-works)
@@ -156,6 +159,8 @@ The **Battery** card can park the remapper when the phone is low, so neither the
 
 Battery Saver is linked by default because it is Android itself asking you to save power; turn that row off if you still want gestures while the system is in saver mode. The percentage limit has no bearing on anything until *Pause on low battery* is on.
 
+A few edge cases are handled deliberately. An unreadable battery level (`-1`) never pauses on its own, though the Battery Saver signal still can. The limit is clamped to **1–50%**, so a corrupted preference cannot pause the app above half charge. The guard is evaluated on every key event and on each battery/saver broadcast, so there is no polling loop and no extra wakelock; it still applies while charging, because the percentage is what you chose to care about. The policy is a pure function over the settings snapshot, the level and the saver flag, which is why the tests can cover every combination without an emulator.
+
 ### Actions
 
 Every action works the same from a key press and from a gesture.
@@ -190,7 +195,17 @@ A live panel that shows the last raw hardware event (`scanCode`, `keyCode`, `dev
 
 ## Download
 
-Grab the latest APK from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. No release published yet? Build it from source below.
+Grab the latest APK (**v1.2**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. The release APK is debug-signed, so Android may ask you to allow installs from that source. No release published yet? Build it from source below.
+
+### Version history
+
+| Version | What changed |
+| --- | --- |
+| **v1.2** | **Battery guard.** Pause the key and gestures below a configurable battery percentage (1–50%, default 15%) and/or whenever Android Battery Saver is on. The home pill shows **PAUSED**, the sensors stop, and the key is returned to the system instead of firing an action. |
+| **v1.1** | **Lock-screen guards only.** A new *When locked* card with three independent switches: *Ignore key* (blocks all key actions and the camera shutter), *Ignore gestures* (blocks chop/twist/flip), and *Ignore camera launch* (blocks only opening the camera). Nothing from v1.2 is included. |
+| **v0.1.0** | First public build: Essential Key remapping, motion gestures, camera shutter, lock-screen key guard and the setup flow. |
+
+Every version from v1.1 onward is published as a GitHub release with the matching APK. The `releases/latest` link always resolves to the newest one.
 
 ## Install
 
