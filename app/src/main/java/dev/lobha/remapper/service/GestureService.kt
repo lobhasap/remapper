@@ -1,5 +1,6 @@
 package dev.lobha.remapper.service
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -105,6 +106,10 @@ class GestureService : Service(), SensorEventListener {
     private fun fire(trigger: Trigger) {
         val spec = config.actionFor(trigger)
         if (spec.type == ActionType.NONE) return
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val settings = config.settings()
+        if (LockGuard.blocksGesture(settings, locked)) return
+        if (LockGuard.blocksAction(settings, spec.type, locked)) return
         Log.i(TAG, "gesture ${trigger.label} -> ${spec.type}")
         Events.publishTrigger(trigger.label)
         Haptics.tick(this, config.hapticStrength)

@@ -99,6 +99,8 @@ data class Settings(
     val cameraShutter: Boolean,
     val gesturesEnabled: Boolean,
     val onlyWhenUnlocked: Boolean,
+    val ignoreGesturesWhenLocked: Boolean,
+    val ignoreCameraWhenLocked: Boolean,
     val hapticStrength: Int,
     val chopSensitivity: Float,
     val twistSensitivity: Float,
@@ -190,6 +192,16 @@ class Config internal constructor(
         get() = store.getBoolean("only_when_unlocked", false)
         set(value) = store.put("only_when_unlocked", value)
 
+    /** Safety for pocket gestures: ignore chop, twist and flip while the lock screen is up. */
+    var ignoreGesturesWhenLocked: Boolean
+        get() = store.getBoolean("ignore_gestures_when_locked", false)
+        set(value) = store.put("ignore_gestures_when_locked", value)
+
+    /** Keep the camera in your pocket: the "Open camera" action does nothing while locked. */
+    var ignoreCameraWhenLocked: Boolean
+        get() = store.getBoolean("ignore_camera_when_locked", false)
+        set(value) = store.put("ignore_camera_when_locked", value)
+
     /**
      * Opt-in: re-enable the accessibility service after an app update or reboot.
      * Needs WRITE_SECURE_SETTINGS, which can only be granted over ADB.
@@ -246,6 +258,8 @@ class Config internal constructor(
         cameraShutter = cameraShutterMode,
         gesturesEnabled = gesturesEnabled,
         onlyWhenUnlocked = onlyWhenUnlocked,
+        ignoreGesturesWhenLocked = ignoreGesturesWhenLocked,
+        ignoreCameraWhenLocked = ignoreCameraWhenLocked,
         hapticStrength = hapticStrength,
         chopSensitivity = chopSensitivity,
         twistSensitivity = twistSensitivity,
@@ -257,6 +271,8 @@ class Config internal constructor(
         cameraShutterMode = settings.cameraShutter
         gesturesEnabled = settings.gesturesEnabled
         onlyWhenUnlocked = settings.onlyWhenUnlocked
+        ignoreGesturesWhenLocked = settings.ignoreGesturesWhenLocked
+        ignoreCameraWhenLocked = settings.ignoreCameraWhenLocked
         hapticStrength = settings.hapticStrength
         chopSensitivity = settings.chopSensitivity
         twistSensitivity = settings.twistSensitivity

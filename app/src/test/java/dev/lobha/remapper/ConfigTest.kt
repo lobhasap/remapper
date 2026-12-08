@@ -50,6 +50,8 @@ class ConfigTest {
         assertTrue(config.cameraShutterMode)
         assertFalse(config.gesturesEnabled)
         assertFalse(config.onlyWhenUnlocked)
+        assertFalse(config.ignoreGesturesWhenLocked)
+        assertFalse(config.ignoreCameraWhenLocked)
         assertFalse(config.keepAccessibility)
         assertEquals(2, config.hapticStrength)
         assertEquals(250, config.scanCode)
@@ -120,6 +122,8 @@ class ConfigTest {
             cameraShutter = false,
             gesturesEnabled = true,
             onlyWhenUnlocked = true,
+            ignoreGesturesWhenLocked = true,
+            ignoreCameraWhenLocked = true,
             hapticStrength = 3,
             chopSensitivity = 1.4f,
             twistSensitivity = 0.7f,

@@ -99,9 +99,16 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
 
         if (!matches(event, config)) return false
 
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val settings = config.settings()
+
         // In a camera app the key becomes a shutter: tap the on-screen button for
         // apps that ignore the hardware key entirely (the Nothing camera does).
-        if (config.cameraShutterMode && cameraKey.isCameraInFront()) {
+        // "Ignore key" wins on the lock screen, so a pocket press cannot take a photo.
+        if (config.cameraShutterMode &&
+            !LockGuard.blocksKey(settings, locked) &&
+            cameraKey.isCameraInFront()
+        ) {
             press.reset()
             handler.removeCallbacks(tick)
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
@@ -218,11 +225,10 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     private fun fire(trigger: Trigger, config: Config) {
         val spec = config.actionFor(trigger)
         if (spec.type == ActionType.NONE) return
-        if (config.onlyWhenUnlocked &&
-            getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        ) {
-            return
-        }
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val settings = config.settings()
+        if (LockGuard.blocksKey(settings, locked)) return
+        if (LockGuard.blocksAction(settings, spec.type, locked)) return
         val target = (spec.params as? ActionParams.App)?.packageName
         Log.i(
             TAG,

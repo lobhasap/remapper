@@ -85,6 +85,12 @@ class RemapperState(
 
     fun setOnlyWhenUnlocked(value: Boolean) = update { it.copy(onlyWhenUnlocked = value) }
 
+    fun setIgnoreGesturesWhenLocked(value: Boolean) =
+        update { it.copy(ignoreGesturesWhenLocked = value) }
+
+    fun setIgnoreCameraWhenLocked(value: Boolean) =
+        update { it.copy(ignoreCameraWhenLocked = value) }
+
     fun setKeepAccessibility(value: Boolean) = update { it.copy(keepAccessibility = value) }
 
     fun setHapticStrength(value: Int) =

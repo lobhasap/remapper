@@ -40,7 +40,7 @@ Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
     <td align="center" width="50%"><img src="docs/screenshots/02-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — per-gesture actions and sensitivity</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/03-feel-keytest.png" width="280"/><br/><sub><b>Feel + Key test</b> — haptics, lock-screen guard, live hardware events</sub></td>
+    <td align="center"><img src="docs/screenshots/03-feel-keytest.png" width="280"/><br/><sub><b>Feel + When locked</b> — haptics, the three lock-screen guards, live key events</sub></td>
     <td align="center"><img src="docs/screenshots/04-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — the optional ADB part</sub></td>
   </tr>
   <tr>
@@ -105,7 +105,7 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 - **Capture the press** (on): the service swallows the key, so Nothing OS never sees it. Turn it off to let Nothing OS keep handling the key (useful if you want Essential Space on single press and only want to steal double/long).
 - **Camera shutter** (on): while a camera app is in front, any key press taps the on-screen shutter instead of running shortcuts. Works in photo and video modes, in Nothing's camera and other camera apps. Off means the key keeps its normal mapping inside the camera.
 - **Keep enabled after updates** (off): Android can drop enabled accessibility services when an app is updated, which silently kills the key. With this on, the app re-enables its own service after an update or reboot. It needs a one-time `WRITE_SECURE_SETTINGS` grant over ADB; the app shows the exact command when the toggle is on.
-- **Ignore key when locked**: blocks pocket presses on the lock screen. Chop and twist keep working with the screen off, because those do not go through the key.
+- **When locked**: three independent guards for the lock screen — *Ignore key*, *Ignore gestures* and *Ignore camera launch*. See [When locked](#when-locked).
 
 ### Motion gestures
 
@@ -123,7 +123,19 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 - **Arbitration**: recent rotation around the twist axis cancels a chop, strong linear acceleration cancels a twist, and one motion episode fires at most one shortcut. That is why a chop no longer opens the camera.
 - **Sensitivity sliders** scale each detector's threshold. Lower a slider if the two gestures get confused; raise it if a gesture needs too much force.
 
-Gestures work with the screen off, and gesture detection does not depend on the accessibility service (actions that need it, like navigation or screenshots, still do).
+By default, gestures work with the screen off, and gesture detection does not depend on the accessibility service (actions that need it, like navigation or screenshots, still do).
+
+### When locked
+
+The **When locked** card holds three independent guards so a pocket press or an accidental gesture cannot do the wrong thing. "Locked" means the keyguard is up; on a phone with a secure lock that includes the screen being off.
+
+| Guard | Default | Effect |
+| --- | --- | --- |
+| Ignore key | off | The Essential Key runs no action while locked, including the automatic camera shutter. The key is still intercepted, so Nothing OS does not receive it either. |
+| Ignore gestures | off | Chop, twist and flip run no action while locked, even with the screen off. Turn this on to stop them firing in a pocket or bag; they then only work while the phone is unlocked. |
+| Ignore camera launch | off | The **Open camera** action does nothing while locked. Every other action, and the in-app **Camera shutter**, is unaffected. |
+
+The guards are independent, so you can, for example, leave chop-to-torch working with the screen off while blocking the key and camera launch on the lock screen. *Ignore camera launch* only covers opening the camera: the **Camera shutter** taps a shutter that is already on screen and never launches an app by itself (unless *Ignore key* is on, which silences the key entirely).
 
 ### Actions
 
@@ -133,7 +145,7 @@ Every action works the same from a key press and from a gesture.
 | --- | --- | --- |
 | Do nothing | Ignores the trigger | — |
 | Toggle flashlight | Torch on/off | `CameraManager.setTorchMode` |
-| Open camera | Opens the default camera app | `STILL_IMAGE_CAMERA` intent |
+| Open camera | Opens the default camera app | `STILL_IMAGE_CAMERA` intent; blocked while locked if *Ignore camera launch* is on |
 | Camera shutter | Takes a photo, or starts/stops video | Finds the shutter in the accessibility tree and taps it |
 | Take screenshot | Opens the system screenshot UI | `GLOBAL_ACTION_TAKE_SCREENSHOT` |
 | Play / pause, next, previous | Media transport | `AudioManager.dispatchMediaKeyEvent` |
@@ -289,6 +301,7 @@ The app itself never disables anything on your phone and never writes system set
 | Gesture listener **off** | It runs a foreground service and keeps sensors awake; it should be your choice, not a surprise battery cost |
 | Single press **Do nothing** | Nothing OS owns the single press until you free it; mapping it blindly would collide with Essential Space |
 | Triple press **Do nothing** | There is no natural third action; nothing fires unless you map it |
+| Lock guards **off** | Key, gestures and camera launch work everywhere by default; turn on only the lock-screen guards you want |
 | No Google Assistant action | Android only lets the system launch the assistant surface; third-party apps cannot, so the app does not pretend |
 | Haptics **Medium**, not Strong | A tick should confirm, not shout; you can pick Off, Light, Medium or Strong |
 
@@ -349,6 +362,8 @@ The app cannot change these itself (they are secure settings), which is why it s
 | Single press opens Essential Space | "Activate with single tap before use", or disable the two packages |
 | Gestures stop after an update | Open the app once; the listener restarts on resume |
 | Key stops after an update | Turn on *Keep enabled after updates* (needs the ADB grant) or re-enable the service in Settings |
+| Gestures fire in your pocket | Turn on *Ignore gestures* in **When locked** |
+| The camera opens from the lock screen | Turn on *Ignore camera launch* in **When locked** |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
 | Ring cycle never goes silent | Grant notification policy access from the Feel section |
 | Torch doesn't turn on | Some devices disable the flash while the camera is active |
@@ -374,6 +389,7 @@ app/src/main/java/dev/lobha/remapper/
     KeyAccessibilityService.kt  Essential Key interception
     PressResolver.kt         single/double/triple/long state machine
     GestureService.kt        sensor foreground service
+    LockGuard.kt             key / gesture / camera policy for the lock screen
     GestureLifecycle.kt      the one start/stop rule
     AccessibilityKeeper.kt   restores the key service after updates
     BootReceiver.kt
@@ -397,7 +413,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleDebug        # debug APK
 ```
 
-86 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the picker filtering, the accessibility keeper and the gesture lifecycle.
+91 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the picker filtering, the accessibility keeper and the gesture lifecycle.
 
 CI runs the same tests and builds the APK on every push and pull request ([.github/workflows/android.yml](.github/workflows/android.yml)).
 

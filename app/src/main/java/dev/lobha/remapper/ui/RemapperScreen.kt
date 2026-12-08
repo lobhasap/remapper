@@ -301,14 +301,6 @@ fun RemapperScreen() {
                         }
                 }
                 Divider()
-                SwitchRow(
-                    title = "Ignore key when locked",
-                    subtitle = "Blocks pocket presses — chop and twist still work",
-                    checked = settings.onlyWhenUnlocked,
-                ) {
-                    state.setOnlyWhenUnlocked(it)
-                }
-                Divider()
                 ServiceRow(
                     title = "Silent mode access",
                     subtitle = if (dndAccess) {
@@ -322,6 +314,29 @@ fun RemapperScreen() {
                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                     },
                 )
+            }
+
+            SectionCard(
+                title = "When locked",
+                subtitle = "Lock screen and pocket guards",
+            ) {
+                SwitchRow(
+                    title = "Ignore key",
+                    subtitle = "Blocks pocket presses on the lock screen",
+                    checked = settings.onlyWhenUnlocked,
+                ) { state.setOnlyWhenUnlocked(it) }
+                Divider()
+                SwitchRow(
+                    title = "Ignore gestures",
+                    subtitle = "Chop, twist and flip only act when unlocked",
+                    checked = settings.ignoreGesturesWhenLocked,
+                ) { state.setIgnoreGesturesWhenLocked(it) }
+                Divider()
+                SwitchRow(
+                    title = "Ignore camera launch",
+                    subtitle = "The Open camera action does nothing when locked",
+                    checked = settings.ignoreCameraWhenLocked,
+                ) { state.setIgnoreCameraWhenLocked(it) }
             }
 
             SectionCard(

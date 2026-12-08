@@ -18,6 +18,8 @@ class RemapperStateTest {
         cameraShutter: Boolean = true,
         gesturesEnabled: Boolean = false,
         onlyWhenUnlocked: Boolean = false,
+        ignoreGesturesWhenLocked: Boolean = false,
+        ignoreCameraWhenLocked: Boolean = false,
         hapticStrength: Int = 2,
         chopSensitivity: Float = 1f,
         twistSensitivity: Float = 1f,
@@ -27,6 +29,8 @@ class RemapperStateTest {
         cameraShutter = cameraShutter,
         gesturesEnabled = gesturesEnabled,
         onlyWhenUnlocked = onlyWhenUnlocked,
+        ignoreGesturesWhenLocked = ignoreGesturesWhenLocked,
+        ignoreCameraWhenLocked = ignoreCameraWhenLocked,
         hapticStrength = hapticStrength,
         chopSensitivity = chopSensitivity,
         twistSensitivity = twistSensitivity,
@@ -234,5 +238,19 @@ class RemapperStateTest {
         state.setKeepAccessibility(true)
 
         assertTrue(state.settings.value.keepAccessibility)
+    }
+
+    @Test
+    fun lockGuardsPersist() {
+        val store = FakeStore(settings())
+        val (state, _) = state(store)
+
+        state.setIgnoreGesturesWhenLocked(true)
+        state.setIgnoreCameraWhenLocked(true)
+
+        assertTrue(state.settings.value.ignoreGesturesWhenLocked)
+        assertTrue(state.settings.value.ignoreCameraWhenLocked)
+        assertTrue(store.stored.ignoreGesturesWhenLocked)
+        assertTrue(store.stored.ignoreCameraWhenLocked)
     }
 }
