@@ -11,8 +11,19 @@ local.properties
 /app/build/
 *.apk
 *.aab
+
+# Signing material and local secrets never belong in the repository.
 *.keystore
-!debug.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+secrets.properties
+.env
+.env.*
+!.env.example
 
 # local agent skills (installed, not part of the app)
 .agents/
