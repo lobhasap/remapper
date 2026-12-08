@@ -10,7 +10,7 @@ Chop / twist / flip ──────────┘
 
 Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
 
-> **v1.2 — battery guard.** The remapper can now pause itself below a battery limit or while Android Battery Saver is on, and the key and gestures both respect it. See [Battery guard](#battery-guard) and [Version history](#version-history).
+> **v1.3 — battery guard, lock guards and a signed release.** Pause the remapper below a battery limit or in Battery Saver, disable the key, gestures or camera launch on the lock screen, and install a proper signed APK. See [Battery guard](#battery-guard), [When locked](#when-locked) and [Version history](#version-history).
 
 ## Contents
 
@@ -43,12 +43,19 @@ Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
     <td align="center" width="50%"><img src="docs/screenshots/02-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — per-gesture actions and sensitivity</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/03-feel-keytest.png" width="280"/><br/><sub><b>Feel + When locked</b> — haptics, the three lock-screen guards, battery pause</sub></td>
-    <td align="center"><img src="docs/screenshots/04-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — the optional ADB part</sub></td>
+    <td align="center"><img src="docs/screenshots/03-feel-keytest.png" width="280"/><br/><sub><b>Settings overview</b> — haptics, lock guards, battery guard and key test</sub></td>
+    <td align="center"><img src="docs/screenshots/04-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — disable Essential Space and Essential Recorder over ADB</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/05-action-picker.png" width="280"/><br/><sub><b>Action picker</b> — searchable, grouped by category</sub></td>
     <td align="center"><img src="docs/screenshots/06-app-picker.png" width="280"/><br/><sub><b>App picker</b> — for "Open an app"</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/07-when-locked.png" width="280"/><br/><sub><b>When locked</b> — disable the key, gestures and camera launch independently</sub></td>
+    <td align="center"><img src="docs/screenshots/08-battery-guard.png" width="280"/><br/><sub><b>Battery guard</b> — pause below a limit or in Battery Saver</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/09-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
 </table>
 
@@ -197,12 +204,15 @@ A live panel that shows the last raw hardware event (`scanCode`, `keyCode`, `dev
 
 ## Download
 
-Grab the latest APK (**v1.2**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. The release APK is debug-signed, so Android may ask you to allow installs from that source. No release published yet? Build it from source below.
+Grab the latest APK (**v1.3**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source.
+
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3 APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing.
 
 ### Version history
 
 | Version | What changed |
 | --- | --- |
+| **v1.3** | **Signed release and privacy hardening.** Same battery guard and lock-screen guards, now a non-debuggable, minified APK signed with a private release key. Android cloud backup is disabled. Because the signing key changed, uninstall a debug-signed v1.2 or older first. |
 | **v1.2** | **Battery guard.** Pause the key and gestures below a configurable battery percentage (1–50%, default 15%) and/or whenever Android Battery Saver is on. The home pill shows **PAUSED**, the sensors stop, and the key is returned to the system instead of firing an action. |
 | **v1.1** | **Lock-screen guards only.** A new *When locked* card with three independent switches: *Ignore key* (blocks all key actions and the camera shutter), *Ignore gestures* (blocks chop/twist/flip), and *Ignore camera launch* (blocks only opening the camera). Nothing from v1.2 is included. |
 | **v0.1.0** | First public build: Essential Key remapping, motion gestures, camera shutter, lock-screen key guard and the setup flow. |
@@ -228,6 +238,26 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 On Windows: `.\gradlew.bat :app:assembleDebug`.
+
+### Building a signed release
+
+The release variant is minified and signed from a keystore kept **outside** the repository. Create a properties file outside the repo:
+
+```properties
+storeFile=/absolute/path/to/remapper-release.jks
+storePassword=...
+keyAlias=remapper
+keyPassword=...
+```
+
+Then point Gradle at it:
+
+```bash
+REMAPPER_KEYSTORE_PROPERTIES=/absolute/path/to/keystore.properties ./gradlew :app:assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk
+```
+
+On Windows, set `$env:REMAPPER_KEYSTORE_PROPERTIES` first. Without the variable, `assembleRelease` still builds but leaves the APK unsigned. Never commit the keystore or the properties file.
 
 ## Setup on the phone
 
@@ -340,6 +370,7 @@ The app itself never disables anything on your phone and never writes system set
 | Triple press **Do nothing** | There is no natural third action; nothing fires unless you map it |
 | Lock guards **off** | Key, gestures and camera launch work everywhere by default; turn on only the lock-screen guards you want |
 | Battery guard **off** | Pausing the remapper is your choice; when you do enable it, the Battery Saver link starts on because the system has already asked you to save power |
+| Cloud backup **off** | Settings stay local instead of going into Android's cloud backup |
 | No Google Assistant action | Android only lets the system launch the assistant surface; third-party apps cannot, so the app does not pretend |
 | Haptics **Medium**, not Strong | A tick should confirm, not shout; you can pick Off, Light, Medium or Strong |
 
@@ -383,6 +414,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 - **Battery**: reads the percentage and Battery Saver state locally (no permission, no network) so the optional battery guard can pause the remapper.
 - **Notification policy access** (optional): lets ring cycling reach silent mode.
 - **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*.
+- **Cloud backup is off**: settings stay on the device and are not included in Android backup.
 - The app has **no internet permission**. Nothing leaves the phone.
 
 ## Tuning gestures
@@ -453,11 +485,12 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ```bash
 ./gradlew :app:testDebugUnitTest    # JVM tests
 ./gradlew :app:assembleDebug        # debug APK
+./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
 100 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the picker filtering, the accessibility keeper and the gesture lifecycle.
 
-CI runs the same tests and builds the APK on every push and pull request ([.github/workflows/android.yml](.github/workflows/android.yml)).
+There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 
 ## Existing alternatives
 

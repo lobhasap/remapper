@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,8 +14,32 @@ android {
         applicationId = "dev.lobha.remapper"
         minSdk = 30
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
+    }
+
+    // Release signing material lives outside the repository. Point
+    // REMAPPER_KEYSTORE_PROPERTIES at a properties file containing storeFile,
+    // storePassword, keyAlias and keyPassword.
+    val keystoreProperties = Properties()
+    val keystorePropertiesPath = System.getenv("REMAPPER_KEYSTORE_PROPERTIES")
+    if (!keystorePropertiesPath.isNullOrBlank()) {
+        val propertiesFile = file(keystorePropertiesPath)
+        if (propertiesFile.exists()) {
+            propertiesFile.inputStream().use { keystoreProperties.load(it) }
+        }
+    }
+    val releaseStoreFile = keystoreProperties.getProperty("storeFile")
+
+    signingConfigs {
+        create("release") {
+            if (releaseStoreFile != null) {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildFeatures {
@@ -31,7 +57,17 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            signingConfig = if (releaseStoreFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
         }
     }
 
