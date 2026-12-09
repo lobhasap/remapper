@@ -44,31 +44,31 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 ## Screenshots
 
+In display order: home in both themes, then the settings from top to bottom, then the paused state. Dark mode unless noted.
+
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — live status for the key and the gesture listener</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/02-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — per-gesture actions and sensitivity</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — dot-matrix wordmark, live dot display and connection status</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — the same interface following the system light setting</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/03-feel-keytest.png" width="280"/><br/><sub><b>Settings overview</b> — haptics, lock guards, battery guard and key test</sub></td>
-    <td align="center"><img src="docs/screenshots/04-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — disable Essential Space and Essential Recorder over ADB</sub></td>
+    <td align="center"><img src="docs/screenshots/03-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — motion diagrams, tick-rail sliders with dot-digit readouts</sub></td>
+    <td align="center"><img src="docs/screenshots/04-feel-when-locked.png" width="280"/><br/><sub><b>Feel &amp; when locked</b> — segmented haptic strength, silent-mode access and pocket guards</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/05-action-picker.png" width="280"/><br/><sub><b>Action picker</b> — searchable, grouped by category</sub></td>
-    <td align="center"><img src="docs/screenshots/06-app-picker.png" width="280"/><br/><sub><b>App picker</b> — for "Open an app"</sub></td>
+    <td align="center"><img src="docs/screenshots/05-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — take the key back from Essential Space (key test panel above)</sub></td>
+    <td align="center"><img src="docs/screenshots/06-action-picker.png" width="280"/><br/><sub><b>Action picker</b> — command-palette search with numbered categories</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/07-when-locked.png" width="280"/><br/><sub><b>When locked</b> — disable the key, gestures and camera launch independently</sub></td>
-    <td align="center"><img src="docs/screenshots/08-battery-guard.png" width="280"/><br/><sub><b>Battery guard</b> — pause below a limit or in Battery Saver</sub></td>
+    <td align="center"><img src="docs/screenshots/07-app-picker.png" width="280"/><br/><sub><b>App picker</b> — for "Open an app" and the payment watch list</sub></td>
+    <td align="center"><img src="docs/screenshots/08-when-locked.png" width="280"/><br/><sub><b>When locked</b> — disable the key, gestures and camera launch independently</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/09-payments.png" width="280"/><br/><sub><b>Payments</b> — auto-pause the key service while a UPI/banking app is open, resume when you leave</sub></td>
+    <td align="center"><img src="docs/screenshots/09-battery-guard.png" width="280"/><br/><sub><b>Battery guard</b> — pause below a limit or in Battery Saver</sub></td>
+    <td align="center"><img src="docs/screenshots/10-payments.png" width="280"/><br/><sub><b>Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/10-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/11-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — follows the system dark/light setting</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/11-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
 </table>
 
@@ -245,6 +245,7 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 | The camera opens from the lock screen | Turn on *Ignore camera launch* in **When locked** |
 | Key and gestures do nothing on low battery | Turn off *Pause on low battery*, raise *Pause below*, or turn off *Pause in Battery Saver* |
 | UPI/banking app says to turn off Remapper | Turn on *Auto-pause for payment apps* in **Payments** (needs the ADB grant), add the app to the watch list, or pause with the Quick Settings tile before opening it |
+| Hero dots and ticker do not react | They light up on the first real Essential Key press or gesture — press or chop once and watch the hero |
 | Key stays off after a payment | Tap **Resume key** (notification, Quick Settings tile, or the Payments card). Auto-resume needs the gesture listener running plus Usage access |
 | Auto-add payment apps found nothing | No installed app handles `upi://pay` intents yet; add apps manually with **Add an app** |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
@@ -415,7 +416,7 @@ For the curious — the app is two independent halves feeding one action runner:
 - **PaymentGuard** is the same kind of pure decision for payment apps: a watched package in front pauses the key service, any other app resumes it. `AccessibilityKeeper` takes the service on and off the enabled-accessibility list (only its own entry, only with the ADB grant), posts the resume notification and refreshes the Quick Settings tile; the gesture service polls usage stats every five seconds while paused and resumes when the payment app has been left.
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates.
 - **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
-- **Events** is a read-only in-process bus between the services and the UI.
+- **Events** is a read-only in-process bus between the services and the UI; it also keeps the last four fired triggers (with timestamps) for the hero ticker and dot display.
 
 ### Why scanCode 250
 
@@ -432,7 +433,7 @@ Because the keycode is unknown, remappers that match on `keyCode` cannot see it.
 
 ## Battery & performance
 
-_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity. (v1.4's payment guard is event-driven, with a five-second usage-stats poll only while paused, so these numbers stand.)_
+_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity. (Later versions add only event-driven checks — the payment guard polls usage stats every five seconds only while paused — so these numbers stand.)_
 
 ![CPU and battery measurements](docs/stats-battery-performance.svg)
 
@@ -569,6 +570,7 @@ app/src/main/java/dev/lobha/remapper/
     AndroidRemapperState.kt  Config + service adapters
     Picker.kt                shared picker sheet
     Theme.kt
+app/src/main/res/xml/          accessibility service config + no-backup data rules
 app/src/test/java/...        JVM unit tests
 docs/RESEARCH.md             what already existed on the market
 docs/screenshots/            the images above
@@ -584,7 +586,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-110 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, the picker filtering, the accessibility keeper and the gesture lifecycle.
+113 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 
