@@ -42,13 +42,25 @@ object PaymentGuard {
     )
 
     /**
+     * True when the foreground app is no longer a watched payment app and not
+     * a transient system surface — the user has left the payment flow.
+     * Independent of the payment-guard toggle: whether resuming is allowed
+     * at all is the lifecycle's call ([AccessibilityLifecycle.canResume]).
+     */
+    fun hasLeftPaymentApp(
+        settings: Settings,
+        foregroundPackage: String?,
+        ownPackage: String,
+    ): Boolean {
+        val pkg = foregroundPackage ?: return false
+        return pkg != ownPackage && pkg !in settings.paymentGuardApps && pkg !in SYSTEM_PACKAGES
+    }
+
+    /**
      * True when the foreground app is no longer watched, so the key service can
      * be put back. Unknown foreground (no usage access, screen just turned on)
      * never resumes: staying paused is the safe side.
      */
-    fun shouldResume(settings: Settings, foregroundPackage: String?, ownPackage: String): Boolean {
-        if (!settings.paymentGuard) return false
-        val pkg = foregroundPackage ?: return false
-        return pkg != ownPackage && pkg !in settings.paymentGuardApps && pkg !in SYSTEM_PACKAGES
-    }
+    fun shouldResume(settings: Settings, foregroundPackage: String?, ownPackage: String): Boolean =
+        settings.paymentGuard && hasLeftPaymentApp(settings, foregroundPackage, ownPackage)
 }

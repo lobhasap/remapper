@@ -80,6 +80,29 @@ class PaymentGuardTest {
     }
 
     @Test
+    fun hasLeftIgnoresTheGuardToggle() {
+        // The watchdog gates on the lifecycle's canResume (paused flag OR
+        // guard), so "has left" itself must not depend on the toggle: with
+        // the guard off mid-pause, a non-watched foreground still counts.
+        assertTrue(
+            PaymentGuard.hasLeftPaymentApp(
+                settings(paymentGuard = false),
+                "com.example.other",
+                ownPackage,
+            ),
+        )
+        assertFalse(PaymentGuard.hasLeftPaymentApp(settings(), gpay, ownPackage))
+        assertFalse(PaymentGuard.hasLeftPaymentApp(settings(), null, ownPackage))
+        assertFalse(PaymentGuard.hasLeftPaymentApp(settings(), ownPackage, ownPackage))
+        for (pkg in PaymentGuard.SYSTEM_PACKAGES) {
+            assertFalse(
+                "system package $pkg is not 'left'",
+                PaymentGuard.hasLeftPaymentApp(settings(), pkg, ownPackage),
+            )
+        }
+    }
+
+    @Test
     fun presetsCoverTheKnownUpiApps() {
         assertEquals(
             setOf(

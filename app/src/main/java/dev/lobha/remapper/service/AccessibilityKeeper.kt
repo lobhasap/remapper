@@ -78,6 +78,7 @@ object AccessibilityKeeper {
             config.pausedForPaymentAt = System.currentTimeMillis()
             notifyPaused(context)
             requestTileUpdate(context)
+            PaymentWatchdog.start(context)
             true
         } catch (_: SecurityException) {
             false
@@ -105,6 +106,7 @@ object AccessibilityKeeper {
 
     /** Any path that brings the service back clears the paused state. */
     fun noteServiceEnabled(context: Context) {
+        PaymentWatchdog.stop()
         val config = Config(context)
         config.pausedForPayment = false
         config.pausedForPaymentAt = 0L
