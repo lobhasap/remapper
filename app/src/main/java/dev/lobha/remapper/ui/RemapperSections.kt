@@ -71,7 +71,6 @@ internal fun EssentialKeySection(
     onTriggerClick: (Trigger) -> Unit,
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
 
     SectionCard(
         index = "01",
@@ -122,23 +121,7 @@ internal fun EssentialKeySection(
         ) {
             Column {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    GRANT_COMMAND,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    lineHeight = 16.sp,
-                    color = InkDim,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.Black)
-                        .padding(12.dp),
-                )
-                TextButton(onClick = {
-                    clipboard.setText(AnnotatedString(GRANT_COMMAND))
-                }) {
-                    Text("Copy command", fontSize = 12.sp)
-                }
+                CommandBlock(GRANT_COMMAND)
             }
         }
 
@@ -401,7 +384,6 @@ internal fun PaymentsSection(
     onPaymentsActionHandled: () -> Unit,
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     var autoAddMessage by remember { mutableStateOf<String?>(null) }
 
     SectionCard(
@@ -432,23 +414,7 @@ internal fun PaymentsSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    GRANT_COMMAND,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    lineHeight = 16.sp,
-                    color = InkDim,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.Black)
-                        .padding(12.dp),
-                )
-                TextButton(onClick = {
-                    clipboard.setText(AnnotatedString(GRANT_COMMAND))
-                }) {
-                    Text("Copy command", fontSize = 12.sp)
-                }
+                CommandBlock(GRANT_COMMAND)
             }
         }
         AnimatedVisibility(
@@ -622,7 +588,6 @@ internal fun FreeSinglePressSection(
     packages: PackageStates,
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
 
     SectionCard(
         index = "08",
@@ -645,29 +610,7 @@ internal fun FreeSinglePressSection(
             OutlineAction("Recorder info") { openAppInfo(context, ESSENTIAL_RECORDER) }
         }
         Spacer(Modifier.height(10.dp))
-        Text(
-            "adb shell pm disable-user --user 0 $ESSENTIAL_SPACE\n" +
-                "adb shell pm disable-user --user 0 $ESSENTIAL_RECORDER",
-            fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp,
-            lineHeight = 16.sp,
-            color = InkDim,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.Black)
-                .padding(12.dp),
-        )
-        TextButton(onClick = {
-            clipboard.setText(
-                AnnotatedString(
-                    "adb shell pm disable-user --user 0 $ESSENTIAL_SPACE\n" +
-                        "adb shell pm disable-user --user 0 $ESSENTIAL_RECORDER",
-                ),
-            )
-        }) {
-            Text("Copy commands", fontSize = 12.sp)
-        }
+        CommandBlock(disableUserCommands(), copyLabel = "Copy commands")
     }
 }
 

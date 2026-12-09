@@ -594,3 +594,29 @@ internal fun StatusDot(on: Boolean) {
     }
 }
 
+/**
+ * A monospace ADB command in a black box with its copy button. The clipboard
+ * read lives here so sections only supply text and their visibility condition.
+ */
+@Composable
+internal fun CommandBlock(command: String, copyLabel: String = "Copy command") {
+    val clipboard = LocalClipboardManager.current
+    Column {
+        Text(
+            command,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            lineHeight = 16.sp,
+            color = InkDim,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.Black)
+                .padding(12.dp),
+        )
+        TextButton(onClick = { clipboard.setText(AnnotatedString(command)) }) {
+            Text(copyLabel, fontSize = 12.sp)
+        }
+    }
+}
+

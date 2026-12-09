@@ -126,6 +126,11 @@ internal const val ESSENTIAL_RECORDER = "com.nothing.ntessentialrecorder"
 internal const val GRANT_COMMAND =
     "adb shell pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS"
 
+/** The two disable-user lines that free the single press; display and copy share one string. */
+internal fun disableUserCommands(): String =
+    "adb shell pm disable-user --user 0 $ESSENTIAL_SPACE\n" +
+        "adb shell pm disable-user --user 0 $ESSENTIAL_RECORDER"
+
 internal data class AppEntry(val label: String, val pkg: String)
 
 internal data class PackageStates(val space: Boolean, val recorder: Boolean)
