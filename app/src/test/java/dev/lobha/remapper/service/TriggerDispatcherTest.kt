@@ -5,6 +5,7 @@ import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
+import dev.lobha.remapper.TriggerIdentity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,7 +14,7 @@ import org.junit.Test
 class TriggerDispatcherTest {
 
     private class Recorder {
-        val published = mutableListOf<String>()
+        val published = mutableListOf<TriggerIdentity>()
         val haptics = mutableListOf<Int>()
         val ran = mutableListOf<ActionSpec>()
         val log = mutableListOf<String>()
@@ -91,7 +92,7 @@ class TriggerDispatcherTest {
         val r = Recorder()
         val order = mutableListOf<String>()
         val d = TriggerDispatcher(
-            publish = { order += "publish:$it" },
+            publish = { order += "publish:${it.label}" },
             tickHaptics = { order += "tick:$it" },
             runAction = { order += "run:${it.type}" },
             tapShutter = { true },
@@ -211,7 +212,7 @@ class TriggerDispatcherTest {
         val d = r.dispatcher()
         assertTrue(d.dispatchShutter(settings(), locked = false, cameraInFront = true, downRepeatZero = true))
         assertEquals(1, r.shutterTaps)
-        assertEquals(listOf("Camera shutter"), r.published)
+        assertEquals(listOf(TriggerIdentity.CameraShutter), r.published)
         assertTrue(r.haptics.isEmpty())
     }
 

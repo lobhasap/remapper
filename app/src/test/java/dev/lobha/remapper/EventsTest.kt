@@ -9,8 +9,12 @@ class EventsTest {
 
     @Test
     fun triggerIsPublished() {
-        Events.publishTrigger("Double press")
+        Events.publishTrigger(TriggerIdentity.Fired(Trigger.KEY_DOUBLE))
         assertEquals("Double press", Events.lastTrigger.value)
+        assertEquals(
+            TriggerIdentity.Fired(Trigger.KEY_DOUBLE),
+            Events.recentTriggers.value.first().identity,
+        )
     }
 
     @Test
@@ -22,12 +26,13 @@ class EventsTest {
 
     @Test
     fun recentTriggersAreNewestFirstAndCapped() {
-        repeat(6) { Events.publishTrigger("T$it") }
+        val cycle = Trigger.entries
+        repeat(6) { Events.publishTrigger(TriggerIdentity.Fired(cycle[it % cycle.size])) }
 
         val recent = Events.recentTriggers.value
         assertEquals(4, recent.size)
-        assertEquals("T5", recent.first().label)
-        assertEquals("T2", recent.last().label)
+        assertEquals("Twist", recent.first().label)
+        assertEquals("Triple press", recent.last().label)
     }
 
     @Test
@@ -49,14 +54,13 @@ class EventsTest {
     }
 
     @Test
-    fun readerInterfaceExposesTheSameFlows() {
-        val reader: EventReader = Events
-        Events.publishTrigger("Long press")
-        Events.setGesturesRunning(true)
-        Events.setGesturesPaused(true)
+    fun cameraShutterIdentityPublishesItsLabel() {
+        Events.publishTrigger(TriggerIdentity.CameraShutter)
 
-        assertEquals("Long press", reader.lastTrigger.value)
-        assertTrue(reader.gesturesRunning.value)
-        assertTrue(reader.gesturesPaused.value)
+        assertEquals("Camera shutter", Events.lastTrigger.value)
+        assertEquals(
+            TriggerIdentity.CameraShutter,
+            Events.recentTriggers.value.first().identity,
+        )
     }
 }

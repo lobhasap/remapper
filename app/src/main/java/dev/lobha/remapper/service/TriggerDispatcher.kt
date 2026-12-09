@@ -4,6 +4,7 @@ import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
+import dev.lobha.remapper.TriggerIdentity
 
 /** Which input adapter a fired trigger came through. */
 enum class TriggerInput { KEY, GESTURE }
@@ -18,7 +19,7 @@ enum class TriggerInput { KEY, GESTURE }
  * composition is JVM-testable.
  */
 class TriggerDispatcher(
-    private val publish: (String) -> Unit,
+    private val publish: (TriggerIdentity) -> Unit,
     private val tickHaptics: (Int) -> Unit,
     private val runAction: (ActionSpec) -> Unit,
     private val tapShutter: () -> Boolean,
@@ -73,7 +74,7 @@ class TriggerDispatcher(
             "trigger ${trigger.label} -> ${spec.type}" +
                 if (!target.isNullOrBlank()) " ($target)" else "",
         )
-        publish(trigger.label)
+        publish(TriggerIdentity.Fired(trigger))
         tickHaptics(settings.hapticStrength)
         runAction(spec)
         return true
@@ -98,7 +99,7 @@ class TriggerDispatcher(
         if (downRepeatZero) {
             val handled = tapShutter()
             log("camera shutter handled=$handled")
-            if (handled) publish("Camera shutter")
+            if (handled) publish(TriggerIdentity.CameraShutter)
         }
         return true
     }

@@ -107,6 +107,7 @@ import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.TriggerEvent
+import dev.lobha.remapper.TriggerIdentity
 import dev.lobha.remapper.Picker
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
@@ -989,54 +990,66 @@ private fun HeroCard(
                 order++
             }
 
-            when {
-                lastTrigger.isBlank() -> {
+            val identity = recentTriggers.firstOrNull()?.identity
+            when (identity) {
+                null -> {
                     patternDot(-5.dp.toPx(), -5.dp.toPx())
                     patternDot(5.dp.toPx(), -5.dp.toPx())
                     patternDot(-5.dp.toPx(), 5.dp.toPx())
                     patternDot(5.dp.toPx(), 5.dp.toPx())
                 }
 
-                lastTrigger.contains("Double") -> {
-                    patternDot(-7.dp.toPx(), 0f)
-                    patternDot(7.dp.toPx(), 0f)
-                }
-
-                lastTrigger.contains("Triple") -> {
-                    patternDot(-9.dp.toPx(), 0f)
-                    patternDot(0f, 0f)
-                    patternDot(9.dp.toPx(), 0f)
-                }
-
-                lastTrigger.contains("Long") -> {
-                    patternDot(-7.dp.toPx(), 0f)
-                    patternDot(0f, 0f)
-                    patternDot(7.dp.toPx(), 0f)
-                }
-
-                lastTrigger.contains("Chop") -> {
-                    patternDot(-6.dp.toPx(), -6.dp.toPx())
-                    patternDot(6.dp.toPx(), -6.dp.toPx())
-                    patternDot(-6.dp.toPx(), 6.dp.toPx())
-                    patternDot(6.dp.toPx(), 6.dp.toPx())
-                }
-
-                lastTrigger.contains("Twist") -> {
+                TriggerIdentity.CameraShutter -> {
                     for ((dx, dy) in listOf(
-                        11f to 0f, 5.5f to 9.5f, -5.5f to 9.5f,
-                        -11f to 0f, -5.5f to -9.5f, 5.5f to -9.5f,
+                        9f to 0f, 6.4f to 6.4f, 0f to 9f, -6.4f to 6.4f,
+                        -9f to 0f, -6.4f to -6.4f, 0f to -9f, 6.4f to -6.4f,
                     )) {
                         patternDot(dx.dp.toPx(), dy.dp.toPx())
                     }
                 }
 
-                lastTrigger.contains("Flip") -> {
-                    patternDot(-8.dp.toPx(), 6.dp.toPx())
-                    patternDot(0f, 6.dp.toPx())
-                    patternDot(8.dp.toPx(), 6.dp.toPx())
-                }
+                is TriggerIdentity.Fired -> when (identity.trigger) {
+                    Trigger.KEY_SINGLE -> patternDot(0f, 0f)
 
-                else -> patternDot(0f, 0f)
+                    Trigger.KEY_DOUBLE -> {
+                        patternDot(-7.dp.toPx(), 0f)
+                        patternDot(7.dp.toPx(), 0f)
+                    }
+
+                    Trigger.KEY_TRIPLE -> {
+                        patternDot(-9.dp.toPx(), 0f)
+                        patternDot(0f, 0f)
+                        patternDot(9.dp.toPx(), 0f)
+                    }
+
+                    Trigger.KEY_LONG -> {
+                        patternDot(-7.dp.toPx(), 0f)
+                        patternDot(0f, 0f)
+                        patternDot(7.dp.toPx(), 0f)
+                    }
+
+                    Trigger.GESTURE_CHOP -> {
+                        patternDot(-6.dp.toPx(), -6.dp.toPx())
+                        patternDot(6.dp.toPx(), -6.dp.toPx())
+                        patternDot(-6.dp.toPx(), 6.dp.toPx())
+                        patternDot(6.dp.toPx(), 6.dp.toPx())
+                    }
+
+                    Trigger.GESTURE_TWIST -> {
+                        for ((dx, dy) in listOf(
+                            11f to 0f, 5.5f to 9.5f, -5.5f to 9.5f,
+                            -11f to 0f, -5.5f to -9.5f, 5.5f to -9.5f,
+                        )) {
+                            patternDot(dx.dp.toPx(), dy.dp.toPx())
+                        }
+                    }
+
+                    Trigger.GESTURE_FLIP -> {
+                        patternDot(-8.dp.toPx(), 6.dp.toPx())
+                        patternDot(0f, 6.dp.toPx())
+                        patternDot(8.dp.toPx(), 6.dp.toPx())
+                    }
+                }
             }
         }
 

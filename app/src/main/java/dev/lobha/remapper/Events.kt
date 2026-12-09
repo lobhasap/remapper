@@ -13,45 +13,56 @@ data class KeyInfo(
     val at: Long,
 )
 
+/**
+ * Who fired. Structured identity crosses the bus instead of a display label,
+ * so consumers match exhaustively on the enum — renaming a label can never
+ * silently break the hero patterns or the ticker again.
+ */
+sealed interface TriggerIdentity {
+    data class Fired(val trigger: Trigger) : TriggerIdentity
+    data object CameraShutter : TriggerIdentity
+
+    val label: String
+        get() = when (this) {
+            is Fired -> trigger.label
+            CameraShutter -> "Camera shutter"
+        }
+}
+
 /** One fired trigger with its time, kept only in memory for the hero ticker. */
 data class TriggerEvent(
-    val label: String,
+    val identity: TriggerIdentity,
     val at: Long,
-)
-
-/** Everything a reader is allowed to observe from the event bus. */
-interface EventReader {
-    val lastTrigger: StateFlow<String>
-    val recentTriggers: StateFlow<List<TriggerEvent>>
-    val gesturesRunning: StateFlow<Boolean>
-    val gesturesPaused: StateFlow<Boolean>
-    val lastKey: StateFlow<KeyInfo?>
+) {
+    val label: String get() = identity.label
 }
 
 /**
- * In-process bus between the services and the UI. Readers only get read-only
- * flows; publishing goes through the write functions below.
+ * In-process bus between the services and the UI. Concrete on purpose: the
+ * former reader interface had exactly one implementation, so it was a
+ * hypothetical seam; screen state consolidation (RemapperState) is where a
+ * second adapter would justify bringing an interface back.
  */
-object Events : EventReader {
+object Events {
 
     private val _lastTrigger = MutableStateFlow("")
-    override val lastTrigger: StateFlow<String> = _lastTrigger.asStateFlow()
+    val lastTrigger: StateFlow<String> = _lastTrigger.asStateFlow()
 
     private val _recentTriggers = MutableStateFlow<List<TriggerEvent>>(emptyList())
-    override val recentTriggers: StateFlow<List<TriggerEvent>> = _recentTriggers.asStateFlow()
+    val recentTriggers: StateFlow<List<TriggerEvent>> = _recentTriggers.asStateFlow()
 
     private val _gesturesRunning = MutableStateFlow(false)
-    override val gesturesRunning: StateFlow<Boolean> = _gesturesRunning.asStateFlow()
+    val gesturesRunning: StateFlow<Boolean> = _gesturesRunning.asStateFlow()
 
     private val _gesturesPaused = MutableStateFlow(false)
-    override val gesturesPaused: StateFlow<Boolean> = _gesturesPaused.asStateFlow()
+    val gesturesPaused: StateFlow<Boolean> = _gesturesPaused.asStateFlow()
 
     private val _lastKey = MutableStateFlow<KeyInfo?>(null)
-    override val lastKey: StateFlow<KeyInfo?> = _lastKey.asStateFlow()
+    val lastKey: StateFlow<KeyInfo?> = _lastKey.asStateFlow()
 
-    internal fun publishTrigger(label: String) {
-        _lastTrigger.value = label
-        val event = TriggerEvent(label, System.currentTimeMillis())
+    internal fun publishTrigger(identity: TriggerIdentity) {
+        _lastTrigger.value = identity.label
+        val event = TriggerEvent(identity, System.currentTimeMillis())
         _recentTriggers.value = (listOf(event) + _recentTriggers.value).take(4)
     }
 
