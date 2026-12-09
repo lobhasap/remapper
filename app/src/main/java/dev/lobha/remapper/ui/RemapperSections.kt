@@ -64,7 +64,9 @@ import kotlin.math.roundToInt
 internal fun EssentialKeySection(
     accessibilityOn: Boolean,
     settings: Settings,
-    state: RemapperState,
+    setConsumeKey: (Boolean) -> Unit,
+    setCameraShutter: (Boolean) -> Unit,
+    setKeepAccessibility: (Boolean) -> Unit,
     scanCode: Int,
     canWriteSettings: Boolean,
     actions: Map<Trigger, ActionSpec>,
@@ -76,7 +78,7 @@ internal fun EssentialKeySection(
         index = "01",
         title = "Essential Key",
         meta = "SCAN ${scanCode}",
-        subtitle = "scanCode ${scanCode} · " +
+        subtitle = "scanCode ${scanCode} Â· " +
             if (settings.consumeKey) "app owns the press" else "Nothing OS also sees it",
     ) {
         ServiceRow(
@@ -94,7 +96,7 @@ internal fun EssentialKeySection(
             subtitle = "Stop Nothing OS handling the key too",
             checked = settings.consumeKey,
         ) {
-            state.setConsumeKey(it)
+            setConsumeKey(it)
         }
         Divider()
         SwitchRow(
@@ -102,7 +104,7 @@ internal fun EssentialKeySection(
             subtitle = "While a camera is open, the key takes the photo",
             checked = settings.cameraShutter,
         ) {
-            state.setCameraShutter(it)
+            setCameraShutter(it)
         }
         Divider()
         SwitchRow(
@@ -113,7 +115,7 @@ internal fun EssentialKeySection(
                 "Needs a one-time ADB grant"
             },
             checked = settings.keepAccessibility,
-        ) { state.setKeepAccessibility(it) }
+        ) { setKeepAccessibility(it) }
         AnimatedVisibility(
             visible = settings.keepAccessibility && !canWriteSettings,
             enter = fadeIn() + expandVertically(),
@@ -149,7 +151,9 @@ internal fun MotionGesturesSection(
     gesturesRunning: Boolean,
     gesturesPaused: Boolean,
     settings: Settings,
-    state: RemapperState,
+    setGesturesEnabled: (Boolean) -> Unit,
+    setChopSensitivity: (Float) -> Unit,
+    setTwistSensitivity: (Float) -> Unit,
     actions: Map<Trigger, ActionSpec>,
     onTriggerClick: (Trigger) -> Unit,
 ) {
@@ -169,7 +173,7 @@ internal fun MotionGesturesSection(
             subtitle = when (gestureStatus(gesturesRunning, gesturesPaused, settings.gesturesEnabled)) {
                 GestureStatus.PAUSED -> "Paused to save battery"
                 GestureStatus.LISTENING -> "Listening for chop, twist and flip"
-                GestureStatus.STARTING -> "Starting…"
+                GestureStatus.STARTING -> "Startingâ€¦"
                 GestureStatus.OFF -> "Off"
             },
             checked = settings.gesturesEnabled,
@@ -181,7 +185,7 @@ internal fun MotionGesturesSection(
             if (shouldRequestNotificationPermission(Build.VERSION.SDK_INT, granted, checked)) {
                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
-            state.setGesturesEnabled(checked)
+            setGesturesEnabled(checked)
         }
 
         Spacer(Modifier.height(8.dp))
@@ -191,14 +195,14 @@ internal fun MotionGesturesSection(
             value = settings.chopSensitivity,
             valueText = "${(settings.chopSensitivity * 100).toInt()}%",
             range = Config.SENSITIVITY_MIN..Config.SENSITIVITY_MAX,
-            onChange = state::setChopSensitivity,
+            onChange = setChopSensitivity,
         )
         SettingSlider(
             label = "Twist sensitivity",
             value = settings.twistSensitivity,
             valueText = "${(settings.twistSensitivity * 100).toInt()}%",
             range = Config.SENSITIVITY_MIN..Config.SENSITIVITY_MAX,
-            onChange = state::setTwistSensitivity,
+            onChange = setTwistSensitivity,
         )
         Text(
             "Lower a slider if chop and twist get confused.",
@@ -221,7 +225,7 @@ internal fun MotionGesturesSection(
 @Composable
 internal fun FeelSection(
     settings: Settings,
-    state: RemapperState,
+    setHapticStrength: (Int) -> Unit,
     dndAccess: Boolean,
 ) {
     val context = LocalContext.current
@@ -263,7 +267,7 @@ internal fun FeelSection(
                             .background(segmentColor)
                             .selectable(
                                 selected = selected,
-                                onClick = { state.setHapticStrength(value) },
+                                onClick = { setHapticStrength(value) },
                                 role = Role.RadioButton,
                             )
                             .padding(vertical = 9.dp),
@@ -302,7 +306,9 @@ internal fun FeelSection(
 @Composable
 internal fun WhenLockedSection(
     settings: Settings,
-    state: RemapperState,
+    setOnlyWhenUnlocked: (Boolean) -> Unit,
+    setIgnoreGesturesWhenLocked: (Boolean) -> Unit,
+    setIgnoreCameraWhenLocked: (Boolean) -> Unit,
 ) {
 
     SectionCard(
@@ -314,26 +320,28 @@ internal fun WhenLockedSection(
             title = "Ignore key",
             subtitle = "Blocks pocket presses on the lock screen",
             checked = settings.onlyWhenUnlocked,
-        ) { state.setOnlyWhenUnlocked(it) }
+        ) { setOnlyWhenUnlocked(it) }
         Divider()
         SwitchRow(
             title = "Ignore gestures",
             subtitle = "Chop, twist and flip only act when unlocked",
             checked = settings.ignoreGesturesWhenLocked,
-        ) { state.setIgnoreGesturesWhenLocked(it) }
+        ) { setIgnoreGesturesWhenLocked(it) }
         Divider()
         SwitchRow(
             title = "Ignore camera launch",
             subtitle = "The Open camera action does nothing when locked",
             checked = settings.ignoreCameraWhenLocked,
-        ) { state.setIgnoreCameraWhenLocked(it) }
+        ) { setIgnoreCameraWhenLocked(it) }
     }
 }
 
 @Composable
 internal fun BatterySection(
     settings: Settings,
-    state: RemapperState,
+    setBatteryGuard: (Boolean) -> Unit,
+    setBatteryGuardPercent: (Int) -> Unit,
+    setBatteryGuardSaver: (Boolean) -> Unit,
 ) {
 
     SectionCard(
@@ -346,7 +354,7 @@ internal fun BatterySection(
             title = "Pause on low battery",
             subtitle = "Key and gestures stop below the limit",
             checked = settings.batteryGuard,
-        ) { state.setBatteryGuard(it) }
+        ) { setBatteryGuard(it) }
         AnimatedVisibility(
             visible = settings.batteryGuard,
             enter = fadeIn() + expandVertically(),
@@ -359,14 +367,14 @@ internal fun BatterySection(
                     value = settings.batteryGuardPercent.toFloat(),
                     valueText = "${settings.batteryGuardPercent}%",
                     range = BatteryPolicy.MIN_PERCENT.toFloat()..BatteryPolicy.MAX_PERCENT.toFloat(),
-                    onChange = { state.setBatteryGuardPercent(it.roundToInt()) },
+                    onChange = { setBatteryGuardPercent(it.roundToInt()) },
                 )
                 Divider()
                 SwitchRow(
                     title = "Pause in battery saver",
                     subtitle = "Also stop while Android Battery Saver is on",
                     checked = settings.batteryGuardSaver,
-                ) { state.setBatteryGuardSaver(it) }
+                ) { setBatteryGuardSaver(it) }
             }
         }
     }
@@ -375,7 +383,9 @@ internal fun BatterySection(
 @Composable
 internal fun PaymentsSection(
     settings: Settings,
-    state: RemapperState,
+    setPaymentGuard: (Boolean) -> Unit,
+    autoAddPaymentApps: (Set<String>) -> String,
+    removeWatchPackage: (String) -> Unit,
     canWriteSettings: Boolean,
     usageAccess: Boolean,
     apps: List<AppEntry>,
@@ -400,7 +410,7 @@ internal fun PaymentsSection(
                 "UPI apps refuse payments while accessibility is on"
             },
             checked = settings.paymentGuard,
-        ) { state.setPaymentGuard(it) }
+        ) { setPaymentGuard(it) }
         AnimatedVisibility(
             visible = settings.paymentGuard && !canWriteSettings,
             enter = fadeIn() + expandVertically(),
@@ -461,14 +471,14 @@ internal fun PaymentsSection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { state.removeWatchPackage(pkg) }) {
+                        TextButton(onClick = { removeWatchPackage(pkg) }) {
                             Text("Remove", fontSize = 12.sp)
                         }
                     }
                 }
                 if (settings.paymentGuardApps.isEmpty()) {
                     Text(
-                        "None yet — add your payment or banking app.",
+                        "None yet â€” add your payment or banking app.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -477,7 +487,7 @@ internal fun PaymentsSection(
                 OutlineAction("Add an app") { onWatchPickerOpen() }
                 Spacer(Modifier.height(8.dp))
                 OutlineAction("Auto-add payment apps") {
-                    autoAddMessage = state.autoAddPaymentApps(
+                    autoAddMessage = autoAddPaymentApps(
                         PaymentAppDetector.detect(context),
                     )
                 }
@@ -495,7 +505,7 @@ internal fun PaymentsSection(
         ServiceRow(
             title = if (accessibilityOn) "Pause key for payments" else "Resume key",
             subtitle = if (accessibilityOn) {
-                "Off until you resume — use before opening a UPI app"
+                "Off until you resume â€” use before opening a UPI app"
             } else {
                 "Put the Essential Key service back on"
             },
@@ -529,7 +539,7 @@ internal fun KeyTestSection(
     SectionCard(
         index = "07",
         title = "Key test",
-        subtitle = "Live hardware events — nothing is fired",
+        subtitle = "Live hardware events â€” nothing is fired",
     ) {
         Column(
             Modifier
@@ -541,7 +551,7 @@ internal fun KeyTestSection(
         ) {
             Text(
                 text = if (key == null) {
-                    "Press the Essential Key…"
+                    "Press the Essential Keyâ€¦"
                 } else {
                     "scan ${key.scanCode}  code ${key.keyCode}\n" +
                         "device ${key.deviceId}  ${if (key.action == 0) "DOWN" else "UP"}"
@@ -553,7 +563,7 @@ internal fun KeyTestSection(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "LAST ACTION · ${lastTrigger.ifBlank { "none" }}".uppercase(),
+                "LAST ACTION Â· ${lastTrigger.ifBlank { "none" }}".uppercase(),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
                 letterSpacing = 1.sp,
@@ -565,7 +575,7 @@ internal fun KeyTestSection(
             )
         }
         Spacer(Modifier.height(10.dp))
-        OutlineAction(if (learning) "Listening… press the key" else "Learn this key") {
+        OutlineAction(if (learning) "Listeningâ€¦ press the key" else "Learn this key") {
             onStartLearning()
         }
     }
@@ -580,7 +590,7 @@ internal fun FreeSinglePressSection(
     SectionCard(
         index = "08",
         title = "Free the single press",
-        subtitle = "Optional · double, triple and long already work",
+        subtitle = "Optional Â· double, triple and long already work",
     ) {
         Text(
             "Nothing OS keeps the single press for Essential Space. " +
@@ -617,3 +627,4 @@ internal fun ResetSection(
         )
     }
 }
+

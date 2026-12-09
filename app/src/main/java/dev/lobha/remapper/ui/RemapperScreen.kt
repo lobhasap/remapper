@@ -185,7 +185,9 @@ fun RemapperScreen() {
             EssentialKeySection(
                 accessibilityOn = accessibilityOn,
                 settings = settings,
-                state = state,
+                setConsumeKey = state::setConsumeKey,
+                setCameraShutter = state::setCameraShutter,
+                setKeepAccessibility = state::setKeepAccessibility,
                 scanCode = scanCode,
                 canWriteSettings = capabilities.canWriteSettings,
                 actions = actions,
@@ -195,21 +197,35 @@ fun RemapperScreen() {
                 gesturesRunning = gesturesRunning,
                 gesturesPaused = gesturesPaused,
                 settings = settings,
-                state = state,
+                setGesturesEnabled = state::setGesturesEnabled,
+                setChopSensitivity = state::setChopSensitivity,
+                setTwistSensitivity = state::setTwistSensitivity,
                 actions = actions,
                 onTriggerClick = { pendingTrigger = it },
             )
             FeelSection(
                 settings = settings,
-                state = state,
+                setHapticStrength = state::setHapticStrength,
                 dndAccess = capabilities.dndAccess,
             )
-            WhenLockedSection(settings = settings, state = state)
-            BatterySection(settings = settings, state = state)
+            WhenLockedSection(
+                settings = settings,
+                setOnlyWhenUnlocked = state::setOnlyWhenUnlocked,
+                setIgnoreGesturesWhenLocked = state::setIgnoreGesturesWhenLocked,
+                setIgnoreCameraWhenLocked = state::setIgnoreCameraWhenLocked,
+            )
+            BatterySection(
+                settings = settings,
+                setBatteryGuard = state::setBatteryGuard,
+                setBatteryGuardPercent = state::setBatteryGuardPercent,
+                setBatteryGuardSaver = state::setBatteryGuardSaver,
+            )
 
             PaymentsSection(
                 settings = settings,
-                state = state,
+                setPaymentGuard = state::setPaymentGuard,
+                autoAddPaymentApps = state::autoAddPaymentApps,
+                removeWatchPackage = state::removeWatchPackage,
                 canWriteSettings = capabilities.canWriteSettings,
                 usageAccess = capabilities.usageAccess,
                 apps = apps,
