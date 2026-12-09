@@ -48,7 +48,7 @@ In display order: home in both themes, then the settings from top to bottom, the
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — dot-matrix wordmark, live dot display and connection status</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — wordmark with version badge, live connection status</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — the same interface following the system light setting</sub></td>
   </tr>
   <tr>

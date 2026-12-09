@@ -17,7 +17,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -68,7 +67,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,8 +80,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -118,7 +114,6 @@ import dev.lobha.remapper.service.PaymentAppDetector
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
@@ -161,72 +156,6 @@ internal fun DotDigits(value: Int, color: Color, label: String = "Scan code $val
     }
 }
 
-/** The app name rendered as a dot-matrix wordmark, like Nothing's own type. */
-@Composable
-internal fun DotWordmark() {
-    val glyphs = mapOf(
-        'R' to listOf("11110", "10001", "10001", "11110", "10100", "10010", "10001"),
-        'E' to listOf("11111", "10000", "10000", "11110", "10000", "10000", "11111"),
-        'M' to listOf("10001", "11011", "10101", "10101", "10001", "10001", "10001"),
-        'A' to listOf("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
-        'P' to listOf("11110", "10001", "10001", "11110", "10000", "10000", "10000"),
-    )
-    val word = "REMAPPER"
-    val pitch = 3.6.dp
-    val color = MaterialTheme.colorScheme.onSurface
-    Canvas(
-        Modifier
-            .size(width = pitch * (word.length * 6 - 1), height = pitch * 7)
-            .semantics { contentDescription = "Remapper" },
-    ) {
-        val step = pitch.toPx()
-        val r = 1.35.dp.toPx()
-        word.forEachIndexed { letterIndex, ch ->
-            val glyph = glyphs.getValue(ch)
-            glyph.forEachIndexed { row, bits ->
-                bits.forEachIndexed { col, bit ->
-                    if (bit == '1') {
-                        drawCircle(
-                            color,
-                            r,
-                            Offset(((letterIndex * 6) + col) * step + step / 2, row * step + step / 2),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Dot offsets (dp, relative to centre) for the hero live display, in lighting
- * order. Pure data: the Canvas only draws this list, so every pattern is
- * JVM-testable without an emulator.
- */
-internal fun dotPatternFor(identity: TriggerIdentity?): List<Pair<Float, Float>> = when (identity) {
-    null -> listOf(-5f to -5f, 5f to -5f, -5f to 5f, 5f to 5f)
-
-    TriggerIdentity.CameraShutter -> listOf(
-        9f to 0f, 6.4f to 6.4f, 0f to 9f, -6.4f to 6.4f,
-        -9f to 0f, -6.4f to -6.4f, 0f to -9f, 6.4f to -6.4f,
-    )
-
-    is TriggerIdentity.Fired -> when (identity.trigger) {
-        Trigger.KEY_SINGLE -> listOf(0f to 0f)
-        Trigger.KEY_DOUBLE -> listOf(-7f to 0f, 7f to 0f)
-        Trigger.KEY_TRIPLE -> listOf(-9f to 0f, 0f to 0f, 9f to 0f)
-        Trigger.KEY_LONG -> listOf(-7f to 0f, 0f to 0f, 7f to 0f)
-        Trigger.GESTURE_CHOP -> listOf(
-            -6f to -6f, 6f to -6f, -6f to 6f, 6f to 6f,
-        )
-        Trigger.GESTURE_TWIST -> listOf(
-            11f to 0f, 5.5f to 9.5f, -5.5f to 9.5f,
-            -11f to 0f, -5.5f to -9.5f, 5.5f to -9.5f,
-        )
-        Trigger.GESTURE_FLIP -> listOf(-8f to 6f, 0f to 6f, 8f to 6f)
-    }
-}
-
 /** One ready-to-render ticker line: label, formatted time, fade alpha. */
 internal data class TickerRow(
     val label: String,
@@ -259,20 +188,11 @@ internal fun HeroCard(
     recentTriggers: List<TriggerEvent> = emptyList(),
     scanCode: Int,
 ) {
-    // The hero dot matrix brightens briefly whenever a trigger fires. Keyed
-    // on the event timestamp (not the label) so repeat fires restart it.
-    val keyPulse = remember { Animatable(0f) }
-    LaunchedEffect(latestEvent?.at) {
-        if (latestEvent != null) {
-            keyPulse.snapTo(1f)
-            keyPulse.animateTo(0f, tween(650))
-        }
-    }
-    // One welcoming flash when the hero first appears.
-    LaunchedEffect(Unit) {
-        delay(350)
-        keyPulse.snapTo(1f)
-        keyPulse.animateTo(0f, tween(650))
+    val context = LocalContext.current
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty()
     }
     val ink = MaterialTheme.colorScheme.onSurface
 
@@ -285,22 +205,6 @@ internal fun HeroCard(
             )
             .border(1.dp, hairlineBorder(), RoundedCornerShape(24.dp)),
     ) {
-        // Faint red aura behind the dot matrix, like a backlit Nothing glyph.
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .size(220.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(
-                                alpha = heroAuraAlpha(),
-                            ),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
-        )
         // Light mode only: a faint blueprint grid behind the hero content,
         // like graph paper on a technical drawing.
         if (!isSystemInDarkTheme()) {
@@ -317,48 +221,6 @@ internal fun HeroCard(
                     drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                     y += step
                 }
-            }
-        }
-        // Nothing-style dot field in the corner. A faint grid sits underneath;
-        // the pattern for the last fired trigger lights up dot by dot, then
-        // settles. Idle shows a quiet four-dot mark.
-        Canvas(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(width = 118.dp, height = 76.dp)
-                .padding(top = 14.dp, end = 14.dp)
-                .semantics {
-                    contentDescription =
-                        "Last trigger pattern: ${latestEvent?.label ?: "idle"}"
-                },
-        ) {
-            val gridAlpha = 0.13f + keyPulse.value * 0.10f
-            val gap = 9.dp.toPx()
-            var y = gap / 2
-            while (y < size.height) {
-                var x = gap / 2
-                while (x < size.width) {
-                    drawCircle(
-                        color = ink.copy(alpha = gridAlpha),
-                        radius = 1.5.dp.toPx(),
-                        center = Offset(x, y),
-                    )
-                    x += gap
-                }
-                y += gap
-            }
-
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            dotPatternFor(latestEvent?.identity).forEachIndexed { index, (dx, dy) ->
-                // Dots light up in order as the pulse decays, then settle dim.
-                val wave = (1f - keyPulse.value) * 1.6f - index * 0.18f
-                val alpha = 0.45f + 0.55f * wave.coerceIn(0f, 1f)
-                drawCircle(
-                    ink.copy(alpha = alpha),
-                    radius = 2.6.dp.toPx(),
-                    center = Offset(cx + dx.dp.toPx(), cy + dy.dp.toPx()),
-                )
             }
         }
 
@@ -383,7 +245,30 @@ internal fun HeroCard(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                DotWordmark()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "remapper",
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-1).sp,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(100))
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(100))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            "v$versionName",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Essential Key + motion gestures",
@@ -426,7 +311,7 @@ internal fun HeroCard(
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "LAST · ${latestEvent?.label ?: "none"}".uppercase(),
+                    "LAST Â· ${latestEvent?.label ?: "none"}".uppercase(),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     letterSpacing = 0.6.sp,
