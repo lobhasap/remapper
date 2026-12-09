@@ -9,7 +9,7 @@ Chop / twist / flip ──────────┘
 ```
 
 <!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
-[![Release v1.7](https://img.shields.io/badge/release-v1.7-blue)](https://github.com/lobhasap/remapper/releases/latest)
+[![Release v1.8](https://img.shields.io/badge/release-v1.8-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
@@ -17,7 +17,7 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 > **New to the app?** Install takes a minute: [Quick start](#quick-start). The rest of this page is the reference — feature details, optional ADB grants, how it works under the hood, and measured battery numbers.
 
-> **v1.7 — signature hero.** A dot-matrix REMAPPER wordmark and pulsing hero readout, numbered modules with live metadata, motion-diagram trigger keys, mechanical slider ticks and segmented haptics, a recent-events ticker, and command-palette pickers — on top of system light/dark theming and the payment guard. See [Payments](#payments) and [Version history](#version-history).
+> **v1.8 — architecture deepening.** Same features and interface as v1.7; trigger dispatch, the accessibility lifecycle, the payment watchdog, settings bounds and the screen internals are reorganised behind deeper seams, the battery gate is now read live on both inputs, and payment auto-resume no longer depends on the gesture listener. See [Version history](#version-history).
 
 ## Contents
 
@@ -107,9 +107,9 @@ That's the whole install — no root, no computer needed for the basics. The ext
 
 ## Download & install
 
-Grab the latest APK (**v1.7**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+Grab the latest APK (**v1.8**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6 → v1.7 installs in place and keeps your settings.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7 → v1.8 installs in place and keeps your settings.
 
 ### Install from a release
 
@@ -121,6 +121,7 @@ Grab the latest APK (**v1.7**) from the [Releases page](https://github.com/lobha
 
 | Version | What changed |
 | --- | --- |
+| **v1.8** | **Architecture deepening.** Internal reorganisation, no UI or behavior changes intended beyond the fixes noted: one TriggerDispatcher owns guard ordering for both inputs (battery now read live on the gesture path too, fixing a stale-threshold window), the accessibility lifecycle is one tested state machine, the payment watchdog is its own module (auto-resume works with gestures off, and a pause is no longer stranded if the guard is toggled off mid-pause), settings bounds have single owners with a shared `Settings.defaults()`, triggers publish structured identity instead of label strings, gesture running-state truth sits behind the control seam, and ActionRunner's system edges sit behind adapters with the full action table JVM-tested. Screen split into section/hero/widget/picker/capability files. |
 | **v1.7** | **Signature hero and mechanical controls.** A dot-matrix REMAPPER wordmark and scan-code digits rendered in Canvas, a live dot display in the hero corner that shows the last trigger's pattern and pulses on every trigger (and once on launch), dot-digit readouts on the sliders, a faint blueprint grid behind the light-mode hero, numbered module headers (01–09) with live mono metadata, trigger badges drawn as motion diagrams with a physical keycap press settle, discrete tick marks under the sliders, a segmented haptic selector, a recent-events ticker in the hero, and command-palette pickers (`> Search…`, numbered categories, animated rows). Visual only — no behavior or permission changes. All screenshots recaptured. |
 | **v1.6** | **Light mode.** The interface follows the system dark/light setting via `isSystemInDarkTheme()`: a paper-and-ink light palette (white surfaces, hairline borders, deeper red and green tuned for contrast on white, white-thumb switches) matched against the existing dark theme, with theme-aware hero, cards, pickers, sliders and terminal panels. Dark mode is unchanged. No behavior or permission changes. |
 | **v1.5** | **Premium UI pass.** Visual refinement only, no behavior or permission changes: hairline-bordered cards at a tighter radius, two-line section headers (subtitles no longer truncate), a hero with dot matrix and faint red aura, mono status/value pills, bordered trigger badges, pill haptic chips, one shared outline-button style, animated expand/collapse for the battery/payment sub-settings, and a polished picker sheet (custom drag handle, filled search field, selected action highlighted). All screenshots recaptured. |
@@ -342,10 +343,10 @@ UPI and banking apps (Google Pay, PhonePe, Paytm, BHIM, bank apps) refuse to tra
 | --- | --- | --- |
 | Auto-pause for payment apps | off | While a chosen app is in front, the key service removes itself from the enabled-accessibility list. Needs the one-time `WRITE_SECURE_SETTINGS` ADB grant (same as *Keep enabled after updates*). |
 | Apps that pause the key | Google Pay, PhonePe, Paytm | Add or remove any installed app (for example BHIM or your bank's app). **Auto-add payment apps** finds every installed app that handles a `upi://pay` intent — exactly the apps a merchant like Zomato or Swiggy can trigger — and adds them all at once. |
-| Auto-resume when you leave | off | The gesture listener watches usage stats and puts the key service back once a different app is in front. Needs the Usage-access grant from Settings. |
+| Auto-resume when you leave | off | A payment watchdog watches usage stats and puts the key service back once a different app is in front. Needs the Usage-access grant from Settings. |
 | Pause key for payments | — | Manual one-tap toggle in the app, and as a Quick Settings tile ("Remapper key"). Works even with auto-pause off. |
 
-**How it works.** The key service already receives window-change events to detect cameras. When a watched package comes to the front, it removes *only its own entry* from `enabled_accessibility_services` — other services such as TalkBack are untouched — and posts a low-priority "Essential Key paused for payments" notification with a **Resume key** action. The service comes back when any of these happens: the gesture listener sees a non-watched app in front, you tap **Resume key** on the notification, you tap the Quick Settings tile, or you use the in-app button. Turning the service back on in Android Settings also clears the paused state.
+**How it works.** The key service already receives window-change events to detect cameras. When a watched package comes to the front, it removes *only its own entry* from `enabled_accessibility_services` — other services such as TalkBack are untouched — and posts a low-priority "Essential Key paused for payments" notification with a **Resume key** action. The service comes back when any of these happens: the payment watchdog (its own module, independent of the gesture listener) sees a non-watched app in front, you tap **Resume key** on the notification, you tap the Quick Settings tile, or you use the in-app button. Turning the service back on in Android Settings also clears the paused state.
 
 The trigger is simply *which app is in front*, so it works however that app was opened — from the launcher, or from a merchant app firing a UPI intent (Zomato → chooser → GPay). The merchant app itself is never paused; Remapper only steps off while the payment app is in front, and steps back on when the merchant app (or anything else) returns.
 
@@ -411,9 +412,10 @@ For the curious — the app is two independent halves feeding one action runner:
 
 - **KeyAccessibilityService** is an accessibility service with `flagRequestFilterKeyEvents`. It sees the key, matches the scan code, and feeds a plain `PressResolver` state machine (no Android types, fully unit-tested). A `CameraKey` module decides whether a camera is in front and taps its shutter, with an injected tap as fallback for apps whose shutter is not clickable.
 - **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It forwards samples to a `GestureRecognizer` and restarts after a reboot; the screen reconciles it whenever the app opens.
-- **ActionRunner** executes one action through a narrow `KeyActions` interface for the accessibility-bound capabilities. It never keeps state except the torch flag, so a gesture and a key press behave identically.
+- **ActionRunner** executes one action through a narrow `KeyActions` interface for the accessibility-bound capabilities, with every Android system edge (torch, camera, media keys, ringer, app launch, toast) behind a `SystemActionPort` adapter. It never keeps state except the torch flag, so a gesture and a key press behave identically.
+- **TriggerDispatcher** owns guard ordering (none-action, battery, lock, camera-action) plus publish/haptics/run for both inputs, and the camera-shutter special case. The two services are thin adapters feeding it live signals; battery is read live on both paths.
 - **BatteryPolicy** is a pure decision over the settings snapshot, battery percentage and Battery Saver state. Both services consult it before firing; the gesture service also watches the battery broadcasts and stops or restarts its sensors to match.
-- **PaymentGuard** is the same kind of pure decision for payment apps: a watched package in front pauses the key service, any other app resumes it. `AccessibilityKeeper` takes the service on and off the enabled-accessibility list (only its own entry, only with the ADB grant), posts the resume notification and refreshes the Quick Settings tile; the gesture service polls usage stats every five seconds while paused and resumes when the payment app has been left.
+- **PaymentGuard** is the same kind of pure decision for payment apps: a watched package in front pauses the key service, any other app resumes it. `AccessibilityLifecycle` is the one state machine deciding pause/resume/restore; `AccessibilityKeeper` is the adapter that executes its decisions against Settings.Secure (only its own entry, only with the ADB grant), posts the resume notification and refreshes the Quick Settings tile; the payment watchdog polls usage stats every five seconds while paused and resumes when the payment app has been left — independent of the gesture listener.
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates.
 - **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
 - **Events** is a read-only in-process bus between the services and the UI; it also keeps the last four fired triggers (with timestamps) for the hero ticker and dot display.
@@ -448,7 +450,7 @@ Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** 
 | --- | --- |
 | Cold start | 282 ms |
 | Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.07 MB (v1.7) |
+| Release APK | 2.07 MB (v1.8) |
 | Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
 | Processes | one app process, one foreground service |
 
@@ -542,6 +544,7 @@ app/src/main/java/dev/lobha/remapper/
   action/
     ActionRunner.kt          executes one action
     KeyActions.kt            accessibility capabilities actions need
+    SystemActionPort.kt      torch/camera/media/ringer/launch/toast seam
     CameraShutter.kt         finds and taps a camera shutter
     CameraKey.kt             camera-in-front policy
     ScreenshotSaver.kt       saves captures like the stock tool
@@ -560,9 +563,12 @@ app/src/main/java/dev/lobha/remapper/
     PaymentAppDetector.kt    finds installed UPI apps (upi://pay handlers)
     PaymentTileService.kt    Quick Settings tile: pause/resume the key service
     PaymentResumeReceiver.kt  "Resume key" action of the paused notification
+    PaymentWatchdog.kt       payment auto-resume poll (lifecycle-owned)
     ForegroundPackage.kt     usage-stats foreground app (auto-resume)
     GestureLifecycle.kt      the one start/stop rule
     AccessibilityKeeper.kt   takes the key service on/off the accessibility list
+    AccessibilityLifecycle.kt  pause/resume/restore state machine (pure)
+    TriggerDispatcher.kt     guard ordering + dispatch for both inputs
     BootReceiver.kt
   ui/
     RemapperScreen.kt        the screen
@@ -570,6 +576,11 @@ app/src/main/java/dev/lobha/remapper/
     AndroidRemapperState.kt  Config + service adapters
     Picker.kt                shared picker sheet
     Theme.kt
+    HeroCard.kt              hero, dot wordmark/digits/display, status pills
+    SectionWidgets.kt        SectionCard, rows, slider, trigger cards, glyphs
+    RemapperSections.kt      the nine numbered sections
+    ScreenPickers.kt         action/app picker sheets
+    AndroidCapabilities.kt   Context capability probe + snapshot
 app/src/main/res/xml/          accessibility service config + no-backup data rules
 app/src/test/java/...        JVM unit tests
 docs/RESEARCH.md             what already existed on the market
@@ -586,7 +597,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-113 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle.
+140 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering and system-action adapters.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 

@@ -450,7 +450,7 @@ internal fun PaymentsSection(env: SectionEnv) {
                 ServiceRow(
                     title = "Auto-resume when you leave",
                     subtitle = if (env.capabilities.usageAccess) {
-                        "Gesture listener brings the key back afterwards"
+                        "Payment watchdog brings the key back afterwards"
                     } else {
                         "Tap to allow, so the key returns by itself"
                     },
