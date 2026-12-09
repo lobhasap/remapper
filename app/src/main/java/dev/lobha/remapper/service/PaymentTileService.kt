@@ -1,5 +1,6 @@
 package dev.lobha.remapper.service
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -47,6 +48,9 @@ class PaymentTileService : TileService() {
         tile.updateTile()
     }
 
+    // The PendingIntent overload needs API 34; the legacy Intent overload is
+    // only reached below that, where it is still the supported API.
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openAccessibilitySettings() {
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -59,7 +63,6 @@ class PaymentTileService : TileService() {
             )
             startActivityAndCollapse(pending)
         } else {
-            @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
         }
     }
