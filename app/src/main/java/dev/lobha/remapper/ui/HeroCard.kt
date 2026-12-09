@@ -198,19 +198,71 @@ internal fun DotWordmark() {
     }
 }
 
+/**
+ * Dot offsets (dp, relative to centre) for the hero live display, in lighting
+ * order. Pure data: the Canvas only draws this list, so every pattern is
+ * JVM-testable without an emulator.
+ */
+internal fun dotPatternFor(identity: TriggerIdentity?): List<Pair<Float, Float>> = when (identity) {
+    null -> listOf(-5f to -5f, 5f to -5f, -5f to 5f, 5f to 5f)
+
+    TriggerIdentity.CameraShutter -> listOf(
+        9f to 0f, 6.4f to 6.4f, 0f to 9f, -6.4f to 6.4f,
+        -9f to 0f, -6.4f to -6.4f, 0f to -9f, 6.4f to -6.4f,
+    )
+
+    is TriggerIdentity.Fired -> when (identity.trigger) {
+        Trigger.KEY_SINGLE -> listOf(0f to 0f)
+        Trigger.KEY_DOUBLE -> listOf(-7f to 0f, 7f to 0f)
+        Trigger.KEY_TRIPLE -> listOf(-9f to 0f, 0f to 0f, 9f to 0f)
+        Trigger.KEY_LONG -> listOf(-7f to 0f, 0f to 0f, 7f to 0f)
+        Trigger.GESTURE_CHOP -> listOf(
+            -6f to -6f, 6f to -6f, -6f to 6f, 6f to 6f,
+        )
+        Trigger.GESTURE_TWIST -> listOf(
+            11f to 0f, 5.5f to 9.5f, -5.5f to 9.5f,
+            -11f to 0f, -5.5f to -9.5f, 5.5f to -9.5f,
+        )
+        Trigger.GESTURE_FLIP -> listOf(-8f to 6f, 0f to 6f, 8f to 6f)
+    }
+}
+
+/** One ready-to-render ticker line: label, formatted time, fade alpha. */
+internal data class TickerRow(
+    val label: String,
+    val timeText: String,
+    val alpha: Float,
+)
+
+/** Derives the hero ticker rows from recent events. Pure given a formatter. */
+internal fun tickerRows(
+    events: List<TriggerEvent>,
+    formatTime: (Long) -> String,
+): List<TickerRow> {
+    val alphas = listOf(0.85f, 0.5f, 0.32f)
+    return events.take(3).mapIndexed { index, event ->
+        TickerRow(
+            label = event.label,
+            timeText = formatTime(event.at),
+            alpha = alphas.getOrElse(index) { 0.32f },
+        )
+    }
+}
+
 @Composable
 internal fun HeroCard(
     accessibilityOn: Boolean,
     gesturesRunning: Boolean,
     gesturesPaused: Boolean,
-    lastTrigger: String,
+    latestEvent: TriggerEvent?,
     recentTriggers: List<TriggerEvent> = emptyList(),
     scanCode: Int,
 ) {
-    // The hero dot matrix brightens briefly whenever a trigger fires.
+    // The hero dot matrix brightens briefly whenever a trigger fires. Keyed
+    // on the event timestamp (not the label) so repeat fires restart it.
     val keyPulse = remember { Animatable(0f) }
-    LaunchedEffect(lastTrigger) {
-        if (lastTrigger.isNotBlank()) {
+    LaunchedEffect(latestEvent?.at) {
+        if (latestEvent != null) {
             keyPulse.snapTo(1f)
             keyPulse.animateTo(0f, tween(650))
         }
@@ -282,7 +334,7 @@ internal fun HeroCard(
                 .padding(top = 14.dp, end = 14.dp)
                 .semantics {
                     contentDescription =
-                        "Last trigger pattern: ${lastTrigger.ifBlank { "idle" }}"
+                        "Last trigger pattern: ${latestEvent?.label ?: "idle"}"
                 },
         ) {
             val gridAlpha = 0.13f + keyPulse.value * 0.10f
@@ -303,79 +355,15 @@ internal fun HeroCard(
 
             val cx = size.width / 2f
             val cy = size.height / 2f
-            var order = 0
-            fun patternDot(dx: Float, dy: Float) {
+            dotPatternFor(latestEvent?.identity).forEachIndexed { index, (dx, dy) ->
                 // Dots light up in order as the pulse decays, then settle dim.
-                val wave = (1f - keyPulse.value) * 1.6f - order * 0.18f
+                val wave = (1f - keyPulse.value) * 1.6f - index * 0.18f
                 val alpha = 0.45f + 0.55f * wave.coerceIn(0f, 1f)
                 drawCircle(
                     ink.copy(alpha = alpha),
                     radius = 2.6.dp.toPx(),
-                    center = Offset(cx + dx, cy + dy),
+                    center = Offset(cx + dx.dp.toPx(), cy + dy.dp.toPx()),
                 )
-                order++
-            }
-
-            val identity = recentTriggers.firstOrNull()?.identity
-            when (identity) {
-                null -> {
-                    patternDot(-5.dp.toPx(), -5.dp.toPx())
-                    patternDot(5.dp.toPx(), -5.dp.toPx())
-                    patternDot(-5.dp.toPx(), 5.dp.toPx())
-                    patternDot(5.dp.toPx(), 5.dp.toPx())
-                }
-
-                TriggerIdentity.CameraShutter -> {
-                    for ((dx, dy) in listOf(
-                        9f to 0f, 6.4f to 6.4f, 0f to 9f, -6.4f to 6.4f,
-                        -9f to 0f, -6.4f to -6.4f, 0f to -9f, 6.4f to -6.4f,
-                    )) {
-                        patternDot(dx.dp.toPx(), dy.dp.toPx())
-                    }
-                }
-
-                is TriggerIdentity.Fired -> when (identity.trigger) {
-                    Trigger.KEY_SINGLE -> patternDot(0f, 0f)
-
-                    Trigger.KEY_DOUBLE -> {
-                        patternDot(-7.dp.toPx(), 0f)
-                        patternDot(7.dp.toPx(), 0f)
-                    }
-
-                    Trigger.KEY_TRIPLE -> {
-                        patternDot(-9.dp.toPx(), 0f)
-                        patternDot(0f, 0f)
-                        patternDot(9.dp.toPx(), 0f)
-                    }
-
-                    Trigger.KEY_LONG -> {
-                        patternDot(-7.dp.toPx(), 0f)
-                        patternDot(0f, 0f)
-                        patternDot(7.dp.toPx(), 0f)
-                    }
-
-                    Trigger.GESTURE_CHOP -> {
-                        patternDot(-6.dp.toPx(), -6.dp.toPx())
-                        patternDot(6.dp.toPx(), -6.dp.toPx())
-                        patternDot(-6.dp.toPx(), 6.dp.toPx())
-                        patternDot(6.dp.toPx(), 6.dp.toPx())
-                    }
-
-                    Trigger.GESTURE_TWIST -> {
-                        for ((dx, dy) in listOf(
-                            11f to 0f, 5.5f to 9.5f, -5.5f to 9.5f,
-                            -11f to 0f, -5.5f to -9.5f, 5.5f to -9.5f,
-                        )) {
-                            patternDot(dx.dp.toPx(), dy.dp.toPx())
-                        }
-                    }
-
-                    Trigger.GESTURE_FLIP -> {
-                        patternDot(-8.dp.toPx(), 6.dp.toPx())
-                        patternDot(0f, 6.dp.toPx())
-                        patternDot(8.dp.toPx(), 6.dp.toPx())
-                    }
-                }
             }
         }
 
@@ -442,13 +430,13 @@ internal fun HeroCard(
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "LAST · ${lastTrigger.ifBlank { "none" }}".uppercase(),
+                    "LAST · ${latestEvent?.label ?: "none"}".uppercase(),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     letterSpacing = 0.6.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = if (lastTrigger.isBlank()) {
+                    color = if (latestEvent == null) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.primary
@@ -458,27 +446,27 @@ internal fun HeroCard(
 
             if (recentTriggers.isNotEmpty()) {
                 val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
-                val alphas = listOf(0.85f, 0.5f, 0.32f)
+                val rows = tickerRows(recentTriggers) { timeFormat.format(Date(it)) }
                 Column(
                     modifier = Modifier.animateContentSize(),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    recentTriggers.take(3).forEachIndexed { index, event ->
+                    rows.forEach { row ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                timeFormat.format(Date(event.at)),
+                                row.timeText,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 9.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                event.label.uppercase(),
+                                row.label.uppercase(),
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 9.sp,
                                 letterSpacing = 0.8.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(
-                                    alpha = alphas.getOrElse(index) { 0.32f },
+                                    alpha = row.alpha,
                                 ),
                             )
                         }
