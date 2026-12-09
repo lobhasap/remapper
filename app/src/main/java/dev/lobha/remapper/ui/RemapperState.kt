@@ -44,6 +44,14 @@ class RemapperState(
     private val store: SettingsStore,
     private val gestures: GestureControl,
     private val accessibilityEnabled: () -> Boolean,
+    private val capabilitiesReader: () -> AndroidCapabilities = {
+        AndroidCapabilities(
+            dndAccess = false,
+            canWriteSettings = false,
+            usageAccess = false,
+            packages = PackageStates(space = false, recorder = false),
+        )
+    },
 ) {
     private val _settings = MutableStateFlow(store.load())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
@@ -60,17 +68,23 @@ class RemapperState(
     private val _accessibilityOn = MutableStateFlow(accessibilityEnabled())
     val accessibilityOn: StateFlow<Boolean> = _accessibilityOn.asStateFlow()
 
+    private val _capabilities = MutableStateFlow(capabilitiesReader())
+    val capabilities: StateFlow<AndroidCapabilities> = _capabilities.asStateFlow()
+
     val gesturesRunning: StateFlow<Boolean> = gestures.running
 
     /**
-     * Re-reads everything that can change while the app is in the background,
-     * and reconciles the gesture listener with the stored preference.
+     * Re-reads everything that can change while the app is in the background
+     * (settings, scan code, accessibility state, Android capabilities) and
+     * reconciles the gesture listener with the stored preference. This is the
+     * one refresh seam: lifecycle resume and the payments toggle both call it.
      */
     fun refresh() {
         _settings.value = store.load()
         _scanCode.value = store.scanCode()
         _learning.value = store.learning
         _accessibilityOn.value = accessibilityEnabled()
+        _capabilities.value = capabilitiesReader()
 
         val current = _settings.value
         gestures.sync(current.gesturesEnabled)

@@ -318,6 +318,31 @@ class RemapperStateTest {
     }
 
     @Test
+    fun refreshReReadsCapabilitiesThroughTheReader() {
+        var probeResult = AndroidCapabilities(
+            dndAccess = false,
+            canWriteSettings = false,
+            usageAccess = false,
+            packages = PackageStates(space = false, recorder = false),
+        )
+        val store = FakeStore(settings())
+        val (state, _) = RemapperState(
+            store,
+            FakeGestures(),
+            accessibilityEnabled = { true },
+            capabilitiesReader = { probeResult },
+        ) to FakeGestures()
+
+        assertFalse(state.capabilities.value.dndAccess)
+
+        probeResult = probeResult.copy(dndAccess = true, canWriteSettings = true)
+        state.refresh()
+
+        assertTrue(state.capabilities.value.dndAccess)
+        assertTrue(state.capabilities.value.canWriteSettings)
+    }
+
+    @Test
     fun autoAddOutcomeMessagesCoverAllBranches() {
         val store = FakeStore(settings(paymentGuardApps = setOf("com.example.bank")))
         val (state, _) = state(store)

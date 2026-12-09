@@ -35,4 +35,23 @@ class AndroidCapabilitiesTest {
         assertFalse(shouldRequestNotificationPermission(sdkInt = 37, granted = true, turningOn = true))
         assertFalse(shouldRequestNotificationPermission(sdkInt = 37, granted = false, turningOn = false))
     }
+
+    @Test
+    fun dedupeAndSortAppsByPackageThenLabel() {
+        val input = listOf(
+            AppEntry("beta", "com.b"),
+            AppEntry("Alpha", "com.a"),
+            AppEntry("beta dup", "com.b"),
+            AppEntry("Gamma", "com.g"),
+        )
+
+        assertEquals(
+            listOf(
+                AppEntry("Alpha", "com.a"),
+                AppEntry("beta", "com.b"),
+                AppEntry("Gamma", "com.g"),
+            ),
+            dedupeAndSortApps(input),
+        )
+    }
 }

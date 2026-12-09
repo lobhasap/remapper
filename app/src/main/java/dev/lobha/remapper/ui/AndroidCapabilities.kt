@@ -131,9 +131,9 @@ internal fun disableUserCommands(): String =
     "adb shell pm disable-user --user 0 $ESSENTIAL_SPACE\n" +
         "adb shell pm disable-user --user 0 $ESSENTIAL_RECORDER"
 
-internal data class AppEntry(val label: String, val pkg: String)
+data class AppEntry(val label: String, val pkg: String)
 
-internal data class PackageStates(val space: Boolean, val recorder: Boolean)
+data class PackageStates(val space: Boolean, val recorder: Boolean)
 
 internal fun hasDndAccess(context: Context): Boolean =
     context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
@@ -166,7 +166,7 @@ internal fun openAppInfo(context: Context, pkg: String) {
 
 internal fun loadApps(context: Context): List<AppEntry> {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    return context.packageManager
+    val resolved = context.packageManager
         .queryIntentActivities(intent, 0)
         .mapNotNull { info ->
             val activity = info.activityInfo ?: return@mapNotNull null
@@ -175,17 +175,19 @@ internal fun loadApps(context: Context): List<AppEntry> {
                 pkg = activity.packageName,
             )
         }
-        .distinctBy { it.pkg }
-        .sortedBy { it.label.lowercase() }
+    return dedupeAndSortApps(resolved)
 }
 
-/** One snapshot of every Android capability the screen reads. */
-internal data class AndroidCapabilities(
+/** Dedupe by package (first label wins) and sort case-insensitively. Pure, so it is tested. */
+internal fun dedupeAndSortApps(apps: List<AppEntry>): List<AppEntry> =
+    apps.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
+
+/** One snapshot of the cheap capability booleans the screen reads. */
+data class AndroidCapabilities(
     val dndAccess: Boolean,
     val canWriteSettings: Boolean,
     val usageAccess: Boolean,
     val packages: PackageStates,
-    val apps: List<AppEntry>,
 )
 
 /**
@@ -200,6 +202,5 @@ internal object AndroidCapabilitiesProbe {
         canWriteSettings = canWriteSecureSettings(context),
         usageAccess = ForegroundPackage.hasUsageAccess(context),
         packages = packageStates(context),
-        apps = loadApps(context),
     )
 }

@@ -129,6 +129,7 @@ fun RemapperScreen() {
             store = ConfigSettingsStore(Config(context)),
             gestures = AndroidGestureControl(context),
             accessibilityEnabled = { KeyAccessibilityService.isEnabled(context) },
+            capabilitiesReader = { AndroidCapabilitiesProbe.read(context) },
         )
     }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -145,7 +146,8 @@ fun RemapperScreen() {
     val recentTriggers by Events.recentTriggers.collectAsState()
     val lastKey by Events.lastKey.collectAsState()
 
-    var capabilities by remember { mutableStateOf(AndroidCapabilitiesProbe.read(context)) }
+    val capabilities by state.capabilities.collectAsState()
+    var apps by remember { mutableStateOf(loadApps(context)) }
     var watchPickerOpen by remember { mutableStateOf(false) }
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
@@ -154,7 +156,7 @@ fun RemapperScreen() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 state.refresh()
-                capabilities = AndroidCapabilitiesProbe.read(context)
+                apps = loadApps(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -209,13 +211,10 @@ fun RemapperScreen() {
                 state = state,
                 canWriteSettings = capabilities.canWriteSettings,
                 usageAccess = capabilities.usageAccess,
-                apps = capabilities.apps,
+                apps = apps,
                 accessibilityOn = accessibilityOn,
                 onWatchPickerOpen = { watchPickerOpen = true },
-                onPaymentsActionHandled = {
-                    state.refresh()
-                    capabilities = AndroidCapabilitiesProbe.read(context)
-                },
+                onPaymentsActionHandled = { state.refresh() },
             )
 
             KeyTestSection(
@@ -250,7 +249,7 @@ fun RemapperScreen() {
     val triggerForApp = appPickerFor
     if (triggerForApp != null) {
         AppSheet(
-            apps = capabilities.apps,
+            apps = apps,
             onDismiss = { appPickerFor = null },
             onPick = { app ->
                 state.setAction(triggerForApp, ActionSpec(ActionType.OPEN_APP, ActionParams.App(app.pkg, app.label)))
@@ -262,7 +261,7 @@ fun RemapperScreen() {
     if (watchPickerOpen) {
         AppSheet(
             title = "Add a payment app",
-            apps = capabilities.apps,
+            apps = apps,
             onDismiss = { watchPickerOpen = false },
             onPick = { app ->
                 state.addWatchPackage(app.pkg)
