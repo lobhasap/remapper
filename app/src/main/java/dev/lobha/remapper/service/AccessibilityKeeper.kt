@@ -46,8 +46,10 @@ object AccessibilityKeeper {
 
     /** Re-enables the service if the user opted in and the permission is granted. */
     fun restore(context: Context): Boolean {
-        if (!Config(context).keepAccessibility) return false
-        if (KeyAccessibilityService.isEnabled(context)) return false
+        val config = Config(context)
+        if (!AccessibilityLifecycle.shouldAct(LifecycleIntent.RESTORE, snapshot(context, config))) {
+            return false
+        }
         return writeServices(context) { enabledServicesWith(it, SERVICE) }
     }
 
@@ -57,7 +59,10 @@ object AccessibilityKeeper {
      * ongoing notification with a Resume action while paused.
      */
     fun pause(context: Context): Boolean {
-        if (!KeyAccessibilityService.isEnabled(context)) return false
+        val config = Config(context)
+        if (!AccessibilityLifecycle.shouldAct(LifecycleIntent.PAUSE, snapshot(context, config))) {
+            return false
+        }
         val resolver = context.contentResolver
         val current = Settings.Secure.getString(
             resolver,
@@ -69,8 +74,8 @@ object AccessibilityKeeper {
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
                 enabledServicesWithout(current, SERVICE),
             )
-            Config(context).pausedForPayment = true
-            Config(context).pausedForPaymentAt = System.currentTimeMillis()
+            config.pausedForPayment = true
+            config.pausedForPaymentAt = System.currentTimeMillis()
             notifyPaused(context)
             requestTileUpdate(context)
             true
@@ -86,11 +91,12 @@ object AccessibilityKeeper {
      */
     fun resume(context: Context): Boolean {
         val config = Config(context)
-        if (!config.pausedForPayment && !config.paymentGuard) return false
-        if (KeyAccessibilityService.isEnabled(context)) {
+        val snap = snapshot(context, config)
+        if (snap.serviceEnabled) {
             noteServiceEnabled(context)
             return false
         }
+        if (!AccessibilityLifecycle.shouldAct(LifecycleIntent.RESUME, snap)) return false
         if (!writeServices(context) { enabledServicesWith(it, SERVICE) }) return false
         noteServiceEnabled(context)
         requestTileUpdate(context)
@@ -104,6 +110,14 @@ object AccessibilityKeeper {
         config.pausedForPaymentAt = 0L
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
+
+    private fun snapshot(context: Context, config: Config): LifecycleSnapshot =
+        LifecycleSnapshot(
+            serviceEnabled = KeyAccessibilityService.isEnabled(context),
+            pausedForPayment = config.pausedForPayment,
+            paymentGuard = config.paymentGuard,
+            keepAccessibility = config.keepAccessibility,
+        )
 
     private fun writeServices(context: Context, transform: (String?) -> String): Boolean {
         val resolver = context.contentResolver
