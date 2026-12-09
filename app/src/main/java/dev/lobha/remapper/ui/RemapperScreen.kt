@@ -73,11 +73,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -1232,6 +1240,13 @@ private fun TriggerCard(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val settle by animateFloatAsState(
+        if (pressed) 0.97f else 1f,
+        tween(120),
+        label = "keycap",
+    )
     Surface(
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f),
         shape = shape,
@@ -1239,7 +1254,12 @@ private fun TriggerCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .clickable(onClick = onClick),
+            .graphicsLayer {
+                scaleX = settle
+                scaleY = settle
+                translationY = if (pressed) 1.5.dp.toPx() else 0f
+            }
+            .clickable(interactionSource = interaction, indication = ripple()) { onClick() },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1259,13 +1279,7 @@ private fun TriggerCard(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    trigger.badge,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                TriggerGlyph(trigger, MaterialTheme.colorScheme.primary)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
