@@ -1,10 +1,12 @@
 package dev.lobha.remapper.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -21,7 +23,23 @@ val NothingRed = Color(0xFFFF4438)
 val Ink = Color(0xFFF2F2F2)
 val InkDim = Color(0xFF9A9A9A)
 
-private val colors = darkColorScheme(
+// Light counterpart: paper canvas, white surfaces, deeper red for contrast on white.
+val Paper = Color(0xFFF4F4F2)
+val PaperSurface = Color(0xFFFFFFFF)
+val PaperVariant = Color(0xFFECECEC)
+val HairlineLight = Color(0xFFDCDCDC)
+val InkLight = Color(0xFF111111)
+val InkDimLight = Color(0xFF666666)
+val NothingRedDark = Color(0xFFD92B20)
+
+val GoodDark = Color(0xFF6EE787)
+val GoodLight = Color(0xFF0F7A43)
+
+/** The "everything is live" green, readable on both canvas colors. */
+@Composable
+fun goodColor(): Color = if (isSystemInDarkTheme()) GoodDark else GoodLight
+
+private val darkColors = darkColorScheme(
     primary = NothingRed,
     onPrimary = Color.Black,
     primaryContainer = Color(0xFF3A0F0B),
@@ -30,8 +48,8 @@ private val colors = darkColorScheme(
     onSecondary = Color.Black,
     secondaryContainer = GraphiteHigh,
     onSecondaryContainer = Ink,
-    tertiary = Color(0xFFFFD8C7),
-    onTertiary = Color(0xFF2A1206),
+    tertiary = GoodDark,
+    onTertiary = Color.Black,
     background = NothingBlack,
     onBackground = Ink,
     surface = Graphite,
@@ -45,6 +63,33 @@ private val colors = darkColorScheme(
     onError = Color(0xFF690005),
     outline = Hairline,
     outlineVariant = Color(0xFF1D1D1D),
+    scrim = Color.Black,
+)
+
+private val lightColors = lightColorScheme(
+    primary = NothingRedDark,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFDE8E5),
+    onPrimaryContainer = Color(0xFF7A130C),
+    secondary = InkLight,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE8E8E8),
+    onSecondaryContainer = InkLight,
+    tertiary = GoodLight,
+    onTertiary = Color.White,
+    background = Paper,
+    onBackground = InkLight,
+    surface = PaperSurface,
+    onSurface = InkLight,
+    surfaceVariant = PaperVariant,
+    onSurfaceVariant = InkDimLight,
+    surfaceTint = NothingRedDark,
+    inverseSurface = Color(0xFF111111),
+    inverseOnSurface = Paper,
+    error = Color(0xFFB3261E),
+    onError = Color.White,
+    outline = HairlineLight,
+    outlineVariant = Color(0xFFE4E4E4),
     scrim = Color.Black,
 )
 
@@ -87,7 +132,7 @@ private val typography = Typography(
 @Composable
 fun RemapperTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colors,
+        colorScheme = if (isSystemInDarkTheme()) darkColors else lightColors,
         shapes = shapes,
         typography = typography,
         content = content,

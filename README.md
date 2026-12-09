@@ -9,7 +9,7 @@ Chop / twist / flip ──────────┘
 ```
 
 <!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
-[![Release v1.5](https://img.shields.io/badge/release-v1.5-blue)](https://github.com/lobhasap/remapper/releases/latest)
+[![Release v1.6](https://img.shields.io/badge/release-v1.6-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
@@ -17,7 +17,7 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 > **New to the app?** Install takes a minute: [Quick start](#quick-start). The rest of this page is the reference — feature details, optional ADB grants, how it works under the hood, and measured battery numbers.
 
-> **v1.5 — premium UI pass.** A visual refinement of the whole interface — hairline-bordered cards, a dot-matrix hero with a faint red aura, mono status pills, animated settings sections — on top of v1.4's payment guard. UPI and banking apps no longer block you mid-payment: the key service steps off the accessibility list while a payment app is open and returns when you leave. See [Payments](#payments) and [Version history](#version-history).
+> **v1.6 — light mode.** The interface now follows your system dark/light setting, with a matched paper-and-ink light palette (deeper red and green for contrast on white) alongside the original dark theme. UPI and banking apps still step the key service aside while you pay — see [Payments](#payments) and [Version history](#version-history).
 
 ## Contents
 
@@ -67,6 +67,9 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/10-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/11-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — follows the system dark/light setting</sub></td>
+  </tr>
 </table>
 
 ## Why this exists
@@ -104,9 +107,9 @@ That's the whole install — no root, no computer needed for the basics. The ext
 
 ## Download & install
 
-Grab the latest APK (**v1.5**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+Grab the latest APK (**v1.6**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4 → v1.5 installs in place and keeps your settings.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5 → v1.6 installs in place and keeps your settings.
 
 ### Install from a release
 
@@ -118,6 +121,7 @@ Grab the latest APK (**v1.5**) from the [Releases page](https://github.com/lobha
 
 | Version | What changed |
 | --- | --- |
+| **v1.6** | **Light mode.** The interface follows the system dark/light setting via `isSystemInDarkTheme()`: a paper-and-ink light palette (white surfaces, hairline borders, deeper red and green tuned for contrast on white, white-thumb switches) matched against the existing dark theme, with theme-aware hero, cards, pickers, sliders and terminal panels. Dark mode is unchanged. No behavior or permission changes. |
 | **v1.5** | **Premium UI pass.** Visual refinement only, no behavior or permission changes: hairline-bordered cards at a tighter radius, two-line section headers (subtitles no longer truncate), a hero with dot matrix and faint red aura, mono status/value pills, bordered trigger badges, pill haptic chips, one shared outline-button style, animated expand/collapse for the battery/payment sub-settings, and a polished picker sheet (custom drag handle, filled search field, selected action highlighted). All screenshots recaptured. |
 | **v1.4** | **Payment guard.** UPI and banking apps block payments while any unrecognized accessibility service is enabled. The new *Payments* card can take the key service off the accessibility list while a chosen app (Google Pay, PhonePe and Paytm by default) is open and put it back when you leave, plus a manual pause/resume button and a Quick Settings tile, and one-tap auto-detection of every installed UPI app. Needs the same one-time ADB grant as keep-enabled; without it everything falls back to opening Accessibility Settings. |
 | **v1.3** | **Signed release and privacy hardening.** Same battery guard and lock-screen guards, now a non-debuggable, minified APK signed with a private release key. Android cloud backup is disabled. Because the signing key changed, uninstall a debug-signed v1.2 or older first. |
@@ -442,7 +446,7 @@ Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** 
 | --- | --- |
 | Cold start | 282 ms |
 | Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.06 MB (v1.5) |
+| Release APK | 2.06 MB (v1.6) |
 | Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
 | Processes | one app process, one foreground service |
 

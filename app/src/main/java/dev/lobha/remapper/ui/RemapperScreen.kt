@@ -25,6 +25,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -179,7 +180,7 @@ fun RemapperScreen() {
                     title = "Accessibility service",
                     subtitle = if (accessibilityOn) "Intercepting the key" else "Tap to enable in Settings",
                     value = if (accessibilityOn) "ON" else "OFF",
-                    valueColor = if (accessibilityOn) Good else MaterialTheme.colorScheme.primary,
+                    valueColor = if (accessibilityOn) goodColor() else MaterialTheme.colorScheme.primary,
                     onClick = {
                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     },
@@ -222,7 +223,7 @@ fun RemapperScreen() {
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
                         lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = InkDim,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
@@ -345,7 +346,7 @@ fun RemapperScreen() {
                         "Tap to allow ring cycle to reach silent"
                     },
                     value = if (dndAccess) "ON" else "OFF",
-                    valueColor = if (dndAccess) Good else MaterialTheme.colorScheme.primary,
+                    valueColor = if (dndAccess) goodColor() else MaterialTheme.colorScheme.primary,
                     onClick = {
                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                     },
@@ -440,7 +441,7 @@ fun RemapperScreen() {
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
                         lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = InkDim,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
@@ -467,7 +468,7 @@ fun RemapperScreen() {
                             "Tap to allow, so the key returns by itself"
                         },
                         value = if (usageAccess) "ON" else "OFF",
-                        valueColor = if (usageAccess) Good else MaterialTheme.colorScheme.primary,
+                        valueColor = if (usageAccess) goodColor() else MaterialTheme.colorScheme.primary,
                         onClick = {
                             context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                         },
@@ -542,7 +543,7 @@ fun RemapperScreen() {
                         "Put the Essential Key service back on"
                     },
                     value = if (accessibilityOn) "ON" else "OFF",
-                    valueColor = if (accessibilityOn) Good else MaterialTheme.colorScheme.primary,
+                    valueColor = if (accessibilityOn) goodColor() else MaterialTheme.colorScheme.primary,
                     onClick = {
                         val handled = if (accessibilityOn) {
                             AccessibilityKeeper.pause(context)
@@ -573,7 +574,7 @@ fun RemapperScreen() {
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color.Black)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .padding(16.dp),
                 ) {
                     Text(
@@ -586,7 +587,7 @@ fun RemapperScreen() {
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         lineHeight = 19.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = Ink,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -595,9 +596,9 @@ fun RemapperScreen() {
                         fontSize = 9.sp,
                         letterSpacing = 1.sp,
                         color = if (lastTrigger.isBlank()) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            InkDim
                         } else {
-                            MaterialTheme.colorScheme.primary
+                            NothingRed
                         },
                     )
                 }
@@ -633,7 +634,7 @@ fun RemapperScreen() {
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = InkDim,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -740,10 +741,14 @@ private fun HeroCard(
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFF1E1E1E), Color(0xFF0B0B0B)),
+                    colors = if (isSystemInDarkTheme()) {
+                        listOf(Color(0xFF1E1E1E), Color(0xFF0B0B0B))
+                    } else {
+                        listOf(Color.White, Color(0xFFE9E9E9))
+                    },
                 ),
             )
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp)),
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f), RoundedCornerShape(24.dp)),
     ) {
         // Faint red aura behind the dot matrix, like a backlit Nothing glyph.
         Box(
@@ -753,13 +758,16 @@ private fun HeroCard(
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            MaterialTheme.colorScheme.primary.copy(
+                                alpha = if (isSystemInDarkTheme()) 0.16f else 0.10f,
+                            ),
                             Color.Transparent,
                         ),
                     ),
                 ),
         )
         // Nothing-style dot matrix, tucked into the corner.
+        val dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
         Canvas(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -773,7 +781,7 @@ private fun HeroCard(
                 var x = gap / 2
                 while (x < size.width) {
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.10f),
+                        color = dotColor,
                         radius = radius,
                         center = Offset(x, y),
                     )
@@ -870,8 +878,8 @@ private fun StatusPill(label: String, on: Boolean, state: String) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(100))
-            .background(Color.White.copy(alpha = 0.04f))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(100))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(100))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -885,7 +893,7 @@ private fun StatusPill(label: String, on: Boolean, state: String) {
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
-            color = if (on) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (on) goodColor() else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -924,7 +932,7 @@ private fun SectionCard(
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(20.dp), content = content)
@@ -1005,14 +1013,25 @@ private fun SwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onChecked,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.Black,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = Color(0xFF8A8A8A),
-                uncheckedTrackColor = Color(0xFF232323),
-                uncheckedBorderColor = Color(0xFF3A3A3A),
-            ),
+            colors = if (isSystemInDarkTheme()) {
+                SwitchDefaults.colors(
+                    checkedThumbColor = Color.Black,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = Color(0xFF8A8A8A),
+                    uncheckedTrackColor = Color(0xFF232323),
+                    uncheckedBorderColor = Color(0xFF3A3A3A),
+                )
+            } else {
+                SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = Color(0xFFDDDDDD),
+                    uncheckedBorderColor = Color(0xFFC6C6C6),
+                )
+            },
         )
     }
 }
@@ -1051,7 +1070,7 @@ private fun SettingSlider(
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = Color(0xFF2A2A2A),
+                inactiveTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
@@ -1068,9 +1087,9 @@ private fun TriggerCard(
 ) {
     val shape = RoundedCornerShape(18.dp)
     Surface(
-        color = Color.White.copy(alpha = 0.04f),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f),
         shape = shape,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -1130,8 +1149,8 @@ private fun TriggerCard(
             Box(
                 modifier = Modifier
                     .size(24.dp)
-                    .background(Color.White.copy(alpha = 0.05f), CircleShape)
-                    .border(1.dp, Color.White.copy(alpha = 0.07f), CircleShape),
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f), CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("›", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1157,14 +1176,14 @@ private fun PackageRow(label: String, packageName: String, enabled: Boolean) {
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
-            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else Good,
+            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else goodColor(),
         )
     }
 }
 
 @Composable
 private fun StatusDot(on: Boolean) {
-    val color = if (on) Good else Color(0xFF4A4A4A)
+    val color = if (on) goodColor() else Color(0xFF4A4A4A)
     val pulse by rememberInfiniteTransition(label = "statusPulse").animateFloat(
         initialValue = 0.25f,
         targetValue = 0.7f,
@@ -1269,8 +1288,6 @@ private fun AppSheet(
 }
 
 // --------------------------------------------------------------------------- helpers
-
-private val Good = Color(0xFF6EE787)
 
 private data class AppEntry(val label: String, val pkg: String)
 
