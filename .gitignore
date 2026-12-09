@@ -28,4 +28,6 @@ secrets.properties
 # local agent skills (installed, not part of the app)
 .agents/
 skills-lock.json
+.opencode/
+AGENTS.md
 
