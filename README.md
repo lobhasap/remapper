@@ -8,28 +8,33 @@ Essential Key (scanCode 250) ─┐
 Chop / twist / flip ──────────┘
 ```
 
-Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
+[![Latest release](https://img.shields.io/github/v/release/lobhasap/remapper)](https://github.com/lobhasap/remapper/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/lobhasap/remapper)](LICENSE)
+![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
-> **v1.3 — battery guard, lock guards and a signed release.** Pause the remapper below a battery limit or in Battery Saver, disable the key, gestures or camera launch on the lock screen, and install a proper signed APK. See [Battery guard](#battery-guard), [When locked](#when-locked) and [Version history](#version-history).
+Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permission, no analytics. No root, no Magisk, no Shizuku.
+
+> **New to the app?** Install takes a minute: [Quick start](#quick-start). The rest of this page is the reference — feature details, optional ADB grants, how it works under the hood, and measured battery numbers.
+
+> **v1.4 — payment guard.** UPI and banking apps (Google Pay, PhonePe, Paytm, Supermoney…) block payments while any unrecognized accessibility service is enabled. Remapper now steps off the accessibility list while a payment app is open and comes back when you leave — automatically, or with one tap on the Quick Settings tile. See [Payments](#payments) and [Version history](#version-history).
 
 ## Contents
 
 - [Screenshots](#screenshots)
 - [Why this exists](#why-this-exists)
 - [Supported devices](#supported-devices)
-- [Why scanCode 250](#why-scancode-250)
-- [Features](#features)
-- [Download](#download)
+- [Quick start](#quick-start)
+- [Download & install](#download--install)
   - [Version history](#version-history)
-- [Install](#install)
 - [Setup on the phone](#setup-on-the-phone)
+- [Troubleshooting](#troubleshooting)
+- [Features](#features)
 - [How it works](#how-it-works)
 - [Battery & performance](#battery--performance)
 - [Nothing OS settings the app cares about](#nothing-os-settings-the-app-cares-about)
 - [What is disabled, and why](#what-is-disabled-and-why)
 - [Permissions & privacy](#permissions--privacy)
 - [Tuning gestures](#tuning-gestures)
-- [Troubleshooting](#troubleshooting)
 - [Project layout](#project-layout)
 - [Development](#development)
 - [Existing alternatives](#existing-alternatives)
@@ -56,10 +61,10 @@ Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
     <td align="center"><img src="docs/screenshots/08-battery-guard.png" width="280"/><br/><sub><b>Battery guard</b> — pause below a limit or in Battery Saver</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/10-payments.png" width="280"/><br/><sub><b>Payments</b> — auto-pause the key service while a UPI/banking app is open, resume when you leave</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/09-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/09-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/10-payments.png" width="280"/><br/><sub><b>Payments</b> — auto-pause the key service while a UPI/banking app is open, resume when you leave</sub></td>
   </tr>
 </table>
 
@@ -71,6 +76,7 @@ Nothing OS gives the Essential Key exactly one job (Essential Space) and gives y
 - **The phone** becomes a Moto: chop to toggle the torch, twist to open the camera, flip to cycle the ringer.
 - **In the camera** the key becomes a physical shutter, even though Nothing's camera ignores the hardware key.
 - **Screenshots** go through the system flow, so you get the preview with share, edit and delete.
+- **Payments keep working:** UPI apps refuse to transact while an accessibility service is on, so the key service politely steps aside while a payment app is open ([Payments](#payments)).
 
 ## Supported devices
 
@@ -81,22 +87,168 @@ Nothing OS gives the Essential Key exactly one job (Essential Space) and gives y
 | Min SDK | 30 (Android 11) |
 | Target SDK | 34 |
 
-The app matches the key by **scan code**, not key code, so it keeps working even if Nothing OS changes the key code it reports.
+The app matches the key by **scan code**, not key code, so it keeps working even if Nothing OS changes the key code it reports (see [Why scanCode 250](#why-scancode-250)).
 
-## Why scanCode 250
+## Quick start
 
-The Essential Key is not a normal button. On Nothing OS it arrives as:
+The short version — everything after this is optional polish:
 
-| Field      | Value                                  |
-| ---------- | -------------------------------------- |
-| `keyCode`  | `0` (`KEYCODE_UNKNOWN`)                |
-| `scanCode` | `250`                                  |
-| `source`   | `0x101` (`SOURCE_KEYBOARD`)            |
-| `flags`    | `0x8` (`FLAG_FROM_SYSTEM`)             |
+1. **Download the APK** from the [latest release](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. Allow installs from that source if Android asks.
+2. **Enable the key service:** open Remapper, tap **Accessibility service**, and turn on **Remapper Essential Key**. If the toggle is greyed out, allow restricted settings for the app first ([Setup step 1](#1-enable-the-essential-key-service-required)).
+3. **(Optional) gestures:** turn on **Gesture listener** and allow notifications. Chop, twist and flip start working with the screen off.
+4. **Map your triggers:** tap any trigger row — single/double/triple/long press, chop, twist, flip — and pick an action.
+5. **Press the Essential Key.** The home card shows **CONNECTED** (key) and **LISTENING** (gestures) when both halves are live.
 
-Because the keycode is unknown, remappers that match on `keyCode` cannot see it. Remapper matches on **scanCode 250** (optionally scoped to the input device id, which is stable per phone). If a Nothing OS update changes the scan code, use **Learn this key** in the Key test section: press the key once and the app stores whatever it reports.
+That's the whole install — no root, no computer needed for the basics. The extras below (freeing the single press from Essential Space, surviving app updates, the payment guard) live in [Setup on the phone](#setup-on-the-phone), and anything odd has a fix in [Troubleshooting](#troubleshooting).
+
+## Download & install
+
+Grab the latest APK (**v1.4**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3/v1.4 APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3 → v1.4 installs in place and keeps your settings.
+
+### Install from a release
+
+1. Download the APK on the phone and open it.
+2. Allow installs from this source if Android asks.
+3. Because it did not come from the Play Store, Android marks it *restricted*: when you enable the accessibility service, use **Allow restricted settings** if the toggle is greyed out (see step 1 of the setup).
+
+### Version history
+
+| Version | What changed |
+| --- | --- |
+| **v1.4** | **Payment guard.** UPI and banking apps block payments while any unrecognized accessibility service is enabled. The new *Payments* card can take the key service off the accessibility list while a chosen app (Google Pay, PhonePe and Paytm by default) is open and put it back when you leave, plus a manual pause/resume button and a Quick Settings tile, and one-tap auto-detection of every installed UPI app. Needs the same one-time ADB grant as keep-enabled; without it everything falls back to opening Accessibility Settings. |
+| **v1.3** | **Signed release and privacy hardening.** Same battery guard and lock-screen guards, now a non-debuggable, minified APK signed with a private release key. Android cloud backup is disabled. Because the signing key changed, uninstall a debug-signed v1.2 or older first. |
+| **v1.2** | **Battery guard.** Pause the key and gestures below a configurable battery percentage (1–50%, default 15%) and/or whenever Android Battery Saver is on. The home pill shows **PAUSED**, the sensors stop, and the key is returned to the system instead of firing an action. |
+| **v1.1** | **Lock-screen guards only.** A new *When locked* card with three independent switches: *Ignore key* (blocks all key actions and the camera shutter), *Ignore gestures* (blocks chop/twist/flip), and *Ignore camera launch* (blocks only opening the camera). Nothing from v1.2 is included. |
+| **v0.1.0** | First public build: Essential Key remapping, motion gestures, camera shutter, lock-screen key guard and the setup flow. |
+
+Every version from v1.1 onward is published as a GitHub release with the matching APK. The `releases/latest` link always resolves to the newest one.
+
+### Build from source
+
+Requirements: JDK 17+, Android SDK platform 34.
+
+```bash
+./gradlew :app:assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+On Windows: `.\gradlew.bat :app:assembleDebug`.
+
+#### Signed release build
+
+The release variant is minified and signed from a keystore kept **outside** the repository. Create a properties file outside the repo:
+
+```properties
+storeFile=/absolute/path/to/remapper-release.jks
+storePassword=...
+keyAlias=remapper
+keyPassword=...
+```
+
+Then point Gradle at it:
+
+```bash
+REMAPPER_KEYSTORE_PROPERTIES=/absolute/path/to/keystore.properties ./gradlew :app:assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk
+```
+
+On Windows, set `$env:REMAPPER_KEYSTORE_PROPERTIES` first. Without the variable, `assembleRelease` still builds but leaves the APK unsigned. Never commit the keystore or the properties file.
+
+## Setup on the phone
+
+The Quick start gets you running. These steps add the optional extras, in the order most people want them.
+
+### 1. Enable the Essential Key service (required)
+
+1. Open **Remapper** and tap **Accessibility service**; it opens the right Settings page.
+2. Pick **Remapper Essential Key** and turn it on, accepting the warning.
+3. If the toggle is greyed out: app info (ⓘ next to Remapper in Settings) → ⋮ → **Allow restricted settings**, then try again.
+4. Check it worked: the home card shows **Essential Key · CONNECTED**, and pressing the key updates the **Key test** panel.
+
+### 2. Let the gestures run (optional, for chop / twist / flip)
+
+Turn on the **Gesture listener** and allow notifications. A quiet foreground notification appears; that is how Android keeps the sensor listener alive. If chop and twist get confused, adjust the two sensitivity sliders (see [Tuning gestures](#tuning-gestures)).
+
+### 3. Map your triggers
+
+Tap any trigger row and pick an action from the sheet. *Open an app* asks you to choose the app from a searchable list.
+
+### 4. Optional: free the single press
+
+Nothing OS keeps the single press for Essential Space.
+
+- Preferred: Settings → **Intelligence toolkit** → **Essential Key Settings** → **Activate with single tap before use**.
+- Or disable the two handlers once over ADB:
+
+  ```bash
+  adb shell pm disable-user --user 0 com.nothing.ntessentialspace
+  adb shell pm disable-user --user 0 com.nothing.ntessentialrecorder
+  ```
+
+  Restore with `pm enable` and the same package names.
+
+If double press still opens Essential Space:
+
+```bash
+adb shell settings put secure nt_essential_voice_action_double_click 0
+adb shell settings put secure nt_essential_voice_action_hold 0
+```
+
+### 5. Optional: keep it enabled after updates
+
+Android can drop the accessibility service when the app updates. Grant this once over ADB, then turn on **Keep enabled after updates** in the app:
+
+```bash
+adb shell pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS
+```
+
+This same grant powers the [payment guard](#payments), so if you did it here you are already set there too.
+
+### 6. Optional: silent mode in the ring cycle
+
+Grant notification policy access from the **Feel** section (the app links you to the page). Without it, the ring cycle is ring ↔ vibrate.
+
+### All one-time ADB commands in one place
+
+| Command | Unlocks | Needed for |
+| --- | --- | --- |
+| `pm disable-user --user 0 com.nothing.ntessentialspace` | Single press | Essential Space off the key |
+| `pm disable-user --user 0 com.nothing.ntessentialrecorder` | Single press | Same, for the recorder |
+| `settings put secure nt_essential_voice_action_double_click 0` | Double press | Stops Nothing's own double-click |
+| `settings put secure nt_essential_voice_action_hold 0` | Long press | Stops Nothing's own hold action |
+| `pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS` | Own-service listing | Keeping the key enabled after updates, and the payment guard's auto-pause/tile |
+| `appops set dev.lobha.remapper GET_USAGE_STATS allow` | Auto-resume | Payment guard putting the key back when you leave a payment app (or grant Usage access in Settings) |
+
+All are optional: without them the app still works, but Nothing OS keeps parts of the key to itself.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| Key does nothing | Enable the accessibility service; press the key in **Key test** to see it arrive |
+| Key test shows a different scan code | Tap **Learn this key**, then press the key |
+| Double press opens Essential Space | Set `nt_essential_voice_action_double_click 0` (see Setup step 4) |
+| Single press opens Essential Space | "Activate with single tap before use", or disable the two packages |
+| Gestures stop after an update | Open the app once; the listener restarts on resume |
+| Key stops after an update | Turn on *Keep enabled after updates* (needs the ADB grant) or re-enable the service in Settings |
+| Gestures fire in your pocket | Turn on *Ignore gestures* in **When locked** |
+| The camera opens from the lock screen | Turn on *Ignore camera launch* in **When locked** |
+| Key and gestures do nothing on low battery | Turn off *Pause on low battery*, raise *Pause below*, or turn off *Pause in Battery Saver* |
+| UPI/banking app says to turn off Remapper | Turn on *Auto-pause for payment apps* in **Payments** (needs the ADB grant), add the app to the watch list, or pause with the Quick Settings tile before opening it |
+| Key stays off after a payment | Tap **Resume key** (notification, Quick Settings tile, or the Payments card). Auto-resume needs the gesture listener running plus Usage access |
+| Auto-add payment apps found nothing | No installed app handles `upi://pay` intents yet; add apps manually with **Add an app** |
+| Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
+| Ring cycle never goes silent | Grant notification policy access from the Feel section |
+| Torch doesn't turn on | Some devices disable the flash while the camera is active |
+
+Still stuck? The **Key test** card shows the last raw hardware event — if your press shows up there but no action fires, the problem is mapping or a guard (locked/battery/payment pause); if it never shows up, the service is not enabled.
 
 ## Features
+
+Everything the app can do, in one place. Defaults are chosen so a fresh install does nothing surprising.
 
 ### Essential Key
 
@@ -187,6 +339,8 @@ UPI and banking apps (Google Pay, PhonePe, Paytm, BHIM, bank apps) refuse to tra
 
 **How it works.** The key service already receives window-change events to detect cameras. When a watched package comes to the front, it removes *only its own entry* from `enabled_accessibility_services` — other services such as TalkBack are untouched — and posts a low-priority "Essential Key paused for payments" notification with a **Resume key** action. The service comes back when any of these happens: the gesture listener sees a non-watched app in front, you tap **Resume key** on the notification, you tap the Quick Settings tile, or you use the in-app button. Turning the service back on in Android Settings also clears the paused state.
 
+The trigger is simply *which app is in front*, so it works however that app was opened — from the launcher, or from a merchant app firing a UPI intent (Zomato → chooser → GPay). The merchant app itself is never paused; Remapper only steps off while the payment app is in front, and steps back on when the merchant app (or anything else) returns.
+
 Two honest limits:
 
 - **Auto-pause has a small race.** The removal happens when the payment app's window appears. An app that checks the accessibility list in its very first instant of launching may still catch Remapper before the window event lands. Apps that check at payment/PIN time (where the "turn off accessibility" block actually appears) are covered. For zero race, pause first with the tile, *then* open the UPI app.
@@ -226,128 +380,9 @@ Details worth knowing:
 
 A live panel that shows the last raw hardware event (`scanCode`, `keyCode`, `deviceId`, DOWN/UP) without firing anything, plus the last action that fired. Use **Learn this key** to re-learn the key after a system update.
 
-## Download
-
-Grab the latest APK (**v1.4**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source.
-
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3/v1.4 APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3 → v1.4 installs in place and keeps your settings.
-
-### Version history
-
-| Version | What changed |
-| --- | --- |
-| **v1.4** | **Payment guard.** UPI and banking apps block payments while any unrecognized accessibility service is enabled. The new *Payments* card can take the key service off the accessibility list while a chosen app (Google Pay, PhonePe and Paytm by default) is open and put it back when you leave, plus a manual pause/resume button and a Quick Settings tile, and one-tap auto-detection of every installed UPI app. Needs the same one-time ADB grant as keep-enabled; without it everything falls back to opening Accessibility Settings. |
-| **v1.3** | **Signed release and privacy hardening.** Same battery guard and lock-screen guards, now a non-debuggable, minified APK signed with a private release key. Android cloud backup is disabled. Because the signing key changed, uninstall a debug-signed v1.2 or older first. |
-| **v1.2** | **Battery guard.** Pause the key and gestures below a configurable battery percentage (1–50%, default 15%) and/or whenever Android Battery Saver is on. The home pill shows **PAUSED**, the sensors stop, and the key is returned to the system instead of firing an action. |
-| **v1.1** | **Lock-screen guards only.** A new *When locked* card with three independent switches: *Ignore key* (blocks all key actions and the camera shutter), *Ignore gestures* (blocks chop/twist/flip), and *Ignore camera launch* (blocks only opening the camera). Nothing from v1.2 is included. |
-| **v0.1.0** | First public build: Essential Key remapping, motion gestures, camera shutter, lock-screen key guard and the setup flow. |
-
-Every version from v1.1 onward is published as a GitHub release with the matching APK. The `releases/latest` link always resolves to the newest one.
-
-## Install
-
-### From a release
-
-1. Download the APK on the phone and open it.
-2. Allow installs from this source if Android asks.
-3. Because it did not come from the Play Store, Android marks it *restricted*: when you enable the accessibility service, use **Allow restricted settings** if the toggle is greyed out (see step 1 of the setup).
-
-### From source
-
-Requirements: JDK 17+, Android SDK platform 34.
-
-```bash
-./gradlew :app:assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-On Windows: `.\gradlew.bat :app:assembleDebug`.
-
-### Building a signed release
-
-The release variant is minified and signed from a keystore kept **outside** the repository. Create a properties file outside the repo:
-
-```properties
-storeFile=/absolute/path/to/remapper-release.jks
-storePassword=...
-keyAlias=remapper
-keyPassword=...
-```
-
-Then point Gradle at it:
-
-```bash
-REMAPPER_KEYSTORE_PROPERTIES=/absolute/path/to/keystore.properties ./gradlew :app:assembleRelease
-# APK: app/build/outputs/apk/release/app-release.apk
-```
-
-On Windows, set `$env:REMAPPER_KEYSTORE_PROPERTIES` first. Without the variable, `assembleRelease` still builds but leaves the APK unsigned. Never commit the keystore or the properties file.
-
-## Setup on the phone
-
-### 1. Enable the Essential Key service (required)
-
-1. Open **Remapper** and tap **Accessibility service**; it opens the right Settings page.
-2. Pick **Remapper Essential Key** and turn it on, accepting the warning.
-3. If the toggle is greyed out: app info (ⓘ next to Remapper in Settings) → ⋮ → **Allow restricted settings**, then try again.
-4. Check it worked: the home card shows **Essential Key · CONNECTED**, and pressing the key updates the **Key test** panel.
-
-### 2. Let the gestures run (optional, for chop / twist / flip)
-
-Turn on the **Gesture listener** and allow notifications. A quiet foreground notification appears; that is how Android keeps the sensor listener alive. If chop and twist get confused, adjust the two sensitivity sliders.
-
-### 3. Map your triggers
-
-Tap any trigger row and pick an action from the sheet. *Open an app* asks you to choose the app from a searchable list.
-
-### 4. Optional: free the single press
-
-Nothing OS keeps the single press for Essential Space.
-
-- Preferred: Settings → **Intelligence toolkit** → **Essential Key Settings** → **Activate with single tap before use**.
-- Or disable the two handlers once over ADB:
-
-  ```bash
-  adb shell pm disable-user --user 0 com.nothing.ntessentialspace
-  adb shell pm disable-user --user 0 com.nothing.ntessentialrecorder
-  ```
-
-  Restore with `pm enable` and the same package names.
-
-If double press still opens Essential Space:
-
-```bash
-adb shell settings put secure nt_essential_voice_action_double_click 0
-adb shell settings put secure nt_essential_voice_action_hold 0
-```
-
-### 5. Optional: keep it enabled after updates
-
-Android can drop the accessibility service when the app updates. Grant this once over ADB, then turn on **Keep enabled after updates** in the app:
-
-```bash
-adb shell pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS
-```
-
-### 6. Optional: silent mode in the ring cycle
-
-Grant notification policy access from the **Feel** section (the app links you to the page). Without it, the ring cycle is ring ↔ vibrate.
-
-### All one-time ADB commands in one place
-
-| Command | Unlocks | Needed for |
-| --- | --- | --- |
-| `pm disable-user --user 0 com.nothing.ntessentialspace` | Single press | Essential Space off the key |
-| `pm disable-user --user 0 com.nothing.ntessentialrecorder` | Single press | Same, for the recorder |
-| `settings put secure nt_essential_voice_action_double_click 0` | Double press | Stops Nothing's own double-click |
-| `settings put secure nt_essential_voice_action_hold 0` | Long press | Stops Nothing's own hold action |
-| `pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS` | Own-service listing | Keeping the key enabled after updates, and the payment guard's auto-pause/tile |
-| `appops set dev.lobha.remapper GET_USAGE_STATS allow` | Auto-resume | Payment guard putting the key back when you leave a payment app (or grant Usage access in Settings) |
-
-All are optional: without them the app still works, but Nothing OS keeps parts of the key to itself.
-
 ## How it works
+
+For the curious — the app is two independent halves feeding one action runner:
 
 ```
 ┌─────────────────────────────┐        ┌──────────────────────────────┐
@@ -375,9 +410,22 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 - **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
 - **Events** is a read-only in-process bus between the services and the UI.
 
+### Why scanCode 250
+
+The Essential Key is not a normal button. On Nothing OS it arrives as:
+
+| Field      | Value                                  |
+| ---------- | -------------------------------------- |
+| `keyCode`  | `0` (`KEYCODE_UNKNOWN`)                |
+| `scanCode` | `250`                                  |
+| `source`   | `0x101` (`SOURCE_KEYBOARD`)            |
+| `flags`    | `0x8` (`FLAG_FROM_SYSTEM`)             |
+
+Because the keycode is unknown, remappers that match on `keyCode` cannot see it. Remapper matches on **scanCode 250** (optionally scoped to the input device id, which is stable per phone). If a Nothing OS update changes the scan code, use **Learn this key** in the Key test section: press the key once and the app stores whatever it reports.
+
 ## Battery & performance
 
-_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity._
+_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity. (v1.4's payment guard is event-driven, with a five-second usage-stats poll only while paused, so these numbers stand.)_
 
 ![CPU and battery measurements](docs/stats-battery-performance.svg)
 
@@ -392,7 +440,7 @@ Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** 
 | --- | --- |
 | Cold start | 282 ms |
 | Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.01 MB |
+| Release APK | 2.01 MB (v1.4) |
 | Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
 | Processes | one app process, one foreground service |
 
@@ -441,7 +489,7 @@ The app never disables anything else on your phone. The one exception: with the 
 
 Why both packages? Recorder also listens to the key, so leaving it enabled keeps half of Nothing's key handling alive.
 
-**Nothing's double-click and hold voice actions.** If double press still opens Essential Space even with the packages untouched, Nothing's own flags are handing the key to it:
+**Nothing's double-click and hold voice actions.** If double press still opens Essential Space even with the packages untouched, Nothing's own flags are handing it to it:
 
 ```bash
 adb shell settings put secure nt_essential_voice_action_double_click 0
@@ -466,6 +514,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 - **Notification policy access** (optional): lets ring cycling reach silent mode.
 - **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*, and take it off the list while a payment app is open when you turn on the payment guard.
 - **PACKAGE_USAGE_STATS / Usage access** (optional, granted in Settings): lets the gesture listener notice you left a payment app and bring the key service back by itself. Nothing else is read.
+- **UPI app detection** (local only): *Auto-add payment apps* asks Android which installed apps handle `upi://pay` intents. The results stay in the app's own watch list on this phone.
 - **Cloud backup is off**: settings stay on the device and are not included in Android backup.
 - The app has **no internet permission**. Nothing leaves the phone.
 
@@ -474,24 +523,6 @@ The app cannot change these itself (they are secure settings), which is why it s
 - Chop misfires as twist (or the reverse): lower the chop slider first, then the twist slider. Chop is gated by rotation around the twist axis, twist by strong linear acceleration.
 - The detector windows are tuned for a phone held in the hand. Very light shakes may not register; very aggressive wrist motion may.
 - Flip needs the screen genuinely facing down for about half a second.
-
-## Troubleshooting
-
-| Symptom | Fix |
-| --- | --- |
-| Key does nothing | Enable the accessibility service; press the key in **Key test** to see it arrive |
-| Key test shows a different scan code | Tap **Learn this key**, then press the key |
-| Double press opens Essential Space | Set `nt_essential_voice_action_double_click 0` (see above) |
-| Single press opens Essential Space | "Activate with single tap before use", or disable the two packages |
-| Gestures stop after an update | Open the app once; the listener restarts on resume |
-| Key stops after an update | Turn on *Keep enabled after updates* (needs the ADB grant) or re-enable the service in Settings |
-| Gestures fire in your pocket | Turn on *Ignore gestures* in **When locked** |
-| The camera opens from the lock screen | Turn on *Ignore camera launch* in **When locked** |
-| Key and gestures do nothing on low battery | Turn off *Pause on low battery*, raise *Pause below*, or turn off *Pause in Battery Saver* |
-| UPI/banking app says to turn off Remapper | Turn on *Auto-pause for payment apps* in **Payments** (needs the ADB grant), add the app to the watch list, or pause with the Quick Settings tile before opening it |
-| Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
-| Ring cycle never goes silent | Grant notification policy access from the Feel section |
-| Torch doesn't turn on | Some devices disable the flash while the camera is active |
 
 ## Project layout
 
