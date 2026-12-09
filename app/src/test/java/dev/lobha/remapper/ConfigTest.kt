@@ -171,9 +171,13 @@ class ConfigTest {
     @Test
     fun pausedForPaymentPersists() {
         config.pausedForPayment = true
+        config.pausedForPaymentAt = 123_456L
         assertTrue(Config(store) { now }.pausedForPayment)
+        assertEquals(123_456L, Config(store) { now }.pausedForPaymentAt)
         config.pausedForPayment = false
+        config.pausedForPaymentAt = 0L
         assertFalse(Config(store) { now }.pausedForPayment)
+        assertEquals(0L, Config(store) { now }.pausedForPaymentAt)
     }
 
     @Test

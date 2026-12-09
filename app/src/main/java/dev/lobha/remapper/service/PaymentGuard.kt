@@ -17,7 +17,8 @@ object PaymentGuard {
     val PRESET_PACKAGES: List<String> = listOf(
         "com.google.android.apps.nbu.paisa.user", // Google Pay
         "com.phonepe.app", // PhonePe
-        "com.paytm.android.app", // Paytm
+        "net.one97.paytm", // Paytm (current UPI app)
+        "com.paytm.android.app", // Paytm (older package id)
     )
 
     /** True when [foregroundPackage] is a watched app Remapper should hide from. */
@@ -28,6 +29,19 @@ object PaymentGuard {
     }
 
     /**
+     * Packages that never count as "the user left": credential prompts,
+     * permission dialogs and friends resume their own activities mid-flow, and
+     * resuming for them would put the service back while a payment is running.
+     */
+    val SYSTEM_PACKAGES: Set<String> = setOf(
+        "android",
+        "com.android.systemui",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.android.permissioncontroller",
+    )
+
+    /**
      * True when the foreground app is no longer watched, so the key service can
      * be put back. Unknown foreground (no usage access, screen just turned on)
      * never resumes: staying paused is the safe side.
@@ -35,6 +49,6 @@ object PaymentGuard {
     fun shouldResume(settings: Settings, foregroundPackage: String?, ownPackage: String): Boolean {
         if (!settings.paymentGuard) return false
         val pkg = foregroundPackage ?: return false
-        return pkg != ownPackage && pkg !in settings.paymentGuardApps
+        return pkg != ownPackage && pkg !in settings.paymentGuardApps && pkg !in SYSTEM_PACKAGES
     }
 }

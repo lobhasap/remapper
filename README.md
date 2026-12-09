@@ -56,6 +56,9 @@ Built with Kotlin and Jetpack Compose. No root, no Magisk, no Shizuku.
     <td align="center"><img src="docs/screenshots/08-battery-guard.png" width="280"/><br/><sub><b>Battery guard</b> — pause below a limit or in Battery Saver</sub></td>
   </tr>
   <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/10-payments.png" width="280"/><br/><sub><b>Payments</b> — auto-pause the key service while a UPI/banking app is open, resume when you leave</sub></td>
+  </tr>
+  <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/09-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
 </table>

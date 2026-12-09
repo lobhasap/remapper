@@ -259,6 +259,15 @@ class Config internal constructor(
         get() = store.getBoolean("key_paused_for_payment", false)
         set(value) = store.put("key_paused_for_payment", value)
 
+    /**
+     * When the current payment pause began (epoch ms, 0 = not paused). Auto-resume
+     * only counts activities resumed after this moment, so a stale "Settings was
+     * in front earlier" event can never end a pause in its first second.
+     */
+    var pausedForPaymentAt: Long
+        get() = store.getLong("key_paused_for_payment_at", 0L)
+        set(value) = store.put("key_paused_for_payment_at", value)
+
     /** While a camera app is in front, turn any Essential Key press into a shutter tap. */
     var cameraShutterMode: Boolean
         get() = store.getBoolean("camera_shutter_mode", true)

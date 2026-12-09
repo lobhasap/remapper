@@ -180,7 +180,12 @@ class GestureService : Service(), SensorEventListener {
     /** Puts the key service back once the user has left the payment app. */
     private fun checkPaymentResume() {
         if (!config.pausedForPayment) return
-        val foreground = ForegroundPackage.current(this)
+        val since = config.pausedForPaymentAt
+        val foreground = if (since > 0L) {
+            ForegroundPackage.currentSince(this, since)
+        } else {
+            ForegroundPackage.current(this)
+        }
         if (PaymentGuard.shouldResume(config.settings(), foreground, packageName)) {
             Log.i(TAG, "payment app left ($foreground); resuming key service")
             AccessibilityKeeper.resume(this)

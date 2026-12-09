@@ -70,6 +70,7 @@ object AccessibilityKeeper {
                 enabledServicesWithout(current, SERVICE),
             )
             Config(context).pausedForPayment = true
+            Config(context).pausedForPaymentAt = System.currentTimeMillis()
             notifyPaused(context)
             requestTileUpdate(context)
             true
@@ -98,7 +99,9 @@ object AccessibilityKeeper {
 
     /** Any path that brings the service back clears the paused state. */
     fun noteServiceEnabled(context: Context) {
-        Config(context).pausedForPayment = false
+        val config = Config(context)
+        config.pausedForPayment = false
+        config.pausedForPaymentAt = 0L
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
 

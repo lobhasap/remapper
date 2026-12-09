@@ -67,11 +67,25 @@ class PaymentGuardTest {
     }
 
     @Test
+    fun transientSystemUiNeverResumes() {
+        // Credential prompts and permission dialogs resume mid-payment; coming
+        // back for them would re-flag the payment at PIN time.
+        for (pkg in PaymentGuard.SYSTEM_PACKAGES) {
+            assertFalse(
+                "should not resume for $pkg",
+                PaymentGuard.shouldResume(settings(), pkg, ownPackage),
+            )
+        }
+        assertTrue(PaymentGuard.shouldResume(settings(), "com.nothing.launcher", ownPackage))
+    }
+
+    @Test
     fun presetsCoverTheKnownUpiApps() {
         assertEquals(
             setOf(
                 "com.google.android.apps.nbu.paisa.user",
                 "com.phonepe.app",
+                "net.one97.paytm",
                 "com.paytm.android.app",
             ),
             PaymentGuard.PRESET_PACKAGES.toSet(),

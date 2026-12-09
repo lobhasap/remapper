@@ -25,10 +25,23 @@ object ForegroundPackage {
     /** Package of the most recently resumed activity in the last two minutes. */
     fun current(context: Context): String? {
         if (!hasUsageAccess(context)) return null
+        return lastResumedSince(context, System.currentTimeMillis() - 120_000)
+    }
+
+    /**
+     * Package of the most recently resumed activity at or after [sinceMs], or
+     * null when nothing resumed since then. Used for payment auto-resume so
+     * only activity changes *after* the pause can end it.
+     */
+    fun currentSince(context: Context, sinceMs: Long): String? {
+        if (!hasUsageAccess(context)) return null
+        return lastResumedSince(context, sinceMs)
+    }
+
+    private fun lastResumedSince(context: Context, sinceMs: Long): String? {
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE)
             as? UsageStatsManager ?: return null
-        val now = System.currentTimeMillis()
-        val events = manager.queryEvents(now - 120_000, now) ?: return null
+        val events = manager.queryEvents(sinceMs, System.currentTimeMillis()) ?: return null
         val event = UsageEvents.Event()
         var foreground: String? = null
         while (events.hasNextEvent()) {
