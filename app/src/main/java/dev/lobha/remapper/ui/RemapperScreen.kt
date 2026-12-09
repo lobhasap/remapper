@@ -147,7 +147,6 @@ fun RemapperScreen() {
 
     var capabilities by remember { mutableStateOf(AndroidCapabilitiesProbe.read(context)) }
     var watchPickerOpen by remember { mutableStateOf(false) }
-    var autoAddMessage by remember { mutableStateOf<String?>(null) }
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
 
@@ -161,30 +160,6 @@ fun RemapperScreen() {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-
-    val env = SectionEnv(
-        context = context,
-        state = state,
-        settings = settings,
-        actions = actions,
-        capabilities = capabilities,
-        accessibilityOn = accessibilityOn,
-        gesturesRunning = gesturesRunning,
-        gesturesPaused = gesturesPaused,
-        scanCode = scanCode,
-        learning = learning,
-        lastKey = lastKey,
-        lastTrigger = lastTrigger,
-        autoAddMessage = autoAddMessage,
-        clipboard = clipboard,
-        onTriggerClick = { pendingTrigger = it },
-        onWatchPickerOpen = { watchPickerOpen = true },
-        onAutoAddMessage = { autoAddMessage = it },
-        onPaymentsActionHandled = {
-            state.refresh()
-            capabilities = AndroidCapabilitiesProbe.read(context)
-        },
-    )
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -204,19 +179,55 @@ fun RemapperScreen() {
                 scanCode = scanCode,
             )
 
-            EssentialKeySection(env)
-            MotionGesturesSection(env)
-            FeelSection(env)
-            WhenLockedSection(env)
-            BatterySection(env)
+            EssentialKeySection(
+                accessibilityOn = accessibilityOn,
+                settings = settings,
+                state = state,
+                scanCode = scanCode,
+                canWriteSettings = capabilities.canWriteSettings,
+                actions = actions,
+                onTriggerClick = { pendingTrigger = it },
+            )
+            MotionGesturesSection(
+                gesturesRunning = gesturesRunning,
+                gesturesPaused = gesturesPaused,
+                settings = settings,
+                state = state,
+                actions = actions,
+                onTriggerClick = { pendingTrigger = it },
+            )
+            FeelSection(
+                settings = settings,
+                state = state,
+                dndAccess = capabilities.dndAccess,
+            )
+            WhenLockedSection(settings = settings, state = state)
+            BatterySection(settings = settings, state = state)
 
-            PaymentsSection(env)
+            PaymentsSection(
+                settings = settings,
+                state = state,
+                canWriteSettings = capabilities.canWriteSettings,
+                usageAccess = capabilities.usageAccess,
+                apps = capabilities.apps,
+                accessibilityOn = accessibilityOn,
+                onWatchPickerOpen = { watchPickerOpen = true },
+                onPaymentsActionHandled = {
+                    state.refresh()
+                    capabilities = AndroidCapabilitiesProbe.read(context)
+                },
+            )
 
-            KeyTestSection(env)
+            KeyTestSection(
+                learning = learning,
+                lastKey = lastKey,
+                lastTrigger = lastTrigger,
+                onStartLearning = state::startLearning,
+            )
 
-            FreeSinglePressSection(env)
+            FreeSinglePressSection(packages = capabilities.packages)
 
-            ResetSection(env)
+            ResetSection(onResetActions = state::resetActions)
         }
     }
 

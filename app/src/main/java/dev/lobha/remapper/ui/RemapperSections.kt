@@ -33,12 +33,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -56,52 +60,33 @@ import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.PaymentAppDetector
 import kotlin.math.roundToInt
 
-/**
- * Everything a numbered section needs, handed in from the screen root: the
- * settings snapshot, the capability snapshot, live flows' current values and
- * the callbacks that belong to the root (picker hosting, capability refresh).
- * Sections own their rows and local decisions behind this seam; the root
- * only composes them in order.
- */
-internal class SectionEnv(
-    val context: Context,
-    val state: RemapperState,
-    val settings: Settings,
-    val actions: Map<Trigger, ActionSpec>,
-    val capabilities: AndroidCapabilities,
-    val accessibilityOn: Boolean,
-    val gesturesRunning: Boolean,
-    val gesturesPaused: Boolean,
-    val scanCode: Int,
-    val learning: Boolean,
-    val lastKey: KeyInfo?,
-    val lastTrigger: String,
-    val autoAddMessage: String?,
-    val clipboard: ClipboardManager,
-    val onTriggerClick: (Trigger) -> Unit,
-    val onWatchPickerOpen: () -> Unit,
-    val onAutoAddMessage: (String?) -> Unit,
-    val onPaymentsActionHandled: () -> Unit,
-)
-
 @Composable
-internal fun EssentialKeySection(env: SectionEnv) {
-    val settings = env.settings
-    val state = env.state
+internal fun EssentialKeySection(
+    accessibilityOn: Boolean,
+    settings: Settings,
+    state: RemapperState,
+    scanCode: Int,
+    canWriteSettings: Boolean,
+    actions: Map<Trigger, ActionSpec>,
+    onTriggerClick: (Trigger) -> Unit,
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+
     SectionCard(
         index = "01",
         title = "Essential Key",
-        meta = "SCAN ${env.scanCode}",
-        subtitle = "scanCode ${env.scanCode} · " +
+        meta = "SCAN ${scanCode}",
+        subtitle = "scanCode ${scanCode} · " +
             if (settings.consumeKey) "app owns the press" else "Nothing OS also sees it",
     ) {
         ServiceRow(
             title = "Accessibility service",
-            subtitle = if (env.accessibilityOn) "Intercepting the key" else "Tap to enable in Settings",
-            value = if (env.accessibilityOn) "ON" else "OFF",
-            valueColor = if (env.accessibilityOn) goodColor() else MaterialTheme.colorScheme.primary,
+            subtitle = if (accessibilityOn) "Intercepting the key" else "Tap to enable in Settings",
+            value = if (accessibilityOn) "ON" else "OFF",
+            valueColor = if (accessibilityOn) goodColor() else MaterialTheme.colorScheme.primary,
             onClick = {
-                env.context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
+                context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
             },
         )
         Divider()
@@ -123,7 +108,7 @@ internal fun EssentialKeySection(env: SectionEnv) {
         Divider()
         SwitchRow(
             title = "Keep enabled after updates",
-            subtitle = if (env.capabilities.canWriteSettings) {
+            subtitle = if (canWriteSettings) {
                 "Restores the key service after an update or reboot"
             } else {
                 "Needs a one-time ADB grant"
@@ -131,7 +116,7 @@ internal fun EssentialKeySection(env: SectionEnv) {
             checked = settings.keepAccessibility,
         ) { state.setKeepAccessibility(it) }
         AnimatedVisibility(
-            visible = settings.keepAccessibility && !env.capabilities.canWriteSettings,
+            visible = settings.keepAccessibility && !canWriteSettings,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -150,7 +135,7 @@ internal fun EssentialKeySection(env: SectionEnv) {
                         .padding(12.dp),
                 )
                 TextButton(onClick = {
-                    env.clipboard.setText(AnnotatedString(GRANT_COMMAND))
+                    clipboard.setText(AnnotatedString(GRANT_COMMAND))
                 }) {
                     Text("Copy command", fontSize = 12.sp)
                 }
@@ -161,8 +146,8 @@ internal fun EssentialKeySection(env: SectionEnv) {
         Trigger.keyTriggers().forEach { trigger ->
             TriggerCard(
                 trigger = trigger,
-                action = env.actions[trigger] ?: ActionSpec(),
-                onClick = { env.onTriggerClick(trigger) },
+                action = actions[trigger] ?: ActionSpec(),
+                onClick = { onTriggerClick(trigger) },
             )
             Spacer(Modifier.height(8.dp))
         }
@@ -170,9 +155,16 @@ internal fun EssentialKeySection(env: SectionEnv) {
 }
 
 @Composable
-internal fun MotionGesturesSection(env: SectionEnv) {
-    val settings = env.settings
-    val state = env.state
+internal fun MotionGesturesSection(
+    gesturesRunning: Boolean,
+    gesturesPaused: Boolean,
+    settings: Settings,
+    state: RemapperState,
+    actions: Map<Trigger, ActionSpec>,
+    onTriggerClick: (Trigger) -> Unit,
+) {
+    val context = LocalContext.current
+
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { }
@@ -180,8 +172,8 @@ internal fun MotionGesturesSection(env: SectionEnv) {
         index = "02",
         title = "Motion gestures",
         meta = when {
-            env.gesturesPaused -> "PAUSED"
-            env.gesturesRunning -> "LISTENING"
+            gesturesPaused -> "PAUSED"
+            gesturesRunning -> "LISTENING"
             settings.gesturesEnabled -> "STARTING"
             else -> "OFF"
         },
@@ -190,8 +182,8 @@ internal fun MotionGesturesSection(env: SectionEnv) {
         SwitchRow(
             title = "Gesture listener",
             subtitle = when {
-                env.gesturesPaused -> "Paused to save battery"
-                env.gesturesRunning -> "Listening for chop, twist and flip"
+                gesturesPaused -> "Paused to save battery"
+                gesturesRunning -> "Listening for chop, twist and flip"
                 settings.gesturesEnabled -> "Starting…"
                 else -> "Off"
             },
@@ -200,7 +192,7 @@ internal fun MotionGesturesSection(env: SectionEnv) {
             if (checked &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(
-                    env.context,
+                    context,
                     Manifest.permission.POST_NOTIFICATIONS,
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
@@ -235,8 +227,8 @@ internal fun MotionGesturesSection(env: SectionEnv) {
         Trigger.motionTriggers().forEach { trigger ->
             TriggerCard(
                 trigger = trigger,
-                action = env.actions[trigger] ?: ActionSpec(),
-                onClick = { env.onTriggerClick(trigger) },
+                action = actions[trigger] ?: ActionSpec(),
+                onClick = { onTriggerClick(trigger) },
             )
             Spacer(Modifier.height(8.dp))
         }
@@ -244,9 +236,13 @@ internal fun MotionGesturesSection(env: SectionEnv) {
 }
 
 @Composable
-internal fun FeelSection(env: SectionEnv) {
-    val settings = env.settings
-    val state = env.state
+internal fun FeelSection(
+    settings: Settings,
+    state: RemapperState,
+    dndAccess: Boolean,
+) {
+    val context = LocalContext.current
+
     SectionCard(index = "03", title = "Feel", subtitle = null) {
         Text("Haptic tick", fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Text(
@@ -306,24 +302,26 @@ internal fun FeelSection(env: SectionEnv) {
         Divider()
         ServiceRow(
             title = "Silent mode access",
-            subtitle = if (env.capabilities.dndAccess) {
+            subtitle = if (dndAccess) {
                 "Ring cycle can reach silent"
             } else {
                 "Tap to allow ring cycle to reach silent"
             },
-            value = if (env.capabilities.dndAccess) "ON" else "OFF",
-            valueColor = if (env.capabilities.dndAccess) goodColor() else MaterialTheme.colorScheme.primary,
+            value = if (dndAccess) "ON" else "OFF",
+            valueColor = if (dndAccess) goodColor() else MaterialTheme.colorScheme.primary,
             onClick = {
-                env.context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
             },
         )
     }
 }
 
 @Composable
-internal fun WhenLockedSection(env: SectionEnv) {
-    val settings = env.settings
-    val state = env.state
+internal fun WhenLockedSection(
+    settings: Settings,
+    state: RemapperState,
+) {
+
     SectionCard(
         index = "04",
         title = "When locked",
@@ -350,9 +348,11 @@ internal fun WhenLockedSection(env: SectionEnv) {
 }
 
 @Composable
-internal fun BatterySection(env: SectionEnv) {
-    val settings = env.settings
-    val state = env.state
+internal fun BatterySection(
+    settings: Settings,
+    state: RemapperState,
+) {
+
     SectionCard(
         index = "05",
         title = "Battery",
@@ -390,9 +390,20 @@ internal fun BatterySection(env: SectionEnv) {
 }
 
 @Composable
-internal fun PaymentsSection(env: SectionEnv) {
-    val settings = env.settings
-    val state = env.state
+internal fun PaymentsSection(
+    settings: Settings,
+    state: RemapperState,
+    canWriteSettings: Boolean,
+    usageAccess: Boolean,
+    apps: List<AppEntry>,
+    accessibilityOn: Boolean,
+    onWatchPickerOpen: () -> Unit,
+    onPaymentsActionHandled: () -> Unit,
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var autoAddMessage by remember { mutableStateOf<String?>(null) }
+
     SectionCard(
         index = "06",
         title = "Payments",
@@ -409,7 +420,7 @@ internal fun PaymentsSection(env: SectionEnv) {
             checked = settings.paymentGuard,
         ) { state.setPaymentGuard(it) }
         AnimatedVisibility(
-            visible = settings.paymentGuard && !env.capabilities.canWriteSettings,
+            visible = settings.paymentGuard && !canWriteSettings,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -434,7 +445,7 @@ internal fun PaymentsSection(env: SectionEnv) {
                         .padding(12.dp),
                 )
                 TextButton(onClick = {
-                    env.clipboard.setText(AnnotatedString(GRANT_COMMAND))
+                    clipboard.setText(AnnotatedString(GRANT_COMMAND))
                 }) {
                     Text("Copy command", fontSize = 12.sp)
                 }
@@ -449,15 +460,15 @@ internal fun PaymentsSection(env: SectionEnv) {
                 Divider()
                 ServiceRow(
                     title = "Auto-resume when you leave",
-                    subtitle = if (env.capabilities.usageAccess) {
+                    subtitle = if (usageAccess) {
                         "Payment watchdog brings the key back afterwards"
                     } else {
                         "Tap to allow, so the key returns by itself"
                     },
-                    value = if (env.capabilities.usageAccess) "ON" else "OFF",
-                    valueColor = if (env.capabilities.usageAccess) goodColor() else MaterialTheme.colorScheme.primary,
+                    value = if (usageAccess) "ON" else "OFF",
+                    valueColor = if (usageAccess) goodColor() else MaterialTheme.colorScheme.primary,
                     onClick = {
-                        env.context.startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
+                        context.startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
                     },
                 )
                 Divider()
@@ -474,7 +485,7 @@ internal fun PaymentsSection(env: SectionEnv) {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                env.capabilities.apps.firstOrNull { it.pkg == pkg }?.label ?: pkg,
+                                apps.firstOrNull { it.pkg == pkg }?.label ?: pkg,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                             )
@@ -497,23 +508,22 @@ internal fun PaymentsSection(env: SectionEnv) {
                     )
                     Spacer(Modifier.height(6.dp))
                 }
-                OutlineAction("Add an app") { env.onWatchPickerOpen() }
+                OutlineAction("Add an app") { onWatchPickerOpen() }
                 Spacer(Modifier.height(8.dp))
                 OutlineAction("Auto-add payment apps") {
-                    val found = PaymentAppDetector.detect(env.context)
+                    val found = PaymentAppDetector.detect(context)
                     val added = found - settings.paymentGuardApps
                     state.addWatchPackages(found)
-                    env.onAutoAddMessage(
+                    autoAddMessage = 
                         when {
                             found.isEmpty() -> "No payment apps found on this phone"
                             added.isEmpty() ->
                                 "All ${found.size} payment app(s) already in the list"
 
                             else -> "Added ${added.size} payment app(s) from this phone"
-                        },
-                    )
+                        }
                 }
-                env.autoAddMessage?.let { message ->
+                autoAddMessage?.let { message ->
                     Spacer(Modifier.height(6.dp))
                     Text(
                         message,
@@ -525,24 +535,24 @@ internal fun PaymentsSection(env: SectionEnv) {
         }
         Divider()
         ServiceRow(
-            title = if (env.accessibilityOn) "Pause key for payments" else "Resume key",
-            subtitle = if (env.accessibilityOn) {
+            title = if (accessibilityOn) "Pause key for payments" else "Resume key",
+            subtitle = if (accessibilityOn) {
                 "Off until you resume — use before opening a UPI app"
             } else {
                 "Put the Essential Key service back on"
             },
-            value = if (env.accessibilityOn) "ON" else "OFF",
-            valueColor = if (env.accessibilityOn) goodColor() else MaterialTheme.colorScheme.primary,
+            value = if (accessibilityOn) "ON" else "OFF",
+            valueColor = if (accessibilityOn) goodColor() else MaterialTheme.colorScheme.primary,
             onClick = {
-                val handled = if (env.accessibilityOn) {
-                    AccessibilityKeeper.pause(env.context)
+                val handled = if (accessibilityOn) {
+                    AccessibilityKeeper.pause(context)
                 } else {
-                    AccessibilityKeeper.resume(env.context)
+                    AccessibilityKeeper.resume(context)
                 }
                 if (!handled) {
-                    env.context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
+                    context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
-                env.onPaymentsActionHandled()
+                onPaymentsActionHandled()
             },
         )
         Text(
@@ -554,8 +564,14 @@ internal fun PaymentsSection(env: SectionEnv) {
 }
 
 @Composable
-internal fun KeyTestSection(env: SectionEnv) {
-    val key = env.lastKey
+internal fun KeyTestSection(
+    learning: Boolean,
+    lastKey: KeyInfo?,
+    lastTrigger: String,
+    onStartLearning: () -> Unit,
+) {
+
+    val key = lastKey
     SectionCard(
         index = "07",
         title = "Key test",
@@ -583,11 +599,11 @@ internal fun KeyTestSection(env: SectionEnv) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "LAST ACTION · ${env.lastTrigger.ifBlank { "none" }}".uppercase(),
+                "LAST ACTION · ${lastTrigger.ifBlank { "none" }}".uppercase(),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
                 letterSpacing = 1.sp,
-                color = if (env.lastTrigger.isBlank()) {
+                color = if (lastTrigger.isBlank()) {
                     InkDim
                 } else {
                     NothingRed
@@ -595,14 +611,19 @@ internal fun KeyTestSection(env: SectionEnv) {
             )
         }
         Spacer(Modifier.height(10.dp))
-        OutlineAction(if (env.learning) "Listening… press the key" else "Learn this key") {
-            env.state.startLearning()
+        OutlineAction(if (learning) "Listening… press the key" else "Learn this key") {
+            onStartLearning()
         }
     }
 }
 
 @Composable
-internal fun FreeSinglePressSection(env: SectionEnv) {
+internal fun FreeSinglePressSection(
+    packages: PackageStates,
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+
     SectionCard(
         index = "08",
         title = "Free the single press",
@@ -616,12 +637,12 @@ internal fun FreeSinglePressSection(env: SectionEnv) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
-        PackageRow("Essential Space", ESSENTIAL_SPACE, env.capabilities.packages.space)
-        PackageRow("Essential Recorder", ESSENTIAL_RECORDER, env.capabilities.packages.recorder)
+        PackageRow("Essential Space", ESSENTIAL_SPACE, packages.space)
+        PackageRow("Essential Recorder", ESSENTIAL_RECORDER, packages.recorder)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineAction("Space info") { openAppInfo(env.context, ESSENTIAL_SPACE) }
-            OutlineAction("Recorder info") { openAppInfo(env.context, ESSENTIAL_RECORDER) }
+            OutlineAction("Space info") { openAppInfo(context, ESSENTIAL_SPACE) }
+            OutlineAction("Recorder info") { openAppInfo(context, ESSENTIAL_RECORDER) }
         }
         Spacer(Modifier.height(10.dp))
         Text(
@@ -638,7 +659,7 @@ internal fun FreeSinglePressSection(env: SectionEnv) {
                 .padding(12.dp),
         )
         TextButton(onClick = {
-            env.clipboard.setText(
+            clipboard.setText(
                 AnnotatedString(
                     "adb shell pm disable-user --user 0 $ESSENTIAL_SPACE\n" +
                         "adb shell pm disable-user --user 0 $ESSENTIAL_RECORDER",
@@ -651,14 +672,17 @@ internal fun FreeSinglePressSection(env: SectionEnv) {
 }
 
 @Composable
-internal fun ResetSection(env: SectionEnv) {
+internal fun ResetSection(
+    onResetActions: () -> Unit,
+) {
+
     SectionCard(index = "09", title = "Reset", subtitle = null) {
         ServiceRow(
             title = "Restore defaults",
             subtitle = "Every trigger back to stock",
             value = "RESET",
             valueColor = MaterialTheme.colorScheme.primary,
-            onClick = env.state::resetActions,
+            onClick = onResetActions,
         )
     }
 }
