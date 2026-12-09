@@ -927,6 +927,24 @@ private fun HeroCard(
                     ),
                 ),
         )
+        // Light mode only: a faint blueprint grid behind the hero content,
+        // like graph paper on a technical drawing.
+        if (!isSystemInDarkTheme()) {
+            Canvas(Modifier.matchParentSize()) {
+                val step = 26.dp.toPx()
+                val gridColor = ink.copy(alpha = 0.05f)
+                var x = step
+                while (x < size.width) {
+                    drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                    x += step
+                }
+                var y = step
+                while (y < size.height) {
+                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                    y += step
+                }
+            }
+        }
         // Nothing-style dot field in the corner. A faint grid sits underneath;
         // the pattern for the last fired trigger lights up dot by dot, then
         // settles. Idle shows a quiet four-dot mark.
