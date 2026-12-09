@@ -11,10 +11,14 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -49,6 +53,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -59,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +101,10 @@ import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.ForegroundPackage
 import dev.lobha.remapper.service.KeyAccessibilityService
 import dev.lobha.remapper.service.PaymentAppDetector
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private const val ESSENTIAL_SPACE = "com.nothing.ntessentialspace"
@@ -248,7 +258,14 @@ fun RemapperScreen() {
             }
 
             SectionCard(
+                index = "02",
                 title = "Motion gestures",
+                meta = when {
+                    gesturesPaused -> "PAUSED"
+                    gesturesRunning -> "LISTENING"
+                    settings.gesturesEnabled -> "STARTING"
+                    else -> "OFF"
+                },
                 subtitle = "Moto-style, straight from the sensors",
             ) {
                 SwitchRow(
@@ -306,7 +323,7 @@ fun RemapperScreen() {
                 }
             }
 
-            SectionCard(title = "Feel", subtitle = null) {
+            SectionCard(index = "03", title = "Feel", subtitle = null) {
                 Text("Haptic tick", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Text(
                     "A short buzz when a trigger fires",
@@ -354,6 +371,7 @@ fun RemapperScreen() {
             }
 
             SectionCard(
+                index = "04",
                 title = "When locked",
                 subtitle = "Lock screen and pocket guards",
             ) {
@@ -377,7 +395,9 @@ fun RemapperScreen() {
             }
 
             SectionCard(
+                index = "05",
                 title = "Battery",
+                meta = if (settings.batteryGuard) "${settings.batteryGuardPercent}%" else "OFF",
                 subtitle = "Pause the remapper to save power",
             ) {
                 SwitchRow(
@@ -411,7 +431,9 @@ fun RemapperScreen() {
             }
 
             SectionCard(
+                index = "06",
                 title = "Payments",
+                meta = if (settings.paymentGuard) "ARMED" else "OFF",
                 subtitle = "Banking apps block accessibility",
             ) {
                 SwitchRow(
@@ -565,6 +587,7 @@ fun RemapperScreen() {
             }
 
             SectionCard(
+                index = "07",
                 title = "Key test",
                 subtitle = "Live hardware events — nothing is fired",
             ) {
@@ -609,6 +632,7 @@ fun RemapperScreen() {
             }
 
             SectionCard(
+                index = "08",
                 title = "Free the single press",
                 subtitle = "Optional · double, triple and long already work",
             ) {
@@ -653,7 +677,7 @@ fun RemapperScreen() {
                 }
             }
 
-            SectionCard(title = "Reset", subtitle = null) {
+            SectionCard(index = "09", title = "Reset", subtitle = null) {
                 ServiceRow(
                     title = "Restore defaults",
                     subtitle = "Every trigger back to stock",
@@ -727,14 +751,108 @@ private fun OutlineAction(text: String, onClick: () -> Unit) {
     }
 }
 
+/** Dot-matrix digits for instrument-style numeric readouts (hero scan code). */
+@Composable
+private fun DotDigits(value: Int, color: Color) {
+    val patterns = mapOf(
+        '0' to listOf("111", "101", "101", "101", "111"),
+        '1' to listOf("010", "110", "010", "010", "111"),
+        '2' to listOf("111", "001", "111", "100", "111"),
+        '3' to listOf("111", "001", "111", "001", "111"),
+        '4' to listOf("101", "101", "111", "001", "001"),
+        '5' to listOf("111", "100", "111", "001", "111"),
+        '6' to listOf("111", "100", "111", "101", "111"),
+        '7' to listOf("111", "001", "001", "010", "010"),
+        '8' to listOf("111", "101", "111", "101", "111"),
+        '9' to listOf("111", "101", "111", "001", "111"),
+    )
+    val digits = value.toString()
+    val pitch = 3.4.dp
+    Canvas(
+        Modifier
+            .size(width = pitch * (digits.length * 4 - 1), height = pitch * 5)
+            .semantics { contentDescription = "Scan code $value" },
+    ) {
+        val step = pitch.toPx()
+        val r = 1.15.dp.toPx()
+        digits.forEachIndexed { digitIndex, ch ->
+            val pattern = patterns[ch] ?: patterns.getValue('0')
+            pattern.forEachIndexed { row, bits ->
+                bits.forEachIndexed { col, bit ->
+                    if (bit == '1') {
+                        drawCircle(
+                            color,
+                            r,
+                            Offset(((digitIndex * 4) + col) * step + step / 2, row * step + step / 2),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The app name rendered as a dot-matrix wordmark, like Nothing's own type. */
+@Composable
+private fun DotWordmark() {
+    val glyphs = mapOf(
+        'R' to listOf("11110", "10001", "10001", "11110", "10100", "10010", "10001"),
+        'E' to listOf("11111", "10000", "10000", "11110", "10000", "10000", "11111"),
+        'M' to listOf("10001", "11011", "10101", "10101", "10001", "10001", "10001"),
+        'A' to listOf("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
+        'P' to listOf("11110", "10001", "10001", "11110", "10000", "10000", "10000"),
+    )
+    val word = "REMAPPER"
+    val pitch = 3.6.dp
+    val color = MaterialTheme.colorScheme.onSurface
+    Canvas(
+        Modifier
+            .size(width = pitch * (word.length * 6 - 1), height = pitch * 7)
+            .semantics { contentDescription = "Remapper" },
+    ) {
+        val step = pitch.toPx()
+        val r = 1.35.dp.toPx()
+        word.forEachIndexed { letterIndex, ch ->
+            val glyph = glyphs.getValue(ch)
+            glyph.forEachIndexed { row, bits ->
+                bits.forEachIndexed { col, bit ->
+                    if (bit == '1') {
+                        drawCircle(
+                            color,
+                            r,
+                            Offset(((letterIndex * 6) + col) * step + step / 2, row * step + step / 2),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HeroCard(
     accessibilityOn: Boolean,
     gesturesRunning: Boolean,
     gesturesPaused: Boolean,
     lastTrigger: String,
+    recentTriggers: List<TriggerEvent> = emptyList(),
     scanCode: Int,
 ) {
+    // The hero dot matrix brightens briefly whenever a trigger fires.
+    val keyPulse = remember { Animatable(0f) }
+    LaunchedEffect(lastTrigger) {
+        if (lastTrigger.isNotBlank()) {
+            keyPulse.snapTo(1f)
+            keyPulse.animateTo(0f, tween(650))
+        }
+    }
+    // One welcoming flash when the hero first appears.
+    LaunchedEffect(Unit) {
+        delay(350)
+        keyPulse.snapTo(1f)
+        keyPulse.animateTo(0f, tween(650))
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -766,8 +884,11 @@ private fun HeroCard(
                     ),
                 ),
         )
-        // Nothing-style dot matrix, tucked into the corner.
-        val dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
+        // Nothing-style dot matrix, tucked into the corner. It brightens
+        // briefly whenever a trigger fires.
+        val dotColor = MaterialTheme.colorScheme.onSurface.copy(
+            alpha = 0.13f + keyPulse.value * 0.35f,
+        )
         Canvas(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -812,13 +933,8 @@ private fun HeroCard(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    "Remapper",
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1.2).sp,
-                )
-                Spacer(Modifier.height(2.dp))
+                DotWordmark()
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "Essential Key + motion gestures",
                     fontSize = 12.5.sp,
@@ -846,13 +962,17 @@ private fun HeroCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "SCAN $scanCode",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "SCAN",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    DotDigits(scanCode, MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Spacer(Modifier.weight(1f))
                 Text(
                     "LAST · ${lastTrigger.ifBlank { "none" }}".uppercase(),
@@ -900,24 +1020,50 @@ private fun StatusPill(label: String, on: Boolean, state: String) {
 
 @Composable
 private fun SectionCard(
+    index: String,
     title: String,
     subtitle: String?,
+    meta: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                index,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
                     .size(width = 3.dp, height = 14.dp)
                     .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(9.dp))
             Text(
                 title.uppercase(),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.8.sp,
             )
+            if (meta != null) {
+                Spacer(Modifier.weight(1f))
+                Text(
+                    meta,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = if (meta == "PAUSED") {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
         }
         if (subtitle != null) {
             Spacer(Modifier.height(4.dp))
@@ -925,7 +1071,7 @@ private fun SectionCard(
                 subtitle,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 13.dp),
+                modifier = Modifier.padding(start = 32.dp),
             )
         }
         Spacer(Modifier.height(12.dp))

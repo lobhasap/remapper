@@ -13,9 +13,16 @@ data class KeyInfo(
     val at: Long,
 )
 
+/** One fired trigger with its time, kept only in memory for the hero ticker. */
+data class TriggerEvent(
+    val label: String,
+    val at: Long,
+)
+
 /** Everything a reader is allowed to observe from the event bus. */
 interface EventReader {
     val lastTrigger: StateFlow<String>
+    val recentTriggers: StateFlow<List<TriggerEvent>>
     val gesturesRunning: StateFlow<Boolean>
     val gesturesPaused: StateFlow<Boolean>
     val lastKey: StateFlow<KeyInfo?>
