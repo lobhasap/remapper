@@ -41,6 +41,8 @@ class RemapperStateTest {
         chopSensitivity = chopSensitivity,
         twistSensitivity = twistSensitivity,
         keepAccessibility = keepAccessibility,
+        paymentGuard = false,
+        paymentGuardApps = emptySet(),
     )
 
     private class FakeStore(
@@ -276,5 +278,23 @@ class RemapperStateTest {
 
         state.setBatteryGuardPercent(99)
         assertEquals(50, store.stored.batteryGuardPercent)
+    }
+
+    @Test
+    fun paymentGuardAndWatchAppsPersist() {
+        val store = FakeStore(settings())
+        val (state, _) = state(store)
+
+        state.setPaymentGuard(true)
+        state.addWatchPackage("com.example.bank")
+        state.addWatchPackage("com.example.bank")
+
+        assertTrue(state.settings.value.paymentGuard)
+        assertEquals(setOf("com.example.bank"), state.settings.value.paymentGuardApps)
+        assertTrue(store.stored.paymentGuard)
+        assertEquals(setOf("com.example.bank"), store.stored.paymentGuardApps)
+
+        state.removeWatchPackage("com.example.bank")
+        assertEquals(emptySet<String>(), store.stored.paymentGuardApps)
     }
 }

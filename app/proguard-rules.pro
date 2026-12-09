@@ -2,7 +2,9 @@
 # looks entries up with ActionType.entries. Keep the names and members.
 -keep class dev.lobha.remapper.ActionType { *; }
 
-# The accessibility service and boot receiver are referenced from the manifest,
-# but keeping the rule here makes it explicit if the manifest ever changes.
+# The accessibility service, boot receiver, Quick Settings tile and resume
+# receiver are instantiated by the system by name from the manifest.
 -keep class dev.lobha.remapper.service.KeyAccessibilityService { *; }
 -keep class dev.lobha.remapper.service.BootReceiver { *; }
+-keep class dev.lobha.remapper.service.PaymentTileService { *; }
+-keep class dev.lobha.remapper.service.PaymentResumeReceiver { *; }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -10,6 +11,11 @@
     <!-- Optional, granted once over ADB: lets the app restore its accessibility
          service after an update or reboot. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- Optional Usage-access grant: lets the gesture listener notice the user
+         left a payment app and bring the key service back by itself. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- Needed only to list launcher apps for the "Open an app" action. -->
     <queries>
@@ -76,6 +82,23 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- One-tap pause/resume of the key service from Quick Settings. -->
+        <service
+            android:name=".service.PaymentTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_pause"
+            android:label="Remapper key"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- "Resume key" action on the paused-for-payments notification. -->
+        <receiver
+            android:name=".service.PaymentResumeReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

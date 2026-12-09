@@ -82,7 +82,9 @@ import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.Picker
 import dev.lobha.remapper.Trigger
+import dev.lobha.remapper.service.AccessibilityKeeper
 import dev.lobha.remapper.service.BatteryPolicy
+import dev.lobha.remapper.service.ForegroundPackage
 import dev.lobha.remapper.service.KeyAccessibilityService
 import kotlin.math.roundToInt
 
@@ -116,6 +118,8 @@ fun RemapperScreen() {
 
     var dndAccess by remember { mutableStateOf(hasDndAccess(context)) }
     var canWriteSettings by remember { mutableStateOf(canWriteSecureSettings(context)) }
+    var usageAccess by remember { mutableStateOf(ForegroundPackage.hasUsageAccess(context)) }
+    var watchPickerOpen by remember { mutableStateOf(false) }
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
     var packages by remember { mutableStateOf(packageStates(context)) }
@@ -132,6 +136,7 @@ fun RemapperScreen() {
                 state.refresh()
                 dndAccess = hasDndAccess(context)
                 canWriteSettings = canWriteSecureSettings(context)
+                usageAccess = ForegroundPackage.hasUsageAccess(context)
                 packages = packageStates(context)
             }
         }
@@ -377,6 +382,132 @@ fun RemapperScreen() {
             }
 
             SectionCard(
+                title = "Payments",
+                subtitle = "Banking apps block accessibility",
+            ) {
+                SwitchRow(
+                    title = "Auto-pause for payment apps",
+                    subtitle = if (settings.paymentGuard) {
+                        "Key turns itself off while a chosen app is open"
+                    } else {
+                        "UPI apps refuse payments while accessibility is on"
+                    },
+                    checked = settings.paymentGuard,
+                ) { state.setPaymentGuard(it) }
+                if (settings.paymentGuard && !canWriteSettings) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Auto-pause needs the one-time ADB grant:",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        GRANT_COMMAND,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black)
+                            .padding(12.dp),
+                    )
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(GRANT_COMMAND)) }) {
+                        Text("Copy command", fontSize = 12.sp)
+                    }
+                }
+                if (settings.paymentGuard) {
+                    Divider()
+                    ServiceRow(
+                        title = "Auto-resume when you leave",
+                        subtitle = if (usageAccess) {
+                            "Gesture listener brings the key back afterwards"
+                        } else {
+                            "Tap to allow, so the key returns by itself"
+                        },
+                        value = if (usageAccess) "ON" else "OFF",
+                        valueColor = if (usageAccess) Good else MaterialTheme.colorScheme.primary,
+                        onClick = {
+                            context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        },
+                    )
+                    Divider()
+                    Text(
+                        "Apps that pause the key",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    settings.paymentGuardApps.sorted().forEach { pkg ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    apps.firstOrNull { it.pkg == pkg }?.label ?: pkg,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    pkg,
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = { state.removeWatchPackage(pkg) }) {
+                                Text("Remove", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (settings.paymentGuardApps.isEmpty()) {
+                        Text(
+                            "None yet — add your payment or banking app.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    OutlinedButton(
+                        onClick = { watchPickerOpen = true },
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text("Add an app", fontSize = 12.sp)
+                    }
+                }
+                Divider()
+                ServiceRow(
+                    title = if (accessibilityOn) "Pause key for payments" else "Resume key",
+                    subtitle = if (accessibilityOn) {
+                        "Off until you resume — use before opening a UPI app"
+                    } else {
+                        "Put the Essential Key service back on"
+                    },
+                    value = if (accessibilityOn) "ON" else "OFF",
+                    valueColor = if (accessibilityOn) Good else MaterialTheme.colorScheme.primary,
+                    onClick = {
+                        val handled = if (accessibilityOn) {
+                            AccessibilityKeeper.pause(context)
+                        } else {
+                            AccessibilityKeeper.resume(context)
+                        }
+                        if (!handled) {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                        state.refresh()
+                        canWriteSettings = canWriteSecureSettings(context)
+                    },
+                )
+                Text(
+                    "Or add the \"Remapper key\" tile in Quick Settings for the same toggle.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            SectionCard(
                 title = "Key test",
                 subtitle = "Live hardware events — nothing is fired",
             ) {
@@ -503,6 +634,18 @@ fun RemapperScreen() {
             onPick = { app ->
                 state.setAction(triggerForApp, ActionSpec(ActionType.OPEN_APP, ActionParams.App(app.pkg, app.label)))
                 appPickerFor = null
+            },
+        )
+    }
+
+    if (watchPickerOpen) {
+        AppSheet(
+            title = "Add a payment app",
+            apps = apps,
+            onDismiss = { watchPickerOpen = false },
+            onPick = { app ->
+                state.addWatchPackage(app.pkg)
+                watchPickerOpen = false
             },
         )
     }
@@ -973,9 +1116,10 @@ private fun AppSheet(
     apps: List<AppEntry>,
     onDismiss: () -> Unit,
     onPick: (AppEntry) -> Unit,
+    title: String = "Open an app",
 ) {
     PickerSheet(
-        title = "Open an app",
+        title = title,
         placeholder = "Search apps",
         groups = listOf(PickerGroup(null, apps)),
         searchText = { it.label },

@@ -1,5 +1,6 @@
 package dev.lobha.remapper
 
+import dev.lobha.remapper.service.PaymentGuard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,6 +57,9 @@ class ConfigTest {
         assertEquals(15, config.batteryGuardPercent)
         assertTrue(config.batteryGuardSaver)
         assertFalse(config.keepAccessibility)
+        assertFalse(config.paymentGuard)
+        assertEquals(PaymentGuard.PRESET_PACKAGES.toSet(), config.paymentGuardApps)
+        assertFalse(config.pausedForPayment)
         assertEquals(2, config.hapticStrength)
         assertEquals(250, config.scanCode)
 
@@ -143,6 +147,8 @@ class ConfigTest {
             chopSensitivity = 1.4f,
             twistSensitivity = 0.7f,
             keepAccessibility = true,
+            paymentGuard = true,
+            paymentGuardApps = setOf("com.example.bank", "com.example.upi"),
         )
 
         config.save(snapshot)
@@ -150,6 +156,24 @@ class ConfigTest {
         assertEquals(snapshot, config.settings())
         assertFalse(config.consumeKey)
         assertTrue(config.gesturesEnabled)
+    }
+
+    @Test
+    fun paymentWatchAppsRoundTripAndCanBeEmptied() {
+        config.paymentGuardApps = setOf("com.example.bank")
+        assertEquals(setOf("com.example.bank"), Config(store) { now }.paymentGuardApps)
+
+        // An explicitly stored empty set stays empty, not back to the presets.
+        config.paymentGuardApps = emptySet()
+        assertEquals(emptySet<String>(), Config(store) { now }.paymentGuardApps)
+    }
+
+    @Test
+    fun pausedForPaymentPersists() {
+        config.pausedForPayment = true
+        assertTrue(Config(store) { now }.pausedForPayment)
+        config.pausedForPayment = false
+        assertFalse(Config(store) { now }.pausedForPayment)
     }
 
     @Test

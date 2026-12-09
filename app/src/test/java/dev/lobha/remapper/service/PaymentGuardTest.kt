@@ -1,0 +1,81 @@
+package dev.lobha.remapper.service
+
+import dev.lobha.remapper.Settings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PaymentGuardTest {
+
+    private val ownPackage = "dev.lobha.remapper"
+    private val gpay = "com.google.android.apps.nbu.paisa.user"
+
+    private fun settings(
+        paymentGuard: Boolean = true,
+        paymentGuardApps: Set<String> = setOf(gpay),
+    ) = Settings(
+        consumeKey = true,
+        cameraShutter = true,
+        gesturesEnabled = true,
+        onlyWhenUnlocked = false,
+        ignoreGesturesWhenLocked = false,
+        ignoreCameraWhenLocked = false,
+        batteryGuard = false,
+        batteryGuardPercent = 15,
+        batteryGuardSaver = true,
+        hapticStrength = 2,
+        chopSensitivity = 1f,
+        twistSensitivity = 1f,
+        keepAccessibility = false,
+        paymentGuard = paymentGuard,
+        paymentGuardApps = paymentGuardApps,
+    )
+
+    @Test
+    fun pausesOnlyForWatchedAppsWhileEnabled() {
+        assertTrue(PaymentGuard.shouldPause(settings(), gpay, ownPackage))
+        assertFalse(PaymentGuard.shouldPause(settings(), "com.example.other", ownPackage))
+        assertFalse(PaymentGuard.shouldPause(settings(paymentGuard = false), gpay, ownPackage))
+        assertFalse(PaymentGuard.shouldPause(settings(paymentGuardApps = emptySet()), gpay, ownPackage))
+    }
+
+    @Test
+    fun unknownOrOwnForegroundNeverPauses() {
+        assertFalse(PaymentGuard.shouldPause(settings(), null, ownPackage))
+        assertFalse(
+            PaymentGuard.shouldPause(
+                settings(paymentGuardApps = setOf(ownPackage)),
+                ownPackage,
+                ownPackage,
+            ),
+        )
+    }
+
+    @Test
+    fun resumesOnceAWatchedAppIsLeft() {
+        assertTrue(PaymentGuard.shouldResume(settings(), "com.example.other", ownPackage))
+        assertFalse(PaymentGuard.shouldResume(settings(), gpay, ownPackage))
+        assertFalse(PaymentGuard.shouldResume(settings(paymentGuard = false), "com.example.other", ownPackage))
+    }
+
+    @Test
+    fun unknownOrOwnForegroundNeverResumes() {
+        // No usage access or a just-turned-on screen: stay paused, the safe side.
+        assertFalse(PaymentGuard.shouldResume(settings(), null, ownPackage))
+        assertFalse(PaymentGuard.shouldResume(settings(), ownPackage, ownPackage))
+    }
+
+    @Test
+    fun presetsCoverTheKnownUpiApps() {
+        assertEquals(
+            setOf(
+                "com.google.android.apps.nbu.paisa.user",
+                "com.phonepe.app",
+                "com.paytm.android.app",
+            ),
+            PaymentGuard.PRESET_PACKAGES.toSet(),
+        )
+        assertFalse(ownPackage in PaymentGuard.PRESET_PACKAGES)
+    }
+}

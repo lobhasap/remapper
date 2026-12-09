@@ -2,6 +2,7 @@ package dev.lobha.remapper
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.lobha.remapper.service.PaymentGuard
 import org.json.JSONObject
 
 /** Which extra picker an action needs, if any. */
@@ -108,6 +109,8 @@ data class Settings(
     val chopSensitivity: Float,
     val twistSensitivity: Float,
     val keepAccessibility: Boolean,
+    val paymentGuard: Boolean,
+    val paymentGuardApps: Set<String>,
 )
 
 /**
@@ -228,6 +231,34 @@ class Config internal constructor(
         get() = store.getBoolean("keep_accessibility", false)
         set(value) = store.put("keep_accessibility", value)
 
+    /**
+     * Opt-in: take the key service off the accessibility list while a chosen
+     * payment or banking app is in front, because those apps refuse payments
+     * while any unrecognized accessibility service is enabled. Needs the same
+     * one-time WRITE_SECURE_SETTINGS ADB grant as [keepAccessibility].
+     */
+    var paymentGuard: Boolean
+        get() = store.getBoolean("payment_guard", false)
+        set(value) = store.put("payment_guard", value)
+
+    /** Packages that pause the key service. Defaults to the known UPI apps. */
+    var paymentGuardApps: Set<String>
+        get() {
+            val raw = store.getString("payment_guard_apps", null)
+                ?: return PaymentGuard.PRESET_PACKAGES.toSet()
+            return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        }
+        set(value) = store.put("payment_guard_apps", value.joinToString(","))
+
+    /**
+     * True while the key service is off the accessibility list because Remapper
+     * paused it (payment guard, tile or in-app button), as opposed to the user
+     * turning it off in Settings. Cleared whenever the service is enabled again.
+     */
+    var pausedForPayment: Boolean
+        get() = store.getBoolean("key_paused_for_payment", false)
+        set(value) = store.put("key_paused_for_payment", value)
+
     /** While a camera app is in front, turn any Essential Key press into a shutter tap. */
     var cameraShutterMode: Boolean
         get() = store.getBoolean("camera_shutter_mode", true)
@@ -285,6 +316,8 @@ class Config internal constructor(
         chopSensitivity = chopSensitivity,
         twistSensitivity = twistSensitivity,
         keepAccessibility = keepAccessibility,
+        paymentGuard = paymentGuard,
+        paymentGuardApps = paymentGuardApps,
     )
 
     fun save(settings: Settings) {
@@ -301,6 +334,8 @@ class Config internal constructor(
         chopSensitivity = settings.chopSensitivity
         twistSensitivity = settings.twistSensitivity
         keepAccessibility = settings.keepAccessibility
+        paymentGuard = settings.paymentGuard
+        paymentGuardApps = settings.paymentGuardApps
     }
 
     fun actionFor(trigger: Trigger): ActionSpec {

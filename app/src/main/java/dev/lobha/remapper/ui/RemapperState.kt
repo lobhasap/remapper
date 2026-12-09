@@ -107,6 +107,14 @@ class RemapperState(
 
     fun setKeepAccessibility(value: Boolean) = update { it.copy(keepAccessibility = value) }
 
+    fun setPaymentGuard(value: Boolean) = update { it.copy(paymentGuard = value) }
+
+    fun addWatchPackage(pkg: String) =
+        update { it.copy(paymentGuardApps = it.paymentGuardApps + pkg) }
+
+    fun removeWatchPackage(pkg: String) =
+        update { it.copy(paymentGuardApps = it.paymentGuardApps - pkg) }
+
     fun setHapticStrength(value: Int) =
         update { it.copy(hapticStrength = value.coerceIn(0, 3)) }
 

@@ -65,6 +65,8 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        // Back on the list by any path (Settings, tile, restore): no longer paused.
+        AccessibilityKeeper.noteServiceEnabled(this)
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -149,7 +151,15 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            e.packageName?.let { cameraKey.onForeground(it.toString()) }
+            val pkg = e.packageName?.toString()
+            cameraKey.onForeground(pkg.orEmpty())
+            // Payment guard: a watched banking/UPI app is in front, so take this
+            // service off the accessibility list before it can be flagged. The
+            // gesture listener (or the tile/notification) puts it back afterwards.
+            if (PaymentGuard.shouldPause(Config(this).settings(), pkg, packageName)) {
+                Log.i(TAG, "payment app in front ($pkg); pausing key service")
+                AccessibilityKeeper.pause(this)
+            }
         }
     }
 

@@ -25,6 +25,8 @@ class BatteryPolicyTest {
         chopSensitivity = 1f,
         twistSensitivity = 1f,
         keepAccessibility = false,
+        paymentGuard = false,
+        paymentGuardApps = emptySet(),
     )
 
     @Test

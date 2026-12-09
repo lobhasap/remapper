@@ -16,7 +16,9 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -55,6 +57,24 @@ class GestureService : Service(), SensorEventListener {
         }
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+
+    /**
+     * While the key service is paused for a payment app, poll usage stats: once
+     * a different app is in front, put the key service back. Cheap prefs reads
+     * most ticks; the stats query only runs while paused and access is granted.
+     */
+    private val paymentWatcher = object : Runnable {
+        override fun run() {
+            try {
+                checkPaymentResume()
+            } catch (_: Exception) {
+                // A failed tick just retries on the next one.
+            }
+            handler.postDelayed(this, PAYMENT_WATCH_INTERVAL_MS)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -66,6 +86,7 @@ class GestureService : Service(), SensorEventListener {
         startForegroundInternal()
         registerBatteryReceiver()
         refreshBatteryGuard()
+        handler.postDelayed(paymentWatcher, PAYMENT_WATCH_INTERVAL_MS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -77,6 +98,7 @@ class GestureService : Service(), SensorEventListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        handler.removeCallbacks(paymentWatcher)
         sensorManager.unregisterListener(this)
         if (receiverRegistered) {
             unregisterReceiver(batteryReceiver)
@@ -155,6 +177,16 @@ class GestureService : Service(), SensorEventListener {
         startForegroundInternal()
     }
 
+    /** Puts the key service back once the user has left the payment app. */
+    private fun checkPaymentResume() {
+        if (!config.pausedForPayment) return
+        val foreground = ForegroundPackage.current(this)
+        if (PaymentGuard.shouldResume(config.settings(), foreground, packageName)) {
+            Log.i(TAG, "payment app left ($foreground); resuming key service")
+            AccessibilityKeeper.resume(this)
+        }
+    }
+
     private fun fire(trigger: Trigger) {
         val spec = config.actionFor(trigger)
         if (spec.type == ActionType.NONE) return
@@ -220,6 +252,7 @@ class GestureService : Service(), SensorEventListener {
         private const val TAG = "Remapper"
         private const val CHANNEL_ID = "gestures"
         private const val NOTIFICATION_ID = 42
+        private const val PAYMENT_WATCH_INTERVAL_MS = 5_000L
 
         @Volatile
         private var instance: GestureService? = null

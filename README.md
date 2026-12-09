@@ -171,6 +171,26 @@ A few edge cases are handled deliberately. An unreadable battery level (`-1`) ne
 
 Two interactions are worth knowing. If a lock guard and the battery guard are both on, the battery pause is the broader one: the key is returned to the system rather than swallowed, so Nothing OS's own handlers can act again, exactly as when the remapper is off. The **Key test** panel still shows raw presses while paused, because the guard only gates actions, not observation; **Learn this key** also keeps working.
 
+### Payments
+
+UPI and banking apps (Google Pay, PhonePe, Paytm, BHIM, bank apps) refuse to transact while any *unrecognized* accessibility service is enabled, because one could in theory read the PIN pad and tap buttons on your behalf. Android lets every app read the list of enabled accessibility services, and there is no exemption a third-party app can apply for — built-in services like TalkBack are exempt only because they are system components. So Remapper cannot hide while it is on. What it can do is take itself off the list before you pay and put itself back afterwards.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| Auto-pause for payment apps | off | While a chosen app is in front, the key service removes itself from the enabled-accessibility list. Needs the one-time `WRITE_SECURE_SETTINGS` ADB grant (same as *Keep enabled after updates*). |
+| Apps that pause the key | Google Pay, PhonePe, Paytm | Add or remove any installed app (for example BHIM or your bank's app). |
+| Auto-resume when you leave | off | The gesture listener watches usage stats and puts the key service back once a different app is in front. Needs the Usage-access grant from Settings. |
+| Pause key for payments | — | Manual one-tap toggle in the app, and as a Quick Settings tile ("Remapper key"). Works even with auto-pause off. |
+
+**How it works.** The key service already receives window-change events to detect cameras. When a watched package comes to the front, it removes *only its own entry* from `enabled_accessibility_services` — other services such as TalkBack are untouched — and posts a low-priority "Essential Key paused for payments" notification with a **Resume key** action. The service comes back when any of these happens: the gesture listener sees a non-watched app in front, you tap **Resume key** on the notification, you tap the Quick Settings tile, or you use the in-app button. Turning the service back on in Android Settings also clears the paused state.
+
+Two honest limits:
+
+- **Auto-pause has a small race.** The removal happens when the payment app's window appears. An app that checks the accessibility list in its very first instant of launching may still catch Remapper before the window event lands. Apps that check at payment/PIN time (where the "turn off accessibility" block actually appears) are covered. For zero race, pause first with the tile, *then* open the UPI app.
+- **Without the ADB grant, nothing pretends to work.** Auto-pause and the tile fall back to opening Accessibility Settings so you can toggle manually, and the app screen shows the grant command.
+
+Safety: pausing only ever removes Remapper's own entry, and resume refuses to re-enable the service if *you* turned it off in Settings and Remapper had not paused it — a tile tap cannot undo a deliberate Settings toggle. Motion gestures are a separate foreground service and keep working while the key is paused; actions that need the accessibility service (camera shutter, navigation globals) need it back on first.
+
 ### Actions
 
 Every action works the same from a key press and from a gesture.
@@ -205,14 +225,15 @@ A live panel that shows the last raw hardware event (`scanCode`, `keyCode`, `dev
 
 ## Download
 
-Grab the latest APK (**v1.3**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source.
+Grab the latest APK (**v1.4**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3 APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3/v1.4 APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3 → v1.4 installs in place and keeps your settings.
 
 ### Version history
 
 | Version | What changed |
 | --- | --- |
+| **v1.4** | **Payment guard.** UPI and banking apps block payments while any unrecognized accessibility service is enabled. The new *Payments* card can take the key service off the accessibility list while a chosen app (Google Pay, PhonePe and Paytm by default) is open and put it back when you leave, plus a manual pause/resume button and a Quick Settings tile. Needs the same one-time ADB grant as keep-enabled; without it everything falls back to opening Accessibility Settings. |
 | **v1.3** | **Signed release and privacy hardening.** Same battery guard and lock-screen guards, now a non-debuggable, minified APK signed with a private release key. Android cloud backup is disabled. Because the signing key changed, uninstall a debug-signed v1.2 or older first. |
 | **v1.2** | **Battery guard.** Pause the key and gestures below a configurable battery percentage (1–50%, default 15%) and/or whenever Android Battery Saver is on. The home pill shows **PAUSED**, the sensors stop, and the key is returned to the system instead of firing an action. |
 | **v1.1** | **Lock-screen guards only.** A new *When locked* card with three independent switches: *Ignore key* (blocks all key actions and the camera shutter), *Ignore gestures* (blocks chop/twist/flip), and *Ignore camera launch* (blocks only opening the camera). Nothing from v1.2 is included. |
@@ -318,7 +339,8 @@ Grant notification policy access from the **Feel** section (the app links you to
 | `pm disable-user --user 0 com.nothing.ntessentialrecorder` | Single press | Same, for the recorder |
 | `settings put secure nt_essential_voice_action_double_click 0` | Double press | Stops Nothing's own double-click |
 | `settings put secure nt_essential_voice_action_hold 0` | Long press | Stops Nothing's own hold action |
-| `pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS` | Auto-restore | Keeping the key enabled after updates |
+| `pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS` | Own-service listing | Keeping the key enabled after updates, and the payment guard's auto-pause/tile |
+| `appops set dev.lobha.remapper GET_USAGE_STATS allow` | Auto-resume | Payment guard putting the key back when you leave a payment app (or grant Usage access in Settings) |
 
 All are optional: without them the app still works, but Nothing OS keeps parts of the key to itself.
 
@@ -345,6 +367,7 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 - **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It forwards samples to a `GestureRecognizer` and restarts after a reboot; the screen reconciles it whenever the app opens.
 - **ActionRunner** executes one action through a narrow `KeyActions` interface for the accessibility-bound capabilities. It never keeps state except the torch flag, so a gesture and a key press behave identically.
 - **BatteryPolicy** is a pure decision over the settings snapshot, battery percentage and Battery Saver state. Both services consult it before firing; the gesture service also watches the battery broadcasts and stops or restarts its sensors to match.
+- **PaymentGuard** is the same kind of pure decision for payment apps: a watched package in front pauses the key service, any other app resumes it. `AccessibilityKeeper` takes the service on and off the enabled-accessibility list (only its own entry, only with the ADB grant), posts the resume notification and refreshes the Quick Settings tile; the gesture service polls usage stats every five seconds while paused and resumes when the payment app has been left.
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates.
 - **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
 - **Events** is a read-only in-process bus between the services and the UI.
@@ -383,7 +406,7 @@ How they were measured: CPU from `/proc/<pid>/stat` deltas over 60 s with the PI
 
 ## What is disabled, and why
 
-The app itself never disables anything on your phone and never writes system settings. Everything below is either a default you can change in the app, or a one-time change you can make yourself.
+The app never disables anything else on your phone. The one exception: with the optional ADB grant below, it removes and restores *its own* entry in the enabled-accessibility-services list (after updates, or while a payment app is open). Everything else is either a default you can change in the app, or a one-time change you can make yourself.
 
 ### Defaults that are deliberately inactive
 
@@ -394,6 +417,7 @@ The app itself never disables anything on your phone and never writes system set
 | Triple press **Do nothing** | There is no natural third action; nothing fires unless you map it |
 | Lock guards **off** | Key, gestures and camera launch work everywhere by default; turn on only the lock-screen guards you want |
 | Battery guard **off** | Pausing the remapper is your choice; when you do enable it, the Battery Saver link starts on because the system has already asked you to save power |
+| Payment guard **off** | Auto-pausing needs an ADB grant, so it is opt-in; the manual pause button and tile still need the grant to work without opening Settings |
 | Cloud backup **off** | Settings stay local instead of going into Android's cloud backup |
 | No Google Assistant action | Android only lets the system launch the assistant surface; third-party apps cannot, so the app does not pretend |
 | Haptics **Medium**, not Strong | A tick should confirm, not shout; you can pick Off, Light, Medium or Strong |
@@ -431,13 +455,14 @@ The app cannot change these itself (they are secure settings), which is why it s
 
 ## Permissions & privacy
 
-- **Accessibility**: needed to intercept the key. It reads only the active window's name (to know a camera is in front) and, in a camera, the shutter button. It never reads or stores screen text.
+- **Accessibility**: needed to intercept the key. It reads only the active window's package name (to know a camera is in front, and whether a watched payment app is), and, in a camera, the shutter button. It never reads or stores screen text.
 - **Foreground service (special use)**: keeps the sensor listener alive.
-- **Notifications**: the unavoidable foreground notification.
+- **Notifications**: the unavoidable foreground notification, plus the optional "paused for payments" reminder with its Resume action.
 - **Boot completed**: restarts the gesture listener after a reboot.
 - **Battery**: reads the percentage and Battery Saver state locally (no permission, no network) so the optional battery guard can pause the remapper.
 - **Notification policy access** (optional): lets ring cycling reach silent mode.
-- **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*.
+- **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*, and take it off the list while a payment app is open when you turn on the payment guard.
+- **PACKAGE_USAGE_STATS / Usage access** (optional, granted in Settings): lets the gesture listener notice you left a payment app and bring the key service back by itself. Nothing else is read.
 - **Cloud backup is off**: settings stay on the device and are not included in Android backup.
 - The app has **no internet permission**. Nothing leaves the phone.
 
@@ -460,6 +485,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 | Gestures fire in your pocket | Turn on *Ignore gestures* in **When locked** |
 | The camera opens from the lock screen | Turn on *Ignore camera launch* in **When locked** |
 | Key and gestures do nothing on low battery | Turn off *Pause on low battery*, raise *Pause below*, or turn off *Pause in Battery Saver* |
+| UPI/banking app says to turn off Remapper | Turn on *Auto-pause for payment apps* in **Payments** (needs the ADB grant), add the app to the watch list, or pause with the Quick Settings tile before opening it |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
 | Ring cycle never goes silent | Grant notification policy access from the Feel section |
 | Torch doesn't turn on | Some devices disable the flash while the camera is active |
@@ -488,8 +514,12 @@ app/src/main/java/dev/lobha/remapper/
     BatteryPolicy.kt         low battery / Battery Saver policy
     BatteryStatus.kt         reads the battery level and saver state
     LockGuard.kt             key / gesture / camera policy for the lock screen
+    PaymentGuard.kt          pause/resume policy for payment apps
+    PaymentTileService.kt    Quick Settings tile: pause/resume the key service
+    PaymentResumeReceiver.kt  "Resume key" action of the paused notification
+    ForegroundPackage.kt     usage-stats foreground app (auto-resume)
     GestureLifecycle.kt      the one start/stop rule
-    AccessibilityKeeper.kt   restores the key service after updates
+    AccessibilityKeeper.kt   takes the key service on/off the accessibility list
     BootReceiver.kt
   ui/
     RemapperScreen.kt        the screen
@@ -512,7 +542,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-100 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the picker filtering, the accessibility keeper and the gesture lifecycle.
+110 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, the picker filtering, the accessibility keeper and the gesture lifecycle.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 

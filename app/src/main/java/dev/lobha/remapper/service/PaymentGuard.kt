@@ -1,0 +1,40 @@
+package dev.lobha.remapper.service
+
+import dev.lobha.remapper.Settings
+
+/**
+ * The payment-app policy, kept free of Android types so it is unit-tested.
+ *
+ * UPI and banking apps refuse to transact while an unrecognized accessibility
+ * service is enabled, because one could read the screen (including the PIN
+ * pad) and tap on the user's behalf. There is no way for a third-party app to
+ * be exempted, so Remapper takes itself off the enabled-services list while a
+ * chosen payment app is in front, and comes back when the user leaves it.
+ */
+object PaymentGuard {
+
+    /** Well-known Indian UPI apps, watched by default. Any app can be added. */
+    val PRESET_PACKAGES: List<String> = listOf(
+        "com.google.android.apps.nbu.paisa.user", // Google Pay
+        "com.phonepe.app", // PhonePe
+        "com.paytm.android.app", // Paytm
+    )
+
+    /** True when [foregroundPackage] is a watched app Remapper should hide from. */
+    fun shouldPause(settings: Settings, foregroundPackage: String?, ownPackage: String): Boolean {
+        if (!settings.paymentGuard) return false
+        val pkg = foregroundPackage ?: return false
+        return pkg != ownPackage && pkg in settings.paymentGuardApps
+    }
+
+    /**
+     * True when the foreground app is no longer watched, so the key service can
+     * be put back. Unknown foreground (no usage access, screen just turned on)
+     * never resumes: staying paused is the safe side.
+     */
+    fun shouldResume(settings: Settings, foregroundPackage: String?, ownPackage: String): Boolean {
+        if (!settings.paymentGuard) return false
+        val pkg = foregroundPackage ?: return false
+        return pkg != ownPackage && pkg !in settings.paymentGuardApps
+    }
+}

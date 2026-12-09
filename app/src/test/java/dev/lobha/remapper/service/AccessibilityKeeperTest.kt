@@ -42,4 +42,27 @@ class AccessibilityKeeperTest {
             AccessibilityKeeper.enabledServicesWith(":a/b::", service),
         )
     }
+
+    @Test
+    fun removesOnlyTheTargetService() {
+        assertEquals(
+            "a/b:c/d",
+            AccessibilityKeeper.enabledServicesWithout("a/b:$service:c/d", service),
+        )
+        assertEquals(
+            "",
+            AccessibilityKeeper.enabledServicesWithout(service, service),
+        )
+    }
+
+    @Test
+    fun removalIsANoOpWhenAbsent() {
+        assertEquals(
+            "a/b:c/d",
+            AccessibilityKeeper.enabledServicesWithout("a/b:c/d", service),
+        )
+        assertEquals("", AccessibilityKeeper.enabledServicesWithout(null, service))
+        assertEquals("", AccessibilityKeeper.enabledServicesWithout("", service))
+        assertEquals("", AccessibilityKeeper.enabledServicesWithout("::", service))
+    }
 }
