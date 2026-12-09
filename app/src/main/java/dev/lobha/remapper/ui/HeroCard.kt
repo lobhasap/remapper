@@ -115,6 +115,75 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** 5-row dot-matrix glyph for one character (3 cols wide, m is 5). Unknown chars are blank. */
+internal fun dotGlyphFor(ch: Char): List<String> = when (ch) {
+    '0' -> listOf("111", "101", "101", "101", "111")
+    '1' -> listOf("010", "110", "010", "010", "111")
+    '2' -> listOf("111", "001", "111", "100", "111")
+    '3' -> listOf("111", "001", "111", "001", "111")
+    '4' -> listOf("101", "101", "111", "001", "001")
+    '5' -> listOf("111", "100", "111", "001", "111")
+    '6' -> listOf("111", "100", "111", "101", "111")
+    '7' -> listOf("111", "001", "001", "010", "010")
+    '8' -> listOf("111", "101", "111", "101", "111")
+    '9' -> listOf("111", "101", "111", "001", "111")
+    'r' -> listOf("111", "101", "100", "100", "100")
+    'e' -> listOf("011", "101", "111", "100", "011")
+    'm' -> listOf("10101", "11111", "10101", "10101", "10101")
+    'a' -> listOf("011", "101", "111", "101", "101")
+    'p' -> listOf("111", "101", "111", "100", "100")
+    'R' -> listOf("111", "101", "111", "110", "101")
+    'E' -> listOf("111", "100", "111", "100", "111")
+    'M' -> listOf("10001", "11011", "10101", "10001", "10001")
+    'A' -> listOf("010", "101", "111", "101", "101")
+    'P' -> listOf("111", "101", "111", "100", "100")
+    else -> listOf("000", "000", "000", "000", "000")
+}
+
+/** Total dot-grid width of [text] in pitch units (1 unit gap between glyphs). */
+internal fun dotTextUnits(text: String): Int {
+    if (text.isEmpty()) return 0
+    return text.sumOf { dotGlyphFor(it).first().length } + (text.length - 1)
+}
+
+/** Renders [text] in the same 5-row dot matrix as the scan digits ("250" format). */
+@Composable
+internal fun DotText(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    pitchDp: Float = 7f,
+) {
+    val pitch = pitchDp.dp
+    Canvas(
+        modifier
+            .size(width = pitch * dotTextUnits(text), height = pitch * 5)
+            .semantics { contentDescription = text },
+    ) {
+        val step = pitch.toPx()
+        val side = step * 0.68f
+        var offsetUnits = 0
+        text.forEach { ch ->
+            val pattern = dotGlyphFor(ch)
+            pattern.forEachIndexed { row, bits ->
+                bits.forEachIndexed { col, bit ->
+                    if (bit == '1') {
+                        val centerX = ((offsetUnits + col) * step) + step / 2
+                        val centerY = row * step + step / 2
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(centerX - side / 2, centerY - side / 2),
+                            size = Size(side, side),
+                            cornerRadius = CornerRadius(side * 0.22f, side * 0.22f),
+                        )
+                    }
+                }
+            }
+            offsetUnits += pattern.first().length + 1
+        }
+    }
+}
+
 @Composable
 internal fun DotDigits(value: Int, color: Color, label: String = "Scan code $value") {
     val patterns = mapOf(
@@ -306,11 +375,9 @@ internal fun HeroCard(
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "remapper",
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-1).sp,
+                    DotText(
+                        "remapper".uppercase(),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(Modifier.width(10.dp))
                     Box(
