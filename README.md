@@ -48,7 +48,7 @@ In display order: home in both themes, then the settings from top to bottom, the
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — wordmark with version badge, live connection status</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — wordmark with version badge and brand mark, live connection status</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — the same interface following the system light setting</sub></td>
   </tr>
   <tr>
@@ -246,7 +246,7 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 | The camera opens from the lock screen | Turn on *Ignore camera launch* in **When locked** |
 | Key and gestures do nothing on low battery | Turn off *Pause on low battery*, raise *Pause below*, or turn off *Pause in Battery Saver* |
 | UPI/banking app says to turn off Remapper | Turn on *Auto-pause for payment apps* in **Payments** (needs the ADB grant), add the app to the watch list, or pause with the Quick Settings tile before opening it |
-| Hero dots and ticker do not react | They light up on the first real Essential Key press or gesture — press or chop once and watch the hero |
+| Hero ticker does not react | It populates on the first real Essential Key press or gesture — press or chop once and watch the hero |
 | Key stays off after a payment | Tap **Resume key** (notification, Quick Settings tile, or the Payments card). Auto-resume needs the gesture listener running plus Usage access |
 | Auto-add payment apps found nothing | No installed app handles `upi://pay` intents yet; add apps manually with **Add an app** |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
@@ -418,7 +418,7 @@ For the curious — the app is two independent halves feeding one action runner:
 - **PaymentGuard** is the same kind of pure decision for payment apps: a watched package in front pauses the key service, any other app resumes it. `AccessibilityLifecycle` is the one state machine deciding pause/resume/restore; `AccessibilityKeeper` is the adapter that executes its decisions against Settings.Secure (only its own entry, only with the ADB grant), posts the resume notification and refreshes the Quick Settings tile; the payment watchdog polls usage stats every five seconds while paused and resumes when the payment app has been left — independent of the gesture listener.
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates.
 - **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
-- **Events** is a read-only in-process bus between the services and the UI; it also keeps the last four fired triggers (with timestamps) for the hero ticker and dot display.
+- **Events** is a read-only in-process bus between the services and the UI; it also keeps the last four fired triggers (with timestamps) for the hero ticker.
 
 ### Why scanCode 250
 
@@ -597,7 +597,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-153 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero dot patterns, capability refresh and gesture-status mapping.
+151 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, the brand-mark geometry, capability refresh and gesture-status mapping.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 

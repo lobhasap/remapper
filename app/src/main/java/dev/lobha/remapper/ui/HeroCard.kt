@@ -156,6 +156,62 @@ internal fun DotDigits(value: Int, color: Color, label: String = "Scan code $val
     }
 }
 
+internal enum class BrandSquareRole { Bar, Press }
+
+/** One square of the brand mark, in a 100x100 canvas. */
+internal data class BrandSquare(
+    val centerX: Float,
+    val centerY: Float,
+    val size: Float,
+    val cornerRadius: Float,
+    val role: BrandSquareRole,
+)
+
+/**
+ * T2 brand geometry: a white 4-square bar (the side key) with 2 press
+ * squares beside its middle. Inverted S4 proportions, sharp corners.
+ * The same mark (scaled) is the launcher icon; monochrome it is the QS tile.
+ */
+internal fun brandSquares(): List<BrandSquare> {
+    val square = 13f
+    val radius = 1.5f
+    val bar = listOf(28f, 44f, 60f, 76f).map { y ->
+        BrandSquare(38f, y, square, radius, BrandSquareRole.Bar)
+    }
+    val press = listOf(44f, 60f).map { y ->
+        BrandSquare(64f, y, square, radius, BrandSquareRole.Press)
+    }
+    return bar + press
+}
+
+@Composable
+internal fun BrandMark(modifier: Modifier = Modifier) {
+    val barColor = MaterialTheme.colorScheme.onSurface
+    val pressColor = MaterialTheme.colorScheme.primary
+    Canvas(
+        modifier
+            .size(54.dp)
+            .semantics { contentDescription = "Remapper logo" },
+    ) {
+        val scale = size.width / 100f
+        brandSquares().forEach { square ->
+            val side = square.size * scale
+            drawRoundRect(
+                color = if (square.role == BrandSquareRole.Press) pressColor else barColor,
+                topLeft = Offset(
+                    x = (square.centerX * scale) - (side / 2),
+                    y = (square.centerY * scale) - (side / 2),
+                ),
+                size = Size(side, side),
+                cornerRadius = CornerRadius(
+                    x = square.cornerRadius * scale,
+                    y = square.cornerRadius * scale,
+                ),
+            )
+        }
+    }
+}
+
 /** One ready-to-render ticker line: label, formatted time, fade alpha. */
 internal data class TickerRow(
     val label: String,
@@ -223,6 +279,13 @@ internal fun HeroCard(
                 }
             }
         }
+
+        // Brand mark in the empty top-right corner (T2: white bar, red presses).
+        BrandMark(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 18.dp, end = 20.dp),
+        )
 
         Column(
             modifier = Modifier.padding(22.dp),
