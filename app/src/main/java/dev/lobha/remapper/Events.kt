@@ -37,6 +37,9 @@ object Events : EventReader {
     private val _lastTrigger = MutableStateFlow("")
     override val lastTrigger: StateFlow<String> = _lastTrigger.asStateFlow()
 
+    private val _recentTriggers = MutableStateFlow<List<TriggerEvent>>(emptyList())
+    override val recentTriggers: StateFlow<List<TriggerEvent>> = _recentTriggers.asStateFlow()
+
     private val _gesturesRunning = MutableStateFlow(false)
     override val gesturesRunning: StateFlow<Boolean> = _gesturesRunning.asStateFlow()
 
@@ -48,6 +51,8 @@ object Events : EventReader {
 
     internal fun publishTrigger(label: String) {
         _lastTrigger.value = label
+        val event = TriggerEvent(label, System.currentTimeMillis())
+        _recentTriggers.value = (listOf(event) + _recentTriggers.value).take(4)
     }
 
     internal fun publishKey(info: KeyInfo) {

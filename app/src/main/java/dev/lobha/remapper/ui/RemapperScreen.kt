@@ -102,6 +102,7 @@ import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
+import dev.lobha.remapper.TriggerEvent
 import dev.lobha.remapper.Picker
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
@@ -141,6 +142,7 @@ fun RemapperScreen() {
     val learning by state.learning.collectAsState()
     val scanCode by state.scanCode.collectAsState()
     val lastTrigger by Events.lastTrigger.collectAsState()
+    val recentTriggers by Events.recentTriggers.collectAsState()
     val lastKey by Events.lastKey.collectAsState()
 
     var dndAccess by remember { mutableStateOf(hasDndAccess(context)) }
@@ -186,11 +188,14 @@ fun RemapperScreen() {
                 gesturesRunning = gesturesRunning,
                 gesturesPaused = gesturesPaused,
                 lastTrigger = lastTrigger,
+                recentTriggers = recentTriggers,
                 scanCode = scanCode,
             )
 
             SectionCard(
+                index = "01",
                 title = "Essential Key",
+                meta = "SCAN $scanCode",
                 subtitle = "scanCode $scanCode · " +
                     if (settings.consumeKey) "app owns the press" else "Nothing OS also sees it",
             ) {
@@ -995,6 +1000,36 @@ private fun HeroCard(
                         MaterialTheme.colorScheme.primary
                     },
                 )
+            }
+
+            if (recentTriggers.isNotEmpty()) {
+                val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
+                val alphas = listOf(0.85f, 0.5f, 0.32f)
+                Column(
+                    modifier = Modifier.animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    recentTriggers.take(3).forEachIndexed { index, event ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                timeFormat.format(Date(event.at)),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                event.label.uppercase(),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.8.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(
+                                    alpha = alphas.getOrElse(index) { 0.32f },
+                                ),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -21,6 +21,16 @@ class EventsTest {
     }
 
     @Test
+    fun recentTriggersAreNewestFirstAndCapped() {
+        repeat(6) { Events.publishTrigger("T$it") }
+
+        val recent = Events.recentTriggers.value
+        assertEquals(4, recent.size)
+        assertEquals("T5", recent.first().label)
+        assertEquals("T2", recent.last().label)
+    }
+
+    @Test
     fun gesturesRunningIsPublished() {
         Events.setGesturesRunning(true)
         assertTrue(Events.gesturesRunning.value)
