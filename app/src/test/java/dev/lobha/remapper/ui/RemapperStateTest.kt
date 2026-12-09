@@ -27,6 +27,8 @@ class RemapperStateTest {
         chopSensitivity: Float = 1f,
         twistSensitivity: Float = 1f,
         keepAccessibility: Boolean = false,
+        paymentGuard: Boolean = false,
+        paymentGuardApps: Set<String> = emptySet(),
     ) = Settings(
         consumeKey = consumeKey,
         cameraShutter = cameraShutter,
@@ -41,8 +43,8 @@ class RemapperStateTest {
         chopSensitivity = chopSensitivity,
         twistSensitivity = twistSensitivity,
         keepAccessibility = keepAccessibility,
-        paymentGuard = false,
-        paymentGuardApps = emptySet(),
+        paymentGuard = paymentGuard,
+        paymentGuardApps = paymentGuardApps,
     )
 
     private class FakeStore(
@@ -296,5 +298,22 @@ class RemapperStateTest {
 
         state.removeWatchPackage("com.example.bank")
         assertEquals(emptySet<String>(), store.stored.paymentGuardApps)
+    }
+
+    @Test
+    fun autoAddWatchPackagesUnionsWithoutDuplicates() {
+        val store = FakeStore(settings(paymentGuardApps = setOf("com.example.bank")))
+        val (state, _) = state(store)
+
+        state.addWatchPackages(setOf("com.example.bank", "com.example.upi"))
+
+        assertEquals(
+            setOf("com.example.bank", "com.example.upi"),
+            state.settings.value.paymentGuardApps,
+        )
+        assertEquals(
+            setOf("com.example.bank", "com.example.upi"),
+            store.stored.paymentGuardApps,
+        )
     }
 }

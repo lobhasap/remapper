@@ -112,6 +112,9 @@ class RemapperState(
     fun addWatchPackage(pkg: String) =
         update { it.copy(paymentGuardApps = it.paymentGuardApps + pkg) }
 
+    fun addWatchPackages(pkgs: Set<String>) =
+        update { it.copy(paymentGuardApps = it.paymentGuardApps + pkgs) }
+
     fun removeWatchPackage(pkg: String) =
         update { it.copy(paymentGuardApps = it.paymentGuardApps - pkg) }
 

@@ -181,7 +181,7 @@ UPI and banking apps (Google Pay, PhonePe, Paytm, BHIM, bank apps) refuse to tra
 | Setting | Default | Effect |
 | --- | --- | --- |
 | Auto-pause for payment apps | off | While a chosen app is in front, the key service removes itself from the enabled-accessibility list. Needs the one-time `WRITE_SECURE_SETTINGS` ADB grant (same as *Keep enabled after updates*). |
-| Apps that pause the key | Google Pay, PhonePe, Paytm | Add or remove any installed app (for example BHIM or your bank's app). |
+| Apps that pause the key | Google Pay, PhonePe, Paytm | Add or remove any installed app (for example BHIM or your bank's app). **Auto-add payment apps** finds every installed app that handles a `upi://pay` intent — exactly the apps a merchant like Zomato or Swiggy can trigger — and adds them all at once. |
 | Auto-resume when you leave | off | The gesture listener watches usage stats and puts the key service back once a different app is in front. Needs the Usage-access grant from Settings. |
 | Pause key for payments | — | Manual one-tap toggle in the app, and as a Quick Settings tile ("Remapper key"). Works even with auto-pause off. |
 
@@ -236,7 +236,7 @@ Grab the latest APK (**v1.4**) from the [Releases page](https://github.com/lobha
 
 | Version | What changed |
 | --- | --- |
-| **v1.4** | **Payment guard.** UPI and banking apps block payments while any unrecognized accessibility service is enabled. The new *Payments* card can take the key service off the accessibility list while a chosen app (Google Pay, PhonePe and Paytm by default) is open and put it back when you leave, plus a manual pause/resume button and a Quick Settings tile. Needs the same one-time ADB grant as keep-enabled; without it everything falls back to opening Accessibility Settings. |
+| **v1.4** | **Payment guard.** UPI and banking apps block payments while any unrecognized accessibility service is enabled. The new *Payments* card can take the key service off the accessibility list while a chosen app (Google Pay, PhonePe and Paytm by default) is open and put it back when you leave, plus a manual pause/resume button and a Quick Settings tile, and one-tap auto-detection of every installed UPI app. Needs the same one-time ADB grant as keep-enabled; without it everything falls back to opening Accessibility Settings. |
 | **v1.3** | **Signed release and privacy hardening.** Same battery guard and lock-screen guards, now a non-debuggable, minified APK signed with a private release key. Android cloud backup is disabled. Because the signing key changed, uninstall a debug-signed v1.2 or older first. |
 | **v1.2** | **Battery guard.** Pause the key and gestures below a configurable battery percentage (1–50%, default 15%) and/or whenever Android Battery Saver is on. The home pill shows **PAUSED**, the sensors stop, and the key is returned to the system instead of firing an action. |
 | **v1.1** | **Lock-screen guards only.** A new *When locked* card with three independent switches: *Ignore key* (blocks all key actions and the camera shutter), *Ignore gestures* (blocks chop/twist/flip), and *Ignore camera launch* (blocks only opening the camera). Nothing from v1.2 is included. |
@@ -518,6 +518,7 @@ app/src/main/java/dev/lobha/remapper/
     BatteryStatus.kt         reads the battery level and saver state
     LockGuard.kt             key / gesture / camera policy for the lock screen
     PaymentGuard.kt          pause/resume policy for payment apps
+    PaymentAppDetector.kt    finds installed UPI apps (upi://pay handlers)
     PaymentTileService.kt    Quick Settings tile: pause/resume the key service
     PaymentResumeReceiver.kt  "Resume key" action of the paused notification
     ForegroundPackage.kt     usage-stats foreground app (auto-resume)

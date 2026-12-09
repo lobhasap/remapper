@@ -86,6 +86,7 @@ import dev.lobha.remapper.service.AccessibilityKeeper
 import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.ForegroundPackage
 import dev.lobha.remapper.service.KeyAccessibilityService
+import dev.lobha.remapper.service.PaymentAppDetector
 import kotlin.math.roundToInt
 
 private const val ESSENTIAL_SPACE = "com.nothing.ntessentialspace"
@@ -120,6 +121,7 @@ fun RemapperScreen() {
     var canWriteSettings by remember { mutableStateOf(canWriteSecureSettings(context)) }
     var usageAccess by remember { mutableStateOf(ForegroundPackage.hasUsageAccess(context)) }
     var watchPickerOpen by remember { mutableStateOf(false) }
+    var autoAddMessage by remember { mutableStateOf<String?>(null) }
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
     var packages by remember { mutableStateOf(packageStates(context)) }
@@ -475,6 +477,32 @@ fun RemapperScreen() {
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Text("Add an app", fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val found = PaymentAppDetector.detect(context)
+                            val added = found - settings.paymentGuardApps
+                            state.addWatchPackages(found)
+                            autoAddMessage = when {
+                                found.isEmpty() -> "No payment apps found on this phone"
+                                added.isEmpty() ->
+                                    "All ${found.size} payment app(s) already in the list"
+
+                                else -> "Added ${added.size} payment app(s) from this phone"
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text("Auto-add payment apps", fontSize = 12.sp)
+                    }
+                    autoAddMessage?.let { message ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            message,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 Divider()
