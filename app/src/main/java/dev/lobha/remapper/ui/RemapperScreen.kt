@@ -29,7 +29,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -344,27 +348,52 @@ fun RemapperScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(100))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(100))
+                        .padding(4.dp)
+                        .selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     listOf("Off" to 0, "Light" to 1, "Medium" to 2, "Strong" to 3)
                         .forEach { (label, value) ->
-                            FilterChip(
-                                selected = settings.hapticStrength == value,
-                                onClick = { state.setHapticStrength(value) },
-                                label = { Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium) },
-                                shape = RoundedCornerShape(100),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.onBackground,
-                                    selectedLabelColor = MaterialTheme.colorScheme.background,
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = settings.hapticStrength == value,
-                                    borderColor = MaterialTheme.colorScheme.outline,
-                                    selectedBorderColor = MaterialTheme.colorScheme.onBackground,
-                                ),
+                            val selected = settings.hapticStrength == value
+                            val segmentColor by animateColorAsState(
+                                if (selected) {
+                                    MaterialTheme.colorScheme.onBackground
+                                } else {
+                                    Color.Transparent
+                                },
+                                tween(180),
+                                label = "hapticSegment",
                             )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(100))
+                                    .background(segmentColor)
+                                    .selectable(
+                                        selected = selected,
+                                        onClick = { state.setHapticStrength(value) },
+                                        role = Role.RadioButton,
+                                    )
+                                    .padding(vertical = 9.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    label,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.background
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
                         }
                 }
                 Divider()
@@ -1265,6 +1294,109 @@ private fun SettingSlider(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            repeat(9) { tick ->
+                val tickValue = range.start + (tick / 8f) * (range.endInclusive - range.start)
+                Box(
+                    Modifier
+                        .size(width = 2.dp, height = 5.dp)
+                        .clip(RoundedCornerShape(100))
+                        .background(
+                            if (value >= tickValue) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
+                            },
+                        ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TriggerGlyph(trigger: Trigger, color: Color) {
+    Canvas(Modifier.size(22.dp)) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val sw = 1.7.dp.toPx()
+        fun dot(x: Float, y: Float, r: Float) = drawCircle(color, r, Offset(x, y))
+
+        when (trigger) {
+            Trigger.KEY_SINGLE -> dot(cx, cy, 4.dp.toPx())
+
+            Trigger.KEY_DOUBLE -> {
+                dot(cx - 6.dp.toPx(), cy, 3.2.dp.toPx())
+                dot(cx + 6.dp.toPx(), cy, 3.2.dp.toPx())
+            }
+
+            Trigger.KEY_TRIPLE -> {
+                dot(cx - 7.5.dp.toPx(), cy, 2.8.dp.toPx())
+                dot(cx, cy, 2.8.dp.toPx())
+                dot(cx + 7.5.dp.toPx(), cy, 2.8.dp.toPx())
+            }
+
+            Trigger.KEY_LONG -> {
+                dot(cx - 4.dp.toPx(), cy, 3.4.dp.toPx())
+                drawLine(
+                    color,
+                    Offset(cx, cy),
+                    Offset(cx + 8.dp.toPx(), cy),
+                    sw,
+                    StrokeCap.Round,
+                )
+            }
+
+            Trigger.GESTURE_CHOP -> {
+                for (dx in listOf(-5.dp.toPx(), 5.dp.toPx())) {
+                    drawLine(
+                        color,
+                        Offset(cx + dx, 6.dp.toPx()),
+                        Offset(cx + dx, 16.dp.toPx()),
+                        2.dp.toPx(),
+                        StrokeCap.Round,
+                    )
+                    dot(cx + dx, 3.5.dp.toPx(), 1.6.dp.toPx())
+                }
+            }
+
+            Trigger.GESTURE_TWIST -> {
+                drawArc(
+                    color = color,
+                    startAngle = -70f,
+                    sweepAngle = 220f,
+                    useCenter = false,
+                    topLeft = Offset(4.dp.toPx(), 4.dp.toPx()),
+                    size = Size(14.dp.toPx(), 14.dp.toPx()),
+                    style = Stroke(sw, cap = StrokeCap.Round),
+                )
+                dot(cx + 2.4.dp.toPx(), cy - 6.6.dp.toPx(), 2.dp.toPx())
+                dot(cx - 6.1.dp.toPx(), cy + 3.5.dp.toPx(), 2.dp.toPx())
+            }
+
+            Trigger.GESTURE_FLIP -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(cx - 7.dp.toPx(), 9.dp.toPx()),
+                    size = Size(14.dp.toPx(), 7.dp.toPx()),
+                    cornerRadius = CornerRadius(2.dp.toPx()),
+                    style = Stroke(sw),
+                )
+                drawLine(
+                    color,
+                    Offset(cx, 2.dp.toPx()),
+                    Offset(cx, 6.dp.toPx()),
+                    sw,
+                    StrokeCap.Round,
+                )
+                dot(cx, 18.5.dp.toPx(), 1.8.dp.toPx())
+            }
+        }
     }
 }
 
