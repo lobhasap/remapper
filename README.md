@@ -9,7 +9,7 @@ Chop / twist / flip ──────────┘
 ```
 
 <!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
-[![Release v1.8](https://img.shields.io/badge/release-v1.8-blue)](https://github.com/lobhasap/remapper/releases/latest)
+[![Release v1.9](https://img.shields.io/badge/release-v1.9-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
@@ -17,7 +17,7 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 > **New to the app?** Install takes a minute: [Quick start](#quick-start). The rest of this page is the reference — feature details, optional ADB grants, how it works under the hood, and measured battery numbers.
 
-> **v1.8 — architecture deepening.** Same features and interface as v1.7; trigger dispatch, the accessibility lifecycle, the payment watchdog, settings bounds and the screen internals are reorganised behind deeper seams, the battery gate is now read live on both inputs, and payment auto-resume no longer depends on the gesture listener. See [Version history](#version-history).
+> **v1.9 — UI deepening and hero polish.** The screen internals are reorganised behind narrower seams (per-section parameters, one command-block module, capability refresh behind the state holder, semantic theme tokens), the interface is now portrait-only, and the hero gets an uppercase dot-matrix REMAPPER wordmark in the same 5-row format as the scan digits, the new T2 brand mark (also the launcher and Quick Settings icons), and the blueprint grid in both themes. No behavior changes beyond the portrait lock. See [Version history](#version-history).
 
 ## Contents
 
@@ -48,7 +48,7 @@ In display order: home in both themes, then the settings from top to bottom, the
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — wordmark with version badge and brand mark, live connection status</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — dot-matrix wordmark with version badge and brand mark, live connection status</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — the same interface following the system light setting</sub></td>
   </tr>
   <tr>
@@ -107,9 +107,9 @@ That's the whole install — no root, no computer needed for the basics. The ext
 
 ## Download & install
 
-Grab the latest APK (**v1.8**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+Grab the latest APK (**v1.9**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7 → v1.8 installs in place and keeps your settings.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8 → v1.9 installs in place and keeps your settings.
 
 ### Install from a release
 
@@ -121,6 +121,7 @@ Grab the latest APK (**v1.8**) from the [Releases page](https://github.com/lobha
 
 | Version | What changed |
 | --- | --- |
+| **v1.9** | **UI deepening and hero polish.** Screen sections now take only the values and setters they use (no shared environment object), the three ADB command blocks share one module, capability refresh sits behind the state holder, payments decisions move into their owners, and theme colors are semantic tokens — no intended behavior changes. The interface is portrait-only, the hero wordmark is an uppercase dot-matrix REMAPPER in the same 5-row format as the scan digits, the T2 brand mark (white bar + red presses) becomes the launcher and Quick Settings tile icons too, the blueprint grid now shows in dark mode, and the last-action readout is cleaned up. |
 | **v1.8** | **Architecture deepening.** Internal reorganisation, no UI or behavior changes intended beyond the fixes noted: one TriggerDispatcher owns guard ordering for both inputs (battery now read live on the gesture path too, fixing a stale-threshold window), the accessibility lifecycle is one tested state machine, the payment watchdog is its own module (auto-resume works with gestures off, and a pause is no longer stranded if the guard is toggled off mid-pause), settings bounds have single owners with a shared `Settings.defaults()`, triggers publish structured identity instead of label strings, gesture running-state truth sits behind the control seam, and ActionRunner's system edges sit behind adapters with the full action table JVM-tested. Screen split into section/hero/widget/picker/capability files. |
 | **v1.7** | **Signature hero and mechanical controls.** A dot-matrix REMAPPER wordmark and scan-code digits rendered in Canvas, a live dot display in the hero corner that shows the last trigger's pattern and pulses on every trigger (and once on launch), dot-digit readouts on the sliders, a faint blueprint grid behind the light-mode hero, numbered module headers (01–09) with live mono metadata, trigger badges drawn as motion diagrams with a physical keycap press settle, discrete tick marks under the sliders, a segmented haptic selector, a recent-events ticker in the hero, and command-palette pickers (`> Search…`, numbered categories, animated rows). Visual only — no behavior or permission changes. All screenshots recaptured. |
 | **v1.6** | **Light mode.** The interface follows the system dark/light setting via `isSystemInDarkTheme()`: a paper-and-ink light palette (white surfaces, hairline borders, deeper red and green tuned for contrast on white, white-thumb switches) matched against the existing dark theme, with theme-aware hero, cards, pickers, sliders and terminal panels. Dark mode is unchanged. No behavior or permission changes. |
@@ -450,7 +451,7 @@ Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** 
 | --- | --- |
 | Cold start | 282 ms |
 | Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.07 MB (v1.8) |
+| Release APK | 2.09 MB (v1.9) |
 | Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
 | Processes | one app process, one foreground service |
 
@@ -576,7 +577,7 @@ app/src/main/java/dev/lobha/remapper/
     AndroidRemapperState.kt  Config + service adapters
     Picker.kt                shared picker sheet
     Theme.kt
-    HeroCard.kt              hero (wordmark, brand mark, ticker), dot-digit readout, status pills
+    HeroCard.kt              hero (dot-matrix wordmark, brand mark, ticker), dot-digit readout, status pills
     SectionWidgets.kt        SectionCard, rows, slider, trigger cards, glyphs
     RemapperSections.kt      the nine numbered sections
     ScreenPickers.kt         action/app picker sheets
@@ -597,7 +598,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-151 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, the brand-mark geometry, capability refresh and gesture-status mapping.
+154 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, capability refresh and gesture-status mapping.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 
