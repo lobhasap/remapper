@@ -200,7 +200,7 @@ internal fun SectionCard(
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+            border = BorderStroke(1.dp, hairlineBorder()),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(20.dp), content = content)
@@ -281,25 +281,14 @@ internal fun SwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onChecked,
-            colors = if (isSystemInDarkTheme()) {
-                SwitchDefaults.colors(
-                    checkedThumbColor = Color.Black,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = Color(0xFF8A8A8A),
-                    uncheckedTrackColor = Color(0xFF232323),
-                    uncheckedBorderColor = Color(0xFF3A3A3A),
-                )
-            } else {
-                SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFDDDDDD),
-                    uncheckedBorderColor = Color(0xFFC6C6C6),
-                )
-            },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = switchCheckedThumb(),
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedBorderColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = switchUncheckedThumb(),
+                uncheckedTrackColor = switchUncheckedTrack(),
+                uncheckedBorderColor = switchUncheckedBorder(),
+            ),
         )
     }
 }
@@ -484,9 +473,9 @@ internal fun TriggerCard(
         label = "keycap",
     )
     Surface(
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f),
+        color = hairlineFill(),
         shape = shape,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+        border = BorderStroke(1.dp, hairlineBorder()),
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -545,8 +534,8 @@ internal fun TriggerCard(
             Box(
                 modifier = Modifier
                     .size(24.dp)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f), CircleShape)
-                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape),
+                    .background(hairlineFill(), CircleShape)
+                    .border(1.dp, hairlineBorder(), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("›", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -579,7 +568,7 @@ internal fun PackageRow(label: String, packageName: String, enabled: Boolean) {
 
 @Composable
 internal fun StatusDot(on: Boolean) {
-    val color = if (on) goodColor() else Color(0xFF4A4A4A)
+    val color = if (on) goodColor() else statusOffColor()
     val pulse by rememberInfiniteTransition(label = "statusPulse").animateFloat(
         initialValue = 0.25f,
         targetValue = 0.7f,
@@ -607,11 +596,11 @@ internal fun CommandBlock(command: String, copyLabel: String = "Copy command") {
             fontFamily = FontFamily.Monospace,
             fontSize = 10.sp,
             lineHeight = 16.sp,
-            color = InkDim,
+            color = CommandBoxForeground,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.Black)
+                .background(CommandBoxBackground)
                 .padding(12.dp),
         )
         TextButton(onClick = { clipboard.setText(AnnotatedString(command)) }) {

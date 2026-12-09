@@ -1,18 +1,11 @@
 package dev.lobha.remapper.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 // Nothing OS palette: near-black canvas, graphite surfaces, one loud accent.
 val NothingBlack = Color(0xFF070707)
@@ -38,6 +31,53 @@ val GoodLight = Color(0xFF0F7A43)
 /** The "everything is live" green, readable on both canvas colors. */
 @Composable
 fun goodColor(): Color = if (isSystemInDarkTheme()) GoodDark else GoodLight
+
+/** Semantic hairline tokens: the repeated fill+border pair on cards and pills. */
+@Composable
+internal fun hairlineFill(): Color =
+    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)
+
+@Composable
+internal fun hairlineBorder(): Color =
+    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+
+/** Terminal-style command boxes stay black with dim text in both themes. */
+internal val CommandBoxBackground: Color = Color.Black
+internal val CommandBoxForeground: Color = InkDim
+
+/** Hero gradient stops per theme. */
+@Composable
+internal fun heroGradientStops(): List<Color> = if (isSystemInDarkTheme()) {
+    listOf(Color(0xFF1E1E1E), Color(0xFF0B0B0B))
+} else {
+    listOf(Color.White, Color(0xFFE9E9E9))
+}
+
+/** Hero aura strength per theme. */
+@Composable
+internal fun heroAuraAlpha(): Float = if (isSystemInDarkTheme()) 0.16f else 0.10f
+
+/** Switch colors per theme (checked track/border are primary in both). */
+@Composable
+internal fun switchCheckedThumb(): Color =
+    if (isSystemInDarkTheme()) Color.Black else Color.White
+
+@Composable
+internal fun switchUncheckedThumb(): Color =
+    if (isSystemInDarkTheme()) Color(0xFF8A8A8A) else Color.White
+
+@Composable
+internal fun switchUncheckedTrack(): Color =
+    if (isSystemInDarkTheme()) Color(0xFF232323) else Color(0xFFDDDDDD)
+
+@Composable
+internal fun switchUncheckedBorder(): Color =
+    if (isSystemInDarkTheme()) Color(0xFF3A3A3A) else Color(0xFFC6C6C6)
+
+/** The "off" status dot color per theme. */
+@Composable
+internal fun statusOffColor(): Color =
+    if (isSystemInDarkTheme()) Color(0xFF4A4A4A) else MaterialTheme.colorScheme.onSurfaceVariant
 
 private val darkColors = darkColorScheme(
     primary = NothingRed,
@@ -93,48 +133,10 @@ private val lightColors = lightColorScheme(
     scrim = Color.Black,
 )
 
-private val shapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp),
-)
-
-private val typography = Typography(
-    headlineLarge = TextStyle(
-        fontSize = 34.sp,
-        lineHeight = 38.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-1).sp,
-    ),
-    headlineSmall = TextStyle(
-        fontSize = 22.sp,
-        lineHeight = 26.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.4).sp,
-    ),
-    titleMedium = TextStyle(
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.Medium,
-    ),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),
-    labelSmall = TextStyle(
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.2.sp,
-    ),
-)
-
 @Composable
 fun RemapperTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) darkColors else lightColors,
-        shapes = shapes,
-        typography = typography,
         content = content,
     )
 }

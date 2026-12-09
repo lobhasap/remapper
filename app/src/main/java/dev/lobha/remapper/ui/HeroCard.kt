@@ -280,15 +280,9 @@ internal fun HeroCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .background(
-                Brush.linearGradient(
-                    colors = if (isSystemInDarkTheme()) {
-                        listOf(Color(0xFF1E1E1E), Color(0xFF0B0B0B))
-                    } else {
-                        listOf(Color.White, Color(0xFFE9E9E9))
-                    },
-                ),
+                Brush.linearGradient(colors = heroGradientStops()),
             )
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f), RoundedCornerShape(24.dp)),
+            .border(1.dp, hairlineBorder(), RoundedCornerShape(24.dp)),
     ) {
         // Faint red aura behind the dot matrix, like a backlit Nothing glyph.
         Box(
@@ -299,7 +293,7 @@ internal fun HeroCard(
                     Brush.radialGradient(
                         colors = listOf(
                             MaterialTheme.colorScheme.primary.copy(
-                                alpha = if (isSystemInDarkTheme()) 0.16f else 0.10f,
+                                alpha = heroAuraAlpha(),
                             ),
                             Color.Transparent,
                         ),
@@ -483,8 +477,8 @@ internal fun StatusPill(label: String, on: Boolean, state: String) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(100))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(100))
+            .background(hairlineFill())
+            .border(1.dp, hairlineBorder(), RoundedCornerShape(100))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
