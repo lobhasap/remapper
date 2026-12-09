@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActionRunnerTest {
@@ -93,5 +94,173 @@ class ActionRunnerTest {
         assertEquals(emptyList<GlobalAction>(), actions.globals)
         assertEquals(0, actions.captures)
         assertEquals(0, actions.shutters)
+    }
+
+    // ------------------------------------------------------------ system port seam
+
+    private class FakePort : SystemActionPort {
+        var flash = true
+        var torchOn = false
+        val torchSets = mutableListOf<Boolean>()
+        var cameraOpened = false
+        val mediaKeys = mutableListOf<Int>()
+        var ringer = 2 // AudioManager.RINGER_MODE_NORMAL
+        val ringerSets = mutableListOf<Int>()
+        var silentAllowed = true
+        var launchable = true
+        val launched = mutableListOf<String>()
+        val toasts = mutableListOf<String>()
+
+        override fun toast(message: String) {
+            toasts += message
+        }
+
+        override fun hasFlash(): Boolean = flash
+
+        override fun isTorchOn(): Boolean = torchOn
+
+        override fun setTorch(on: Boolean) {
+            torchSets += on
+            torchOn = on
+        }
+
+        override fun openCamera() {
+            cameraOpened = true
+        }
+
+        override fun dispatchMediaKey(keyCode: Int) {
+            mediaKeys += keyCode
+        }
+
+        override fun ringerMode(): Int = ringer
+
+        override fun setRingerMode(mode: Int) {
+            ringerSets += mode
+            ringer = mode
+        }
+
+        override fun canSilent(): Boolean = silentAllowed
+
+        override fun hasLaunchIntent(packageName: String): Boolean = launchable
+
+        override fun startApp(packageName: String) {
+            launched += packageName
+        }
+    }
+
+    @Test
+    fun torchTogglesThroughThePort() {
+        val port = FakePort()
+
+        ActionRunner.run(port, null, ActionSpec(ActionType.TORCH))
+        ActionRunner.run(port, null, ActionSpec(ActionType.TORCH))
+
+        assertEquals(listOf(true, false), port.torchSets)
+    }
+
+    @Test
+    fun torchWithoutFlashToastsAndDoesNotSet() {
+        val port = FakePort().apply { flash = false }
+
+        ActionRunner.run(port, null, ActionSpec(ActionType.TORCH))
+
+        assertEquals(listOf("This device has no flash"), port.toasts)
+        assertTrue(port.torchSets.isEmpty())
+    }
+
+    @Test
+    fun ringerCycleHonoursSilentAccess() {
+        val port = FakePort().apply { silentAllowed = true; ringer = 2 }
+
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
+
+        assertEquals(listOf(1, 0, 2), port.ringerSets)
+    }
+
+    @Test
+    fun ringerCycleWithoutSilentAccessSkipsSilentAndCoercesUnknown() {
+        val port = FakePort().apply { silentAllowed = false; ringer = 1 }
+
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
+        assertEquals(listOf(2), port.ringerSets)
+
+        // Unknown current mode (e.g. 99) coerces to the head of the cycle.
+        port.ringer = 99
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
+        assertEquals(listOf(2, 2), port.ringerSets)
+    }
+
+    @Test
+    fun nextRingerModeIsPure() {
+        assertEquals(1, ActionRunner.nextRingerMode(2, canSilent = true))
+        assertEquals(0, ActionRunner.nextRingerMode(1, canSilent = true))
+        assertEquals(2, ActionRunner.nextRingerMode(0, canSilent = true))
+        assertEquals(2, ActionRunner.nextRingerMode(1, canSilent = false))
+        assertEquals(2, ActionRunner.nextRingerMode(99, canSilent = false))
+    }
+
+    @Test
+    fun mediaKeysAndCameraGoThroughThePort() {
+        val port = FakePort()
+
+        ActionRunner.run(port, null, ActionSpec(ActionType.PLAY_PAUSE))
+        ActionRunner.run(port, null, ActionSpec(ActionType.NEXT_TRACK))
+        ActionRunner.run(port, null, ActionSpec(ActionType.PREV_TRACK))
+        ActionRunner.run(port, null, ActionSpec(ActionType.CAMERA))
+
+        assertEquals(3, port.mediaKeys.size)
+        assertTrue(port.cameraOpened)
+    }
+
+    @Test
+    fun openAppValidatesBeforeLaunching() {
+        val port = FakePort()
+
+        ActionRunner.run(port, null, ActionSpec(ActionType.OPEN_APP))
+        assertEquals(listOf("No app chosen yet"), port.toasts)
+
+        port.launchable = false
+        ActionRunner.run(
+            port, null,
+            ActionSpec(ActionType.OPEN_APP, dev.lobha.remapper.ActionParams.App("com.gone", "Gone")),
+        )
+        assertEquals("That app is not installed any more", port.toasts.last())
+
+        port.launchable = true
+        ActionRunner.run(
+            port, null,
+            ActionSpec(ActionType.OPEN_APP, dev.lobha.remapper.ActionParams.App("com.example", "Example")),
+        )
+        assertEquals(listOf("com.example"), port.launched)
+    }
+
+    @Test
+    fun accessibilityActionsToastThroughThePortWhenUnavailable() {
+        val port = FakePort()
+
+        ActionRunner.run(port, null, ActionSpec(ActionType.HOME))
+        ActionRunner.run(port, null, ActionSpec(ActionType.CAMERA_SHUTTER))
+        ActionRunner.run(port, null, ActionSpec(ActionType.SCREENSHOT))
+
+        assertEquals(
+            listOf(
+                "Enable the accessibility service first",
+                "Enable the accessibility service first",
+                "Enable the accessibility service first",
+            ),
+            port.toasts,
+        )
+    }
+
+    @Test
+    fun screenshotFailureToastsThroughThePort() {
+        val port = FakePort()
+        val actions = FakeKeyActions(globalResult = false, captureResult = false)
+
+        ActionRunner.run(port, actions, ActionSpec(ActionType.SCREENSHOT))
+
+        assertEquals(listOf("Screenshot failed"), port.toasts)
     }
 }
