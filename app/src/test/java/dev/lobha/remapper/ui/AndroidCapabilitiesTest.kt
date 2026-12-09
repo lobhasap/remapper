@@ -37,6 +37,30 @@ class AndroidCapabilitiesTest {
     }
 
     @Test
+    fun gestureStatusPriorityIsPausedThenRunningThenEnabled() {
+        assertEquals(
+            GestureStatus.PAUSED,
+            gestureStatus(running = true, paused = true, enabled = true),
+        )
+        assertEquals(
+            GestureStatus.LISTENING,
+            gestureStatus(running = true, paused = false, enabled = true),
+        )
+        assertEquals(
+            GestureStatus.LISTENING,
+            gestureStatus(running = true, paused = false, enabled = false),
+        )
+        assertEquals(
+            GestureStatus.STARTING,
+            gestureStatus(running = false, paused = false, enabled = true),
+        )
+        assertEquals(
+            GestureStatus.OFF,
+            gestureStatus(running = false, paused = false, enabled = false),
+        )
+    }
+
+    @Test
     fun dedupeAndSortAppsByPackageThenLabel() {
         val input = listOf(
             AppEntry("beta", "com.b"),

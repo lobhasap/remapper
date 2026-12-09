@@ -164,6 +164,30 @@ internal fun openAppInfo(context: Context, pkg: String) {
     )
 }
 
+/** Where to send the user to grant each capability this module reads. */
+internal fun openAccessibilitySettings(context: Context) {
+    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+}
+
+internal fun openNotificationPolicySettings(context: Context) {
+    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+}
+
+internal fun openUsageAccessSettings(context: Context) {
+    context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+}
+
+/** The one status word for the gesture listener, shared by hero and section 02. */
+internal enum class GestureStatus { PAUSED, LISTENING, STARTING, OFF }
+
+internal fun gestureStatus(running: Boolean, paused: Boolean, enabled: Boolean): GestureStatus =
+    when {
+        paused -> GestureStatus.PAUSED
+        running -> GestureStatus.LISTENING
+        enabled -> GestureStatus.STARTING
+        else -> GestureStatus.OFF
+    }
+
 internal fun loadApps(context: Context): List<AppEntry> {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     val resolved = context.packageManager

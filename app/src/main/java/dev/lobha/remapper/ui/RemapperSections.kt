@@ -85,7 +85,7 @@ internal fun EssentialKeySection(
             value = if (accessibilityOn) "ON" else "OFF",
             valueColor = if (accessibilityOn) goodColor() else MaterialTheme.colorScheme.primary,
             onClick = {
-                context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
+                openAccessibilitySettings(context)
             },
         )
         Divider()
@@ -161,21 +161,16 @@ internal fun MotionGesturesSection(
     SectionCard(
         index = "02",
         title = "Motion gestures",
-        meta = when {
-            gesturesPaused -> "PAUSED"
-            gesturesRunning -> "LISTENING"
-            settings.gesturesEnabled -> "STARTING"
-            else -> "OFF"
-        },
+        meta = gestureStatus(gesturesRunning, gesturesPaused, settings.gesturesEnabled).name,
         subtitle = "Moto-style, straight from the sensors",
     ) {
         SwitchRow(
             title = "Gesture listener",
-            subtitle = when {
-                gesturesPaused -> "Paused to save battery"
-                gesturesRunning -> "Listening for chop, twist and flip"
-                settings.gesturesEnabled -> "Starting…"
-                else -> "Off"
+            subtitle = when (gestureStatus(gesturesRunning, gesturesPaused, settings.gesturesEnabled)) {
+                GestureStatus.PAUSED -> "Paused to save battery"
+                GestureStatus.LISTENING -> "Listening for chop, twist and flip"
+                GestureStatus.STARTING -> "Starting…"
+                GestureStatus.OFF -> "Off"
             },
             checked = settings.gesturesEnabled,
         ) { checked ->
@@ -298,7 +293,7 @@ internal fun FeelSection(
             value = if (dndAccess) "ON" else "OFF",
             valueColor = if (dndAccess) goodColor() else MaterialTheme.colorScheme.primary,
             onClick = {
-                context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                openNotificationPolicySettings(context)
             },
         )
     }
@@ -439,7 +434,7 @@ internal fun PaymentsSection(
                     value = if (usageAccess) "ON" else "OFF",
                     valueColor = if (usageAccess) goodColor() else MaterialTheme.colorScheme.primary,
                     onClick = {
-                        context.startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
+                        openUsageAccessSettings(context)
                     },
                 )
                 Divider()
@@ -509,7 +504,7 @@ internal fun PaymentsSection(
             onClick = {
                 val handled = AccessibilityKeeper.toggle(context)
                 if (!handled) {
-                    context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
+                    openAccessibilitySettings(context)
                 }
                 onPaymentsActionHandled()
             },

@@ -254,6 +254,7 @@ internal fun HeroCard(
     accessibilityOn: Boolean,
     gesturesRunning: Boolean,
     gesturesPaused: Boolean,
+    gesturesEnabled: Boolean,
     latestEvent: TriggerEvent?,
     recentTriggers: List<TriggerEvent> = emptyList(),
     scanCode: Int,
@@ -400,10 +401,11 @@ internal fun HeroCard(
                 StatusPill(
                     label = "Motion gestures",
                     on = gesturesRunning && !gesturesPaused,
-                    state = when {
-                        gesturesPaused -> "Paused"
-                        gesturesRunning -> "Listening"
-                        else -> "Off"
+                    state = when (gestureStatus(gesturesRunning, gesturesPaused, gesturesEnabled)) {
+                        GestureStatus.PAUSED -> "Paused"
+                        GestureStatus.LISTENING -> "Listening"
+                        GestureStatus.STARTING -> "Starting"
+                        GestureStatus.OFF -> "Off"
                     },
                 )
             }

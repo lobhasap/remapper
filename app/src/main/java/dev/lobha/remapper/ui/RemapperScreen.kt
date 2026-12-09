@@ -176,6 +176,7 @@ fun RemapperScreen() {
                 accessibilityOn = accessibilityOn,
                 gesturesRunning = gesturesRunning,
                 gesturesPaused = gesturesPaused,
+                gesturesEnabled = settings.gesturesEnabled,
                 latestEvent = recentTriggers.firstOrNull(),
                 recentTriggers = recentTriggers,
                 scanCode = scanCode,
