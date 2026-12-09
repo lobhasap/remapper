@@ -36,15 +36,6 @@ class EventsTest {
     }
 
     @Test
-    fun gesturesRunningIsPublished() {
-        Events.setGesturesRunning(true)
-        assertTrue(Events.gesturesRunning.value)
-
-        Events.setGesturesRunning(false)
-        assertFalse(Events.gesturesRunning.value)
-    }
-
-    @Test
     fun gesturesPausedIsPublished() {
         Events.setGesturesPaused(true)
         assertTrue(Events.gesturesPaused.value)

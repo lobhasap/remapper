@@ -3,10 +3,10 @@ package dev.lobha.remapper.ui
 import android.content.Context
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.Config
-import dev.lobha.remapper.Events
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.GestureLifecycle
+import dev.lobha.remapper.service.GestureRunState
 import dev.lobha.remapper.service.GestureService
 import kotlinx.coroutines.flow.StateFlow
 
@@ -35,7 +35,7 @@ class ConfigSettingsStore(private val config: Config) : SettingsStore {
 /** Gesture adapter over the foreground sensor service. */
 class AndroidGestureControl(private val context: Context) : GestureControl {
 
-    override val running: StateFlow<Boolean> = Events.gesturesRunning
+    override val running: StateFlow<Boolean> = GestureRunState.running
 
     override fun sync(enabled: Boolean) = GestureLifecycle.apply(context, enabled)
 

@@ -59,7 +59,7 @@ class GestureService : Service(), SensorEventListener {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        Events.setGesturesRunning(true)
+        GestureRunState.setRunning(true)
         config = Config(this)
         dispatcher = TriggerDispatcher(
             publish = { Events.publishTrigger(it) },
@@ -94,7 +94,7 @@ class GestureService : Service(), SensorEventListener {
         }
         instance = null
         Events.setGesturesPaused(false)
-        Events.setGesturesRunning(false)
+        GestureRunState.setRunning(false)
         super.onDestroy()
     }
 

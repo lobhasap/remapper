@@ -51,9 +51,6 @@ object Events {
     private val _recentTriggers = MutableStateFlow<List<TriggerEvent>>(emptyList())
     val recentTriggers: StateFlow<List<TriggerEvent>> = _recentTriggers.asStateFlow()
 
-    private val _gesturesRunning = MutableStateFlow(false)
-    val gesturesRunning: StateFlow<Boolean> = _gesturesRunning.asStateFlow()
-
     private val _gesturesPaused = MutableStateFlow(false)
     val gesturesPaused: StateFlow<Boolean> = _gesturesPaused.asStateFlow()
 
@@ -68,10 +65,6 @@ object Events {
 
     internal fun publishKey(info: KeyInfo) {
         _lastKey.value = info
-    }
-
-    internal fun setGesturesRunning(running: Boolean) {
-        _gesturesRunning.value = running
     }
 
     internal fun setGesturesPaused(paused: Boolean) {
