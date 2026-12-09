@@ -14,20 +14,7 @@ class PaymentGuardTest {
     private fun settings(
         paymentGuard: Boolean = true,
         paymentGuardApps: Set<String> = setOf(gpay),
-    ) = Settings(
-        consumeKey = true,
-        cameraShutter = true,
-        gesturesEnabled = true,
-        onlyWhenUnlocked = false,
-        ignoreGesturesWhenLocked = false,
-        ignoreCameraWhenLocked = false,
-        batteryGuard = false,
-        batteryGuardPercent = 15,
-        batteryGuardSaver = true,
-        hapticStrength = 2,
-        chopSensitivity = 1f,
-        twistSensitivity = 1f,
-        keepAccessibility = false,
+    ) = Settings.defaults().copy(
         paymentGuard = paymentGuard,
         paymentGuardApps = paymentGuardApps,
     )

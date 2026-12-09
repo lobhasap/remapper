@@ -29,7 +29,7 @@ class RemapperStateTest {
         keepAccessibility: Boolean = false,
         paymentGuard: Boolean = false,
         paymentGuardApps: Set<String> = emptySet(),
-    ) = Settings(
+    ) = Settings.defaults().copy(
         consumeKey = consumeKey,
         cameraShutter = cameraShutter,
         gesturesEnabled = gesturesEnabled,

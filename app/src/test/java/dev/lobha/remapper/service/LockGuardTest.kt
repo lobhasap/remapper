@@ -12,22 +12,10 @@ class LockGuardTest {
         onlyWhenUnlocked: Boolean = false,
         ignoreGesturesWhenLocked: Boolean = false,
         ignoreCameraWhenLocked: Boolean = false,
-    ) = Settings(
-        consumeKey = true,
-        cameraShutter = true,
-        gesturesEnabled = true,
+    ) = Settings.defaults().copy(
         onlyWhenUnlocked = onlyWhenUnlocked,
         ignoreGesturesWhenLocked = ignoreGesturesWhenLocked,
         ignoreCameraWhenLocked = ignoreCameraWhenLocked,
-        batteryGuard = false,
-        batteryGuardPercent = 15,
-        batteryGuardSaver = true,
-        hapticStrength = 2,
-        chopSensitivity = 1f,
-        twistSensitivity = 1f,
-        keepAccessibility = false,
-        paymentGuard = false,
-        paymentGuardApps = emptySet(),
     )
 
     @Test

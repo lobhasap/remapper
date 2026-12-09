@@ -11,22 +11,10 @@ class BatteryPolicyTest {
         batteryGuard: Boolean = true,
         batteryGuardPercent: Int = 15,
         batteryGuardSaver: Boolean = true,
-    ) = Settings(
-        consumeKey = true,
-        cameraShutter = true,
-        gesturesEnabled = true,
-        onlyWhenUnlocked = false,
-        ignoreGesturesWhenLocked = false,
-        ignoreCameraWhenLocked = false,
+    ) = Settings.defaults().copy(
         batteryGuard = batteryGuard,
         batteryGuardPercent = batteryGuardPercent,
         batteryGuardSaver = batteryGuardSaver,
-        hapticStrength = 2,
-        chopSensitivity = 1f,
-        twistSensitivity = 1f,
-        keepAccessibility = false,
-        paymentGuard = false,
-        paymentGuardApps = emptySet(),
     )
 
     @Test

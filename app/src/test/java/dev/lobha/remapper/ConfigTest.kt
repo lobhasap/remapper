@@ -133,7 +133,7 @@ class ConfigTest {
 
     @Test
     fun settingsSnapshotRoundTrips() {
-        val snapshot = Settings(
+        val snapshot = Settings.defaults().copy(
             consumeKey = false,
             cameraShutter = false,
             gesturesEnabled = true,
@@ -156,6 +156,25 @@ class ConfigTest {
         assertEquals(snapshot, config.settings())
         assertFalse(config.consumeKey)
         assertTrue(config.gesturesEnabled)
+    }
+
+    @Test
+    fun settingsDefaultsMatchConfigDefaults() {
+        assertEquals(Settings.defaults(), Config(store) { now }.settings())
+    }
+
+    @Test
+    fun sensitivityAndHapticsClampOnWriteAndRead() {
+        config.chopSensitivity = 99f
+        assertEquals(Config.SENSITIVITY_MAX, config.chopSensitivity)
+        config.twistSensitivity = -1f
+        assertEquals(Config.SENSITIVITY_MIN, config.twistSensitivity)
+
+        // Corrupted stored values clamp on read too.
+        store.put("haptic_strength", 99)
+        assertEquals(Config.HAPTIC_MAX, config.hapticStrength)
+        store.put("chop_sensitivity", 42f)
+        assertEquals(Config.SENSITIVITY_MAX, config.chopSensitivity)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package dev.lobha.remapper.ui
 
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.Config
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.BatteryPolicy
@@ -119,7 +120,7 @@ class RemapperState(
         update { it.copy(paymentGuardApps = it.paymentGuardApps - pkg) }
 
     fun setHapticStrength(value: Int) =
-        update { it.copy(hapticStrength = value.coerceIn(0, 3)) }
+        update { it.copy(hapticStrength = value.coerceIn(Config.HAPTIC_MIN, Config.HAPTIC_MAX)) }
 
     fun setChopSensitivity(value: Float) {
         update { it.copy(chopSensitivity = value) }

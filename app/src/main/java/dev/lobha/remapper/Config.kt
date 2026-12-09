@@ -2,6 +2,7 @@ package dev.lobha.remapper
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.PaymentGuard
 import org.json.JSONObject
 
@@ -111,7 +112,28 @@ data class Settings(
     val keepAccessibility: Boolean,
     val paymentGuard: Boolean,
     val paymentGuardApps: Set<String>,
-)
+) {
+    companion object {
+        /** The documented fresh-install values, mirrored by every Config default. */
+        fun defaults(): Settings = Settings(
+            consumeKey = true,
+            cameraShutter = true,
+            gesturesEnabled = false,
+            onlyWhenUnlocked = false,
+            ignoreGesturesWhenLocked = false,
+            ignoreCameraWhenLocked = false,
+            batteryGuard = false,
+            batteryGuardPercent = BatteryPolicy.DEFAULT_PERCENT,
+            batteryGuardSaver = true,
+            hapticStrength = 2,
+            chopSensitivity = 1f,
+            twistSensitivity = 1f,
+            keepAccessibility = false,
+            paymentGuard = false,
+            paymentGuardApps = PaymentGuard.PRESET_PACKAGES.toSet(),
+        )
+    }
+}
 
 /**
  * The slice of storage Config needs, so Config itself runs on the JVM in tests.
@@ -190,8 +212,8 @@ class Config internal constructor(
 
     /** 0 = off, 1 = light, 2 = medium, 3 = strong. */
     var hapticStrength: Int
-        get() = store.getInt("haptic_strength", 2)
-        set(value) = store.put("haptic_strength", value.coerceIn(0, 3))
+        get() = store.getInt("haptic_strength", 2).coerceIn(HAPTIC_MIN, HAPTIC_MAX)
+        set(value) = store.put("haptic_strength", value.coerceIn(HAPTIC_MIN, HAPTIC_MAX))
 
     /** Safety for pocket presses: ignore the Essential Key while the lock screen is up. */
     var onlyWhenUnlocked: Boolean
@@ -213,10 +235,14 @@ class Config internal constructor(
         get() = store.getBoolean("battery_guard", false)
         set(value) = store.put("battery_guard", value)
 
-    /** Low-battery limit in percent, clamped to 1..50. */
+    /** Low-battery limit in percent, clamped to the BatteryPolicy bounds. */
     var batteryGuardPercent: Int
-        get() = store.getInt("battery_guard_percent", 15).coerceIn(1, 50)
-        set(value) = store.put("battery_guard_percent", value.coerceIn(1, 50))
+        get() = store.getInt("battery_guard_percent", BatteryPolicy.DEFAULT_PERCENT)
+            .coerceIn(BatteryPolicy.MIN_PERCENT, BatteryPolicy.MAX_PERCENT)
+        set(value) = store.put(
+            "battery_guard_percent",
+            value.coerceIn(BatteryPolicy.MIN_PERCENT, BatteryPolicy.MAX_PERCENT),
+        )
 
     /** Battery Saver is Android telling you to save power, so respect it by default. */
     var batteryGuardSaver: Boolean
@@ -295,11 +321,19 @@ class Config internal constructor(
 
     var chopSensitivity: Float
         get() = store.getFloat("chop_sensitivity", 1f)
-        set(value) = store.put("chop_sensitivity", value)
+            .coerceIn(SENSITIVITY_MIN, SENSITIVITY_MAX)
+        set(value) = store.put(
+            "chop_sensitivity",
+            value.coerceIn(SENSITIVITY_MIN, SENSITIVITY_MAX),
+        )
 
     var twistSensitivity: Float
         get() = store.getFloat("twist_sensitivity", 1f)
-        set(value) = store.put("twist_sensitivity", value)
+            .coerceIn(SENSITIVITY_MIN, SENSITIVITY_MAX)
+        set(value) = store.put(
+            "twist_sensitivity",
+            value.coerceIn(SENSITIVITY_MIN, SENSITIVITY_MAX),
+        )
 
     /** Arms "press the key now so the app can learn its scan code". Expires after 20s. */
     var learning: Boolean
@@ -390,6 +424,14 @@ class Config internal constructor(
 
         /** Nothing Phone (3) / (3a) Essential Key: KeyEvent.KEYCODE_UNKNOWN + scanCode 250. */
         const val DEFAULT_SCAN_CODE = 250
+
+        /** Haptic strength bounds (0 = off … 3 = strong). Single owner for clamp + UI. */
+        const val HAPTIC_MIN = 0
+        const val HAPTIC_MAX = 3
+
+        /** Gesture sensitivity bounds. Single owner for clamp + slider range. */
+        const val SENSITIVITY_MIN = 0.6f
+        const val SENSITIVITY_MAX = 1.8f
 
         private val defaults = mapOf(
             Trigger.KEY_SINGLE to ActionSpec(ActionType.NONE),

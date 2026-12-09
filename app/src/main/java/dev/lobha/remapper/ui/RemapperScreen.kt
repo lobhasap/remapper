@@ -314,14 +314,14 @@ fun RemapperScreen() {
                     label = "Chop sensitivity",
                     value = settings.chopSensitivity,
                     valueText = "${(settings.chopSensitivity * 100).toInt()}%",
-                    range = 0.6f..1.8f,
+                    range = Config.SENSITIVITY_MIN..Config.SENSITIVITY_MAX,
                     onChange = state::setChopSensitivity,
                 )
                 SettingSlider(
                     label = "Twist sensitivity",
                     value = settings.twistSensitivity,
                     valueText = "${(settings.twistSensitivity * 100).toInt()}%",
-                    range = 0.6f..1.8f,
+                    range = Config.SENSITIVITY_MIN..Config.SENSITIVITY_MAX,
                     onChange = state::setTwistSensitivity,
                 )
                 Text(

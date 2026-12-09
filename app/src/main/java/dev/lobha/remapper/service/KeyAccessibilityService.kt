@@ -42,11 +42,12 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     private lateinit var press: PressResolver
     private lateinit var cameraKey: CameraKey
     private lateinit var dispatcher: TriggerDispatcher
+    private lateinit var config: Config
 
     /** Runs the press machine forward when a deadline passes. */
     private val tick = object : Runnable {
         override fun run() {
-            press.onTick(SystemClock.uptimeMillis())?.let { fire(it, Config(this@KeyAccessibilityService)) }
+            press.onTick(SystemClock.uptimeMillis())?.let { fire(it) }
             scheduleNext()
         }
     }
@@ -54,7 +55,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        val config = Config(this)
+        config = Config(this)
         press = PressResolver(config.longPressMs.toLong(), config.multiPressMs.toLong())
         cameraKey = CameraKey(
             cameraPackages = discoverCameraPackages(packageManager),
@@ -78,7 +79,6 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        val config = Config(this)
         if (!config.enabled) return false
 
         if (event.scanCode == config.scanCode || config.learning) {
@@ -152,7 +152,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
                 scheduleNext()
             }
         }
-        return config.consumeKey
+        return settings.consumeKey
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -163,7 +163,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             // Payment guard: a watched banking/UPI app is in front, so take this
             // service off the accessibility list before it can be flagged. The
             // gesture listener (or the tile/notification) puts it back afterwards.
-            if (PaymentGuard.shouldPause(Config(this).settings(), pkg, packageName)) {
+            if (PaymentGuard.shouldPause(config.settings(), pkg, packageName)) {
                 Log.i(TAG, "payment app in front ($pkg); pausing key service")
                 AccessibilityKeeper.pause(this)
             }
@@ -249,7 +249,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         return true
     }
 
-    private fun fire(trigger: Trigger, config: Config) {
+    private fun fire(trigger: Trigger) {
         dispatcher.dispatch(
             input = TriggerInput.KEY,
             trigger = trigger,
