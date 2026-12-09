@@ -894,6 +894,7 @@ private fun HeroCard(
         keyPulse.snapTo(1f)
         keyPulse.animateTo(0f, tween(650))
     }
+    val ink = MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = Modifier
@@ -926,31 +927,98 @@ private fun HeroCard(
                     ),
                 ),
         )
-        // Nothing-style dot matrix, tucked into the corner. It brightens
-        // briefly whenever a trigger fires.
-        val dotColor = MaterialTheme.colorScheme.onSurface.copy(
-            alpha = 0.13f + keyPulse.value * 0.35f,
-        )
+        // Nothing-style dot field in the corner. A faint grid sits underneath;
+        // the pattern for the last fired trigger lights up dot by dot, then
+        // settles. Idle shows a quiet four-dot mark.
         Canvas(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .size(width = 118.dp, height = 76.dp)
-                .padding(top = 14.dp, end = 14.dp),
+                .padding(top = 14.dp, end = 14.dp)
+                .semantics {
+                    contentDescription =
+                        "Last trigger pattern: ${lastTrigger.ifBlank { "idle" }}"
+                },
         ) {
+            val gridAlpha = 0.13f + keyPulse.value * 0.10f
             val gap = 9.dp.toPx()
-            val radius = 1.5.dp.toPx()
             var y = gap / 2
             while (y < size.height) {
                 var x = gap / 2
                 while (x < size.width) {
                     drawCircle(
-                        color = dotColor,
-                        radius = radius,
+                        color = ink.copy(alpha = gridAlpha),
+                        radius = 1.5.dp.toPx(),
                         center = Offset(x, y),
                     )
                     x += gap
                 }
                 y += gap
+            }
+
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            var order = 0
+            fun patternDot(dx: Float, dy: Float) {
+                // Dots light up in order as the pulse decays, then settle dim.
+                val wave = (1f - keyPulse.value) * 1.6f - order * 0.18f
+                val alpha = 0.45f + 0.55f * wave.coerceIn(0f, 1f)
+                drawCircle(
+                    ink.copy(alpha = alpha),
+                    radius = 2.6.dp.toPx(),
+                    center = Offset(cx + dx, cy + dy),
+                )
+                order++
+            }
+
+            when {
+                lastTrigger.isBlank() -> {
+                    patternDot(-5.dp.toPx(), -5.dp.toPx())
+                    patternDot(5.dp.toPx(), -5.dp.toPx())
+                    patternDot(-5.dp.toPx(), 5.dp.toPx())
+                    patternDot(5.dp.toPx(), 5.dp.toPx())
+                }
+
+                lastTrigger.contains("Double") -> {
+                    patternDot(-7.dp.toPx(), 0f)
+                    patternDot(7.dp.toPx(), 0f)
+                }
+
+                lastTrigger.contains("Triple") -> {
+                    patternDot(-9.dp.toPx(), 0f)
+                    patternDot(0f, 0f)
+                    patternDot(9.dp.toPx(), 0f)
+                }
+
+                lastTrigger.contains("Long") -> {
+                    patternDot(-7.dp.toPx(), 0f)
+                    patternDot(0f, 0f)
+                    patternDot(7.dp.toPx(), 0f)
+                }
+
+                lastTrigger.contains("Chop") -> {
+                    patternDot(-6.dp.toPx(), -6.dp.toPx())
+                    patternDot(6.dp.toPx(), -6.dp.toPx())
+                    patternDot(-6.dp.toPx(), 6.dp.toPx())
+                    patternDot(6.dp.toPx(), 6.dp.toPx())
+                }
+
+                lastTrigger.contains("Twist") -> {
+                    for ((dx, dy) in listOf(
+                        11f to 0f, 5.5f to 9.5f, -5.5f to 9.5f,
+                        -11f to 0f, -5.5f to -9.5f, 5.5f to -9.5f,
+                    )) {
+                        patternDot(dx.dp.toPx(), dy.dp.toPx())
+                    }
+                }
+
+                lastTrigger.contains("Flip") -> {
+                    patternDot(-8.dp.toPx(), 6.dp.toPx())
+                    patternDot(0f, 6.dp.toPx())
+                    patternDot(8.dp.toPx(), 6.dp.toPx())
+                }
+
+                else -> patternDot(0f, 0f)
             }
         }
 
