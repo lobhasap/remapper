@@ -30,7 +30,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -261,22 +260,20 @@ internal fun HeroCard(
             )
             .border(1.dp, hairlineBorder(), RoundedCornerShape(24.dp)),
     ) {
-        // Light mode only: a faint blueprint grid behind the hero content,
-        // like graph paper on a technical drawing.
-        if (!isSystemInDarkTheme()) {
-            Canvas(Modifier.matchParentSize()) {
-                val step = 26.dp.toPx()
-                val gridColor = ink.copy(alpha = 0.05f)
-                var x = step
-                while (x < size.width) {
-                    drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                    x += step
-                }
-                var y = step
-                while (y < size.height) {
-                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                    y += step
-                }
+        // A faint blueprint grid behind the hero content, like graph
+        // paper on a technical drawing (both themes).
+        Canvas(Modifier.matchParentSize()) {
+            val step = 26.dp.toPx()
+            val gridColor = ink.copy(alpha = 0.05f)
+            var x = step
+            while (x < size.width) {
+                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                x += step
+            }
+            var y = step
+            while (y < size.height) {
+                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                y += step
             }
         }
 
@@ -374,7 +371,7 @@ internal fun HeroCard(
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "LAST Â· ${latestEvent?.label ?: "none"}".uppercase(),
+                    "LAST ACTION: ${latestEvent?.label ?: "none"}".uppercase(),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     letterSpacing = 0.6.sp,

@@ -78,7 +78,7 @@ internal fun EssentialKeySection(
         index = "01",
         title = "Essential Key",
         meta = "SCAN ${scanCode}",
-        subtitle = "scanCode ${scanCode} Â· " +
+        subtitle = "scanCode ${scanCode} · " +
             if (settings.consumeKey) "app owns the press" else "Nothing OS also sees it",
     ) {
         ServiceRow(
@@ -173,7 +173,7 @@ internal fun MotionGesturesSection(
             subtitle = when (gestureStatus(gesturesRunning, gesturesPaused, settings.gesturesEnabled)) {
                 GestureStatus.PAUSED -> "Paused to save battery"
                 GestureStatus.LISTENING -> "Listening for chop, twist and flip"
-                GestureStatus.STARTING -> "Startingâ€¦"
+                GestureStatus.STARTING -> "Starting..."
                 GestureStatus.OFF -> "Off"
             },
             checked = settings.gesturesEnabled,
@@ -478,7 +478,7 @@ internal fun PaymentsSection(
                 }
                 if (settings.paymentGuardApps.isEmpty()) {
                     Text(
-                        "None yet â€” add your payment or banking app.",
+                        "None yet — add your payment or banking app.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -505,7 +505,7 @@ internal fun PaymentsSection(
         ServiceRow(
             title = if (accessibilityOn) "Pause key for payments" else "Resume key",
             subtitle = if (accessibilityOn) {
-                "Off until you resume â€” use before opening a UPI app"
+                "Off until you resume — use before opening a UPI app"
             } else {
                 "Put the Essential Key service back on"
             },
@@ -539,7 +539,7 @@ internal fun KeyTestSection(
     SectionCard(
         index = "07",
         title = "Key test",
-        subtitle = "Live hardware events â€” nothing is fired",
+        subtitle = "Live hardware events — nothing is fired",
     ) {
         Column(
             Modifier
@@ -551,7 +551,7 @@ internal fun KeyTestSection(
         ) {
             Text(
                 text = if (key == null) {
-                    "Press the Essential Keyâ€¦"
+                    "Press the Essential Key..."
                 } else {
                     "scan ${key.scanCode}  code ${key.keyCode}\n" +
                         "device ${key.deviceId}  ${if (key.action == 0) "DOWN" else "UP"}"
@@ -563,7 +563,7 @@ internal fun KeyTestSection(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "LAST ACTION Â· ${lastTrigger.ifBlank { "none" }}".uppercase(),
+                "LAST ACTION: ${lastTrigger.ifBlank { "none" }}".uppercase(),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
                 letterSpacing = 1.sp,
@@ -575,7 +575,7 @@ internal fun KeyTestSection(
             )
         }
         Spacer(Modifier.height(10.dp))
-        OutlineAction(if (learning) "Listeningâ€¦ press the key" else "Learn this key") {
+        OutlineAction(if (learning) "Listening... press the key" else "Learn this key") {
             onStartLearning()
         }
     }
@@ -590,7 +590,7 @@ internal fun FreeSinglePressSection(
     SectionCard(
         index = "08",
         title = "Free the single press",
-        subtitle = "Optional Â· double, triple and long already work",
+        subtitle = "Optional · double, triple and long already work",
     ) {
         Text(
             "Nothing OS keeps the single press for Essential Space. " +

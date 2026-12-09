@@ -576,7 +576,7 @@ app/src/main/java/dev/lobha/remapper/
     AndroidRemapperState.kt  Config + service adapters
     Picker.kt                shared picker sheet
     Theme.kt
-    HeroCard.kt              hero, dot wordmark/digits/display, status pills
+    HeroCard.kt              hero (wordmark, brand mark, ticker), dot-digit readout, status pills
     SectionWidgets.kt        SectionCard, rows, slider, trigger cards, glyphs
     RemapperSections.kt      the nine numbered sections
     ScreenPickers.kt         action/app picker sheets
@@ -611,6 +611,7 @@ See [docs/RESEARCH.md](docs/RESEARCH.md): Button Mapper, Key Mapper, Essential K
 - The stock camera does not handle the Essential Key itself, so forcing the shutter requires the accessibility tap.
 - If **Capture the press** is off, Nothing OS also receives the key.
 - Gesture detection costs a little battery; sensors run at `SENSOR_DELAY_GAME` (~50 Hz).
+- The interface is portrait-only by design (`screenOrientation` lock on the main activity); rotating the phone does not change service behavior.
 - Nothing OS is not a documented target for third-party key filtering. If Nothing changes key handling, **Learn this key** is the first thing to try.
 
 ## License
