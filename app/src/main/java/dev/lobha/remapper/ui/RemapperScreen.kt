@@ -795,7 +795,7 @@ private fun OutlineAction(text: String, onClick: () -> Unit) {
 
 /** Dot-matrix digits for instrument-style numeric readouts (hero scan code). */
 @Composable
-private fun DotDigits(value: Int, color: Color) {
+private fun DotDigits(value: Int, color: Color, label: String = "Scan code $value") {
     val patterns = mapOf(
         '0' to listOf("111", "101", "101", "101", "111"),
         '1' to listOf("010", "110", "010", "010", "111"),
@@ -813,7 +813,7 @@ private fun DotDigits(value: Int, color: Color) {
     Canvas(
         Modifier
             .size(width = pitch * (digits.length * 4 - 1), height = pitch * 5)
-            .semantics { contentDescription = "Scan code $value" },
+            .semantics { contentDescription = label },
     ) {
         val step = pitch.toPx()
         val r = 1.15.dp.toPx()
@@ -1340,13 +1340,32 @@ private fun SettingSlider(
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                     .padding(horizontal = 9.dp, vertical = 3.dp),
             ) {
-                Text(
-                    valueText,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                val numeric = valueText.filter { it.isDigit() }.toIntOrNull()
+                if (numeric != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DotDigits(
+                            numeric,
+                            MaterialTheme.colorScheme.primary,
+                            label = valueText,
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            "%",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else {
+                    Text(
+                        valueText,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
         Slider(
