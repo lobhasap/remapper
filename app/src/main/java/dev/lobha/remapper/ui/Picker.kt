@@ -1,5 +1,6 @@
 package dev.lobha.remapper.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -66,7 +67,7 @@ fun <T> pickerEntries(
  * The one searchable bottom sheet behind every picker: modal chrome, search
  * field, grouped lazy list. Callers supply data and a row renderer.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun <T> PickerSheet(
     title: String,
@@ -132,7 +133,15 @@ fun <T> PickerSheet(
             )
             Spacer(Modifier.height(8.dp))
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                items(entries) { entry ->
+                items(
+                    items = entries,
+                    key = { entry ->
+                        when (entry) {
+                            is PickerEntry.Header -> "h:${entry.title}"
+                            is PickerEntry.Item -> "i:${searchText(entry.value)}"
+                        }
+                    },
+                ) { entry ->
                     when (entry) {
                         is PickerEntry.Header -> Text(
                             entry.title.uppercase(),
@@ -145,6 +154,7 @@ fun <T> PickerSheet(
 
                         is PickerEntry.Item -> Box(
                             Modifier
+                                .animateItem()
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { onPick(entry.value) },

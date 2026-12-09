@@ -1537,9 +1537,12 @@ private fun ActionSheet(
     PickerSheet(
         title = trigger.label,
         subtitle = trigger.hint,
-        placeholder = "Search actions",
-        groups = ActionType.categories.map { category ->
-            PickerGroup(category, ActionType.entries.filter { it.category == category })
+        placeholder = "> Search actions",
+        groups = ActionType.categories.mapIndexed { index, category ->
+            PickerGroup(
+                "${(index + 1).toString().padStart(2, '0')} · $category",
+                ActionType.entries.filter { it.category == category },
+            )
         },
         searchText = { it.label },
         onDismiss = onDismiss,
@@ -1592,7 +1595,7 @@ private fun AppSheet(
 ) {
     PickerSheet(
         title = title,
-        placeholder = "Search apps",
+        placeholder = "> Search apps",
         groups = listOf(PickerGroup(null, apps)),
         searchText = { it.label },
         onDismiss = onDismiss,
