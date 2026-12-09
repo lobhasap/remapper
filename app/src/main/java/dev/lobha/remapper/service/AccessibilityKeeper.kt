@@ -104,6 +104,14 @@ object AccessibilityKeeper {
         return true
     }
 
+    /**
+     * The one pause/resume choice both the tile and the in-app button share:
+     * pause when enabled, resume when off, return whether it was handled
+     * (false means the caller should fall back to Accessibility Settings).
+     */
+    fun toggle(context: Context): Boolean =
+        if (KeyAccessibilityService.isEnabled(context)) pause(context) else resume(context)
+
     /** Any path that brings the service back clears the paused state. */
     fun noteServiceEnabled(context: Context) {
         PaymentWatchdog.stop()

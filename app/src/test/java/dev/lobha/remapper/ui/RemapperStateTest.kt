@@ -316,4 +316,37 @@ class RemapperStateTest {
             store.stored.paymentGuardApps,
         )
     }
+
+    @Test
+    fun autoAddOutcomeMessagesCoverAllBranches() {
+        val store = FakeStore(settings(paymentGuardApps = setOf("com.example.bank")))
+        val (state, _) = state(store)
+
+        assertEquals(
+            "No payment apps found on this phone",
+            state.autoAddPaymentApps(emptySet()),
+        )
+        assertEquals(
+            setOf("com.example.bank"),
+            store.stored.paymentGuardApps,
+        )
+
+        assertEquals(
+            "All 1 payment app(s) already in the list",
+            state.autoAddPaymentApps(setOf("com.example.bank")),
+        )
+
+        assertEquals(
+            "Added 1 payment app(s) from this phone",
+            state.autoAddPaymentApps(setOf("com.example.bank", "com.example.upi")),
+        )
+        assertEquals(
+            setOf("com.example.bank", "com.example.upi"),
+            state.settings.value.paymentGuardApps,
+        )
+        assertEquals(
+            setOf("com.example.bank", "com.example.upi"),
+            store.stored.paymentGuardApps,
+        )
+    }
 }

@@ -137,6 +137,13 @@ internal fun EssentialKeySection(
     }
 }
 
+/** Request the runtime notification permission only when turning gestures on needs it. */
+internal fun shouldRequestNotificationPermission(
+    sdkInt: Int,
+    granted: Boolean,
+    turningOn: Boolean,
+): Boolean = turningOn && sdkInt >= Build.VERSION_CODES.TIRAMISU && !granted
+
 @Composable
 internal fun MotionGesturesSection(
     gesturesRunning: Boolean,
@@ -172,13 +179,11 @@ internal fun MotionGesturesSection(
             },
             checked = settings.gesturesEnabled,
         ) { checked ->
-            if (checked &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (shouldRequestNotificationPermission(Build.VERSION.SDK_INT, granted, checked)) {
                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             state.setGesturesEnabled(checked)
@@ -477,17 +482,9 @@ internal fun PaymentsSection(
                 OutlineAction("Add an app") { onWatchPickerOpen() }
                 Spacer(Modifier.height(8.dp))
                 OutlineAction("Auto-add payment apps") {
-                    val found = PaymentAppDetector.detect(context)
-                    val added = found - settings.paymentGuardApps
-                    state.addWatchPackages(found)
-                    autoAddMessage = 
-                        when {
-                            found.isEmpty() -> "No payment apps found on this phone"
-                            added.isEmpty() ->
-                                "All ${found.size} payment app(s) already in the list"
-
-                            else -> "Added ${added.size} payment app(s) from this phone"
-                        }
+                    autoAddMessage = state.autoAddPaymentApps(
+                        PaymentAppDetector.detect(context),
+                    )
                 }
                 autoAddMessage?.let { message ->
                     Spacer(Modifier.height(6.dp))
@@ -510,11 +507,7 @@ internal fun PaymentsSection(
             value = if (accessibilityOn) "ON" else "OFF",
             valueColor = if (accessibilityOn) goodColor() else MaterialTheme.colorScheme.primary,
             onClick = {
-                val handled = if (accessibilityOn) {
-                    AccessibilityKeeper.pause(context)
-                } else {
-                    AccessibilityKeeper.resume(context)
-                }
+                val handled = AccessibilityKeeper.toggle(context)
                 if (!handled) {
                     context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
                 }

@@ -116,6 +116,21 @@ class RemapperState(
     fun addWatchPackages(pkgs: Set<String>) =
         update { it.copy(paymentGuardApps = it.paymentGuardApps + pkgs) }
 
+    /**
+     * Auto-add outcome: unions [found] into the watch list and returns the
+     * message for the section to display — the whole decision (detected set
+     * diff + wording) lives here, testable with the fake store.
+     */
+    fun autoAddPaymentApps(found: Set<String>): String {
+        val added = found - _settings.value.paymentGuardApps
+        update { it.copy(paymentGuardApps = it.paymentGuardApps + found) }
+        return when {
+            found.isEmpty() -> "No payment apps found on this phone"
+            added.isEmpty() -> "All ${found.size} payment app(s) already in the list"
+            else -> "Added ${added.size} payment app(s) from this phone"
+        }
+    }
+
     fun removeWatchPackage(pkg: String) =
         update { it.copy(paymentGuardApps = it.paymentGuardApps - pkg) }
 

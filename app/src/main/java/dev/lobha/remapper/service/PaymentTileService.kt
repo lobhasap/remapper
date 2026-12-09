@@ -25,11 +25,7 @@ class PaymentTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val handled = if (KeyAccessibilityService.isEnabled(this)) {
-            AccessibilityKeeper.pause(this)
-        } else {
-            AccessibilityKeeper.resume(this)
-        }
+        val handled = AccessibilityKeeper.toggle(this)
         if (!handled) openAccessibilitySettings()
         refresh()
     }

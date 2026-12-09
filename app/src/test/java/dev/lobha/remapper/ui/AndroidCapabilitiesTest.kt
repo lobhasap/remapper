@@ -1,6 +1,7 @@
 package dev.lobha.remapper.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,5 +24,15 @@ class AndroidCapabilitiesTest {
             "adb shell pm grant dev.lobha.remapper android.permission.WRITE_SECURE_SETTINGS",
             GRANT_COMMAND,
         )
+    }
+
+    @Test
+    fun notificationPermissionRequestedOnlyWhenTurningOnNeedsIt() {
+        // SDK 33 is TIRAMISU (POST_NOTIFICATIONS became a runtime permission).
+        assertTrue(shouldRequestNotificationPermission(sdkInt = 33, granted = false, turningOn = true))
+        assertTrue(shouldRequestNotificationPermission(sdkInt = 37, granted = false, turningOn = true))
+        assertFalse(shouldRequestNotificationPermission(sdkInt = 32, granted = false, turningOn = true))
+        assertFalse(shouldRequestNotificationPermission(sdkInt = 37, granted = true, turningOn = true))
+        assertFalse(shouldRequestNotificationPermission(sdkInt = 37, granted = false, turningOn = false))
     }
 }
