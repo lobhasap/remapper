@@ -41,6 +41,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
 
     private lateinit var press: PressResolver
     private lateinit var cameraKey: CameraKey
+    private lateinit var dispatcher: TriggerDispatcher
 
     /** Runs the press machine forward when a deadline passes. */
     private val tick = object : Runnable {
@@ -59,6 +60,13 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             cameraPackages = discoverCameraPackages(packageManager),
             windowPackage = { rootInActiveWindow?.packageName?.toString() },
             tapShutter = { CameraShutter.tap(this) },
+        )
+        dispatcher = TriggerDispatcher(
+            publish = { Events.publishTrigger(it) },
+            tickHaptics = { Haptics.tick(this, it) },
+            runAction = { spec -> ActionRunner.run(this, this, spec) },
+            tapShutter = { cameraKey.tap() },
+            log = { Log.i(TAG, it) },
         )
     }
 
@@ -102,7 +110,8 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         if (!matches(event, config)) return false
 
         val settings = config.settings()
-        if (BatteryPolicy.paused(
+        if (dispatcher.batteryBlocks(
+                TriggerInput.KEY,
                 settings,
                 BatteryStatus.levelPercent(this),
                 BatteryStatus.saverOn(this),
@@ -117,17 +126,15 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         // In a camera app the key becomes a shutter: tap the on-screen button for
         // apps that ignore the hardware key entirely (the Nothing camera does).
         // "Ignore key" wins on the lock screen, so a pocket press cannot take a photo.
-        if (config.cameraShutterMode &&
-            !LockGuard.blocksKey(settings, locked) &&
-            cameraKey.isCameraInFront()
+        if (dispatcher.dispatchShutter(
+                settings,
+                locked,
+                cameraKey.isCameraInFront(),
+                event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0,
+            )
         ) {
             press.reset()
             handler.removeCallbacks(tick)
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                val handled = cameraKey.tap()
-                Log.i(TAG, "camera shutter handled=$handled")
-                if (handled) Events.publishTrigger("Camera shutter")
-            }
             // Own the key completely here, so no mapped shortcut fires over the camera.
             return true
         }
@@ -243,28 +250,15 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     }
 
     private fun fire(trigger: Trigger, config: Config) {
-        val spec = config.actionFor(trigger)
-        if (spec.type == ActionType.NONE) return
-        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        val settings = config.settings()
-        if (BatteryPolicy.paused(
-                settings,
-                BatteryStatus.levelPercent(this),
-                BatteryStatus.saverOn(this),
-            )
-        ) {
-            return
-        }
-        if (LockGuard.blocksKey(settings, locked)) return
-        if (LockGuard.blocksAction(settings, spec.type, locked)) return
-        val target = (spec.params as? ActionParams.App)?.packageName
-        Log.i(
-            TAG,
-            "trigger ${trigger.label} -> ${spec.type}${if (!target.isNullOrBlank()) " ($target)" else ""}",
+        dispatcher.dispatch(
+            input = TriggerInput.KEY,
+            trigger = trigger,
+            settings = config.settings(),
+            spec = config.actionFor(trigger),
+            locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked,
+            levelPercent = BatteryStatus.levelPercent(this),
+            saverOn = BatteryStatus.saverOn(this),
         )
-        Events.publishTrigger(trigger.label)
-        Haptics.tick(this, config.hapticStrength)
-        ActionRunner.run(this, this, spec)
     }
 
     companion object {

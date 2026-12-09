@@ -42,6 +42,7 @@ class GestureService : Service(), SensorEventListener {
 
     private lateinit var sensorManager: SensorManager
     private lateinit var config: Config
+    private lateinit var dispatcher: TriggerDispatcher
 
     private var linearAcceleration: Sensor? = null
 
@@ -80,6 +81,15 @@ class GestureService : Service(), SensorEventListener {
         instance = this
         Events.setGesturesRunning(true)
         config = Config(this)
+        dispatcher = TriggerDispatcher(
+            publish = { Events.publishTrigger(it) },
+            tickHaptics = { Haptics.tick(this, it) },
+            runAction = { spec ->
+                ActionRunner.run(this, KeyAccessibilityService.instance, spec)
+            },
+            tapShutter = { false },
+            log = { Log.i(TAG, it) },
+        )
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
         createChannel()
@@ -193,17 +203,16 @@ class GestureService : Service(), SensorEventListener {
     }
 
     private fun fire(trigger: Trigger) {
-        val spec = config.actionFor(trigger)
-        if (spec.type == ActionType.NONE) return
-        if (batteryPaused == true) return
-        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        val settings = config.settings()
-        if (LockGuard.blocksGesture(settings, locked)) return
-        if (LockGuard.blocksAction(settings, spec.type, locked)) return
-        Log.i(TAG, "gesture ${trigger.label} -> ${spec.type}")
-        Events.publishTrigger(trigger.label)
-        Haptics.tick(this, config.hapticStrength)
-        ActionRunner.run(this, KeyAccessibilityService.instance, spec)
+        dispatcher.dispatch(
+            input = TriggerInput.GESTURE,
+            trigger = trigger,
+            settings = config.settings(),
+            spec = config.actionFor(trigger),
+            locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked,
+            levelPercent = BatteryStatus.levelPercent(this),
+            saverOn = BatteryStatus.saverOn(this),
+            gestureBatteryPaused = batteryPaused == true,
+        )
     }
 
     private fun startForegroundInternal() {
