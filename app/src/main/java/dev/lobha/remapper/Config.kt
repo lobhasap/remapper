@@ -112,8 +112,10 @@ data class Settings(
     val keepAccessibility: Boolean,
     val paymentGuard: Boolean,
     val paymentGuardApps: Set<String>,
-    val matrixDisplay: Boolean,
     val rearMatrixDisplay: Boolean,
+    val rearScheduleEnabled: Boolean,
+    val rearStartMinutes: Int,
+    val rearEndMinutes: Int,
 ) {
     companion object {
         /** The documented fresh-install values, mirrored by every Config default. */
@@ -133,8 +135,10 @@ data class Settings(
             keepAccessibility = false,
             paymentGuard = false,
             paymentGuardApps = PaymentGuard.PRESET_PACKAGES.toSet(),
-            matrixDisplay = true,
             rearMatrixDisplay = false,
+            rearScheduleEnabled = false,
+            rearStartMinutes = 540,
+            rearEndMinutes = 1260,
         )
     }
 }
@@ -271,15 +275,25 @@ class Config internal constructor(
         get() = store.getBoolean("payment_guard", false)
         set(value) = store.put("payment_guard", value)
 
+    /** Only flash the rear panel inside the daily window below. Off by default (any time). */
+    var rearScheduleEnabled: Boolean
+        get() = store.getBoolean("rear_schedule_enabled", false)
+        set(value) = store.put("rear_schedule_enabled", value)
+
+    /** Window start, minutes from midnight (540 = 09:00). */
+    var rearStartMinutes: Int
+        get() = store.getInt("rear_start_minutes", 540).coerceIn(0, 1439)
+        set(value) = store.put("rear_start_minutes", value.coerceIn(0, 1439))
+
+    /** Window end, minutes from midnight (1260 = 21:00). Start after end means overnight. */
+    var rearEndMinutes: Int
+        get() = store.getInt("rear_end_minutes", 1260).coerceIn(0, 1439)
+        set(value) = store.put("rear_end_minutes", value.coerceIn(0, 1439))
+
     /** Flash the last action's pattern on the rear Glyph Matrix panel. Off by default. */
     var rearMatrixDisplay: Boolean
         get() = store.getBoolean("rear_matrix_display", false)
         set(value) = store.put("rear_matrix_display", value)
-
-    /** Show the hero matrix display (last key/gesture pattern as dots). On by default. */
-    var matrixDisplay: Boolean
-        get() = store.getBoolean("matrix_display", true)
-        set(value) = store.put("matrix_display", value)
 
     /** Packages that pause the key service. Defaults to the known UPI apps. */
     var paymentGuardApps: Set<String>
@@ -375,8 +389,10 @@ class Config internal constructor(
         keepAccessibility = keepAccessibility,
         paymentGuard = paymentGuard,
         paymentGuardApps = paymentGuardApps,
-        matrixDisplay = matrixDisplay,
         rearMatrixDisplay = rearMatrixDisplay,
+        rearScheduleEnabled = rearScheduleEnabled,
+        rearStartMinutes = rearStartMinutes,
+        rearEndMinutes = rearEndMinutes,
     )
 
     fun save(settings: Settings) {
@@ -395,8 +411,10 @@ class Config internal constructor(
         keepAccessibility = settings.keepAccessibility
         paymentGuard = settings.paymentGuard
         paymentGuardApps = settings.paymentGuardApps
-        matrixDisplay = settings.matrixDisplay
         rearMatrixDisplay = settings.rearMatrixDisplay
+        rearScheduleEnabled = settings.rearScheduleEnabled
+        rearStartMinutes = settings.rearStartMinutes
+        rearEndMinutes = settings.rearEndMinutes
     }
 
     fun actionFor(trigger: Trigger): ActionSpec {

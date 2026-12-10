@@ -102,4 +102,31 @@ class RearAnimationsTest {
         // Unknown level never pauses on its own.
         assertTrue(rearBatteryAllowed(guarded, -1, false))
     }
+
+    @Test
+    fun rearScheduleAllowedWindows() {
+        val base = Settings.defaults()
+        // Schedule off: any time allowed.
+        assertTrue(rearScheduleAllowed(base.copy(rearScheduleEnabled = false), 0))
+        assertTrue(rearScheduleAllowed(base.copy(rearScheduleEnabled = false), 1439))
+
+        val day = base.copy(rearScheduleEnabled = true, rearStartMinutes = 540, rearEndMinutes = 1260)
+        assertTrue(rearScheduleAllowed(day, 540))
+        assertTrue(rearScheduleAllowed(day, 1259))
+        assertFalse(rearScheduleAllowed(day, 539))
+        assertFalse(rearScheduleAllowed(day, 1260))
+
+        // Overnight window wraps midnight; end is exclusive.
+        val night = base.copy(rearScheduleEnabled = true, rearStartMinutes = 1320, rearEndMinutes = 420)
+        assertTrue(rearScheduleAllowed(night, 1320))
+        assertTrue(rearScheduleAllowed(night, 0))
+        assertTrue(rearScheduleAllowed(night, 419))
+        assertFalse(rearScheduleAllowed(night, 420))
+        assertFalse(rearScheduleAllowed(night, 720))
+
+        // Equal start/end means always.
+        val always = base.copy(rearScheduleEnabled = true, rearStartMinutes = 600, rearEndMinutes = 600)
+        assertTrue(rearScheduleAllowed(always, 0))
+        assertTrue(rearScheduleAllowed(always, 1439))
+    }
 }

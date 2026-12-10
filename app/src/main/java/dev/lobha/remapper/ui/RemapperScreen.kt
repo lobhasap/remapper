@@ -180,7 +180,6 @@ fun RemapperScreen() {
                 latestEvent = recentTriggers.firstOrNull(),
                 recentTriggers = recentTriggers,
                 scanCode = scanCode,
-                matrixDisplay = settings.matrixDisplay,
             )
 
             EssentialKeySection(
@@ -208,8 +207,10 @@ fun RemapperScreen() {
                 settings = settings,
                 setHapticStrength = state::setHapticStrength,
                 dndAccess = capabilities.dndAccess,
-                setMatrixDisplay = state::setMatrixDisplay,
                 setRearMatrixDisplay = state::setRearMatrixDisplay,
+                setRearScheduleEnabled = state::setRearScheduleEnabled,
+                setRearStartMinutes = state::setRearStartMinutes,
+                setRearEndMinutes = state::setRearEndMinutes,
             )
             WhenLockedSection(
                 settings = settings,

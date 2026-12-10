@@ -29,9 +29,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -223,28 +227,56 @@ internal fun MotionGesturesSection(
     }
 }
 
+private fun formatMinutes(totalMinutes: Int): String =
+    "%02d:%02d".format(totalMinutes / 60, totalMinutes % 60)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FeelSection(
     settings: Settings,
     setHapticStrength: (Int) -> Unit,
     dndAccess: Boolean,
-    setMatrixDisplay: (Boolean) -> Unit,
     setRearMatrixDisplay: (Boolean) -> Unit,
+    setRearScheduleEnabled: (Boolean) -> Unit,
+    setRearStartMinutes: (Int) -> Unit,
+    setRearEndMinutes: (Int) -> Unit,
 ) {
     val context = LocalContext.current
+    var showStartPicker by remember { mutableStateOf(false) }
+    var showEndPicker by remember { mutableStateOf(false) }
 
     SectionCard(index = "03", title = "Feel", subtitle = null) {
-        SwitchRow(
-            title = "Matrix display",
-            subtitle = "Show the last Essential Key / gesture pattern as dots in the hero",
-            checked = settings.matrixDisplay,
-        ) { setMatrixDisplay(it) }
-        Divider()
         SwitchRow(
             title = "Rear matrix",
             subtitle = "Flash the action pattern on the back Glyph Matrix panel",
             checked = settings.rearMatrixDisplay,
         ) { setRearMatrixDisplay(it) }
+        Divider()
+        SwitchRow(
+            title = "Rear schedule",
+            subtitle = if (settings.rearScheduleEnabled) {
+                "Only flashes ${formatMinutes(settings.rearStartMinutes)} – ${formatMinutes(settings.rearEndMinutes)}"
+            } else {
+                "Flash rear animations only during a daily window"
+            },
+            checked = settings.rearScheduleEnabled,
+        ) { setRearScheduleEnabled(it) }
+        Divider()
+        ServiceRow(
+            title = "Rear starts",
+            subtitle = "Rear flashes begin",
+            value = formatMinutes(settings.rearStartMinutes),
+            valueColor = MaterialTheme.colorScheme.primary,
+            onClick = { showStartPicker = true },
+        )
+        Divider()
+        ServiceRow(
+            title = "Rear ends",
+            subtitle = "Rear flashes stop (earlier than start = overnight)",
+            value = formatMinutes(settings.rearEndMinutes),
+            valueColor = MaterialTheme.colorScheme.primary,
+            onClick = { showEndPicker = true },
+        )
         Divider()
         ServiceRow(
             title = "Preview rear matrix",
@@ -323,6 +355,54 @@ internal fun FeelSection(
                 openNotificationPolicySettings(context)
             },
         )
+
+        if (showStartPicker) {
+            val pickerState = rememberTimePickerState(
+                initialHour = settings.rearStartMinutes / 60,
+                initialMinute = settings.rearStartMinutes % 60,
+                is24Hour = true,
+            )
+            AlertDialog(
+                onDismissRequest = { showStartPicker = false },
+                title = { Text("Rear flashes start") },
+                text = { TimePicker(state = pickerState) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            setRearStartMinutes(pickerState.hour * 60 + pickerState.minute)
+                            showStartPicker = false
+                        },
+                    ) { Text("Set") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showStartPicker = false }) { Text("Cancel") }
+                },
+            )
+        }
+
+        if (showEndPicker) {
+            val pickerState = rememberTimePickerState(
+                initialHour = settings.rearEndMinutes / 60,
+                initialMinute = settings.rearEndMinutes % 60,
+                is24Hour = true,
+            )
+            AlertDialog(
+                onDismissRequest = { showEndPicker = false },
+                title = { Text("Rear flashes end") },
+                text = { TimePicker(state = pickerState) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            setRearEndMinutes(pickerState.hour * 60 + pickerState.minute)
+                            showEndPicker = false
+                        },
+                    ) { Text("Set") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEndPicker = false }) { Text("Cancel") }
+                },
+            )
+        }
     }
 }
 

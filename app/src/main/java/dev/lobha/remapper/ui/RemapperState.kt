@@ -148,9 +148,13 @@ class RemapperState(
     fun removeWatchPackage(pkg: String) =
         update { it.copy(paymentGuardApps = it.paymentGuardApps - pkg) }
 
-    fun setMatrixDisplay(value: Boolean) = update { it.copy(matrixDisplay = value) }
-
     fun setRearMatrixDisplay(value: Boolean) = update { it.copy(rearMatrixDisplay = value) }
+
+    fun setRearScheduleEnabled(value: Boolean) = update { it.copy(rearScheduleEnabled = value) }
+
+    fun setRearStartMinutes(value: Int) = update { it.copy(rearStartMinutes = value.coerceIn(0, 1439)) }
+
+    fun setRearEndMinutes(value: Int) = update { it.copy(rearEndMinutes = value.coerceIn(0, 1439)) }
 
     fun setHapticStrength(value: Int) =
         update { it.copy(hapticStrength = value.coerceIn(Config.HAPTIC_MIN, Config.HAPTIC_MAX)) }

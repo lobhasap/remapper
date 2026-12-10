@@ -17,6 +17,7 @@ import dev.lobha.remapper.Config
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.TriggerIdentity
+import java.util.Calendar
 import kotlin.math.roundToInt
 
 /**
@@ -26,6 +27,21 @@ import kotlin.math.roundToInt
  */
 internal fun rearBatteryAllowed(settings: Settings, levelPercent: Int, saverOn: Boolean): Boolean =
     settings.rearMatrixDisplay && !BatteryPolicy.paused(settings, levelPercent, saverOn)
+
+/**
+ * Daily window gate for automatic rear flashes: when the schedule is off, any
+ * time is allowed; equal start/end means always. Start after end is an
+ * overnight window wrapping midnight. Start is inclusive, end exclusive.
+ * Pure so the window logic is unit-tested.
+ */
+internal fun rearScheduleAllowed(settings: Settings, currentMinutes: Int): Boolean {
+    if (!settings.rearScheduleEnabled) return true
+    val start = settings.rearStartMinutes
+    val end = settings.rearEndMinutes
+    if (start == end) return true
+    val now = currentMinutes.coerceIn(0, 1439)
+    return if (start < end) now in start until end else now >= start || now < end
+}
 
 /**
  * Plays the locked rear-panel animations (see [RearAnimations]) on the Phone (3)
@@ -74,8 +90,10 @@ object BackMatrixDisplay {
                     BatteryStatus.saverOn(ctx),
                 )
                 val toggledOff = !pendingLabel.startsWith("preview") && !settings.rearMatrixDisplay
-                if (batteryPaused || toggledOff) {
-                    Log.d(TAG, "cleared early by battery guard/toggle")
+                val scheduleBlocked =
+                    !pendingLabel.startsWith("preview") && !rearScheduleAllowed(settings, nowMinutes())
+                if (batteryPaused || toggledOff || scheduleBlocked) {
+                    Log.d(TAG, "cleared early by battery guard/toggle/schedule")
                     closeNow()
                     return
                 }
@@ -119,6 +137,10 @@ object BackMatrixDisplay {
         val saver = BatteryStatus.saverOn(app)
         if (!rearBatteryAllowed(settings, level, saver)) {
             Log.d(TAG, "blocked rear=${settings.rearMatrixDisplay} level=$level saver=$saver")
+            return
+        }
+        if (!rearScheduleAllowed(settings, nowMinutes())) {
+            Log.d(TAG, "blocked by rear schedule start=${settings.rearStartMinutes} end=${settings.rearEndMinutes}")
             return
         }
         val frames = RearAnimations.framesFor(identity.trigger)
@@ -197,6 +219,11 @@ object BackMatrixDisplay {
             .build()
         val glyphFrame = GlyphMatrixFrame.Builder().addTop(obj).build(ctx)
         mgr.setAppMatrixFrame(glyphFrame)
+    }
+
+    private fun nowMinutes(): Int {
+        val now = Calendar.getInstance()
+        return now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
     }
 
     private fun closeNow() {
