@@ -964,14 +964,38 @@ internal fun SupportSection(onSupportClick: () -> Unit) {
         title = "Support Remapper",
         subtitle = "Optional — the app stays free either way",
     ) {
-        Text(
-            "Hi, I'm an indie developer, and Remapper is a side project built in my free hours — no ads, no tracking, no account. If it makes your Nothing Phone a little better, a small tip helps me keep improving it. Even ₹1 / $1 genuinely helps. Thank you for using it.",
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlineAction("Support on Razorpay") { onSupportClick() }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    RoundedCornerShape(16.dp),
+                )
+                .padding(16.dp),
+        ) {
+            Column {
+                Text(
+                    "Hi, I'm an indie developer, and Remapper is a side project built in my free hours — no ads, no tracking, no account. If it makes your Nothing Phone a little better, a small tip helps me keep improving it. Even ₹1 / $1 genuinely helps. Thank you for using it.",
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = onSupportClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("Support on Razorpay  →", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Opens Razorpay · UPI, cards & netbanking · one-time, no account needed",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                )
+            }
+        }
     }
 }
 

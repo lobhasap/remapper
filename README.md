@@ -21,6 +21,8 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 > **v2.3 — architecture deepening.** Six internal reorganisations (trigger firing, runtime state, rear player, Config schema, accessibility guardian, UI effects) with no intended behavior changes — same app, deeper modules, 197 JVM tests. See [Version history](#version-history).
 
+> **Support Remapper** — free forever, built by one indie developer in spare hours (no ads, no tracking, no account). If it helps you, a tip via [Razorpay](https://razorpay.me/@lobhasamitpaithankar) — even ₹1 / $1 — genuinely helps keep it growing. Thank you! Details in [Support](#support).
+
 ## Contents
 
 - [Screenshots](#screenshots)
