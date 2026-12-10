@@ -50,7 +50,7 @@ In display order: home in both themes, then the settings from top to bottom, the
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — dot-matrix wordmark with version badge and brand mark, live matrix display and connection status</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — dot-matrix wordmark with version badge and brand mark and connection status</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — the same interface following the system light setting</sub></td>
   </tr>
   <tr>
@@ -76,7 +76,7 @@ In display order: home in both themes, then the settings from top to bottom, the
 
 ## Rear Glyph Matrix animations
 
-On Nothing Phone (3), every Essential Key press and motion gesture can also flash its animation on the rear Glyph Matrix panel. Off by default — turn on **Rear matrix** in **Feel** (and tap **Preview rear matrix** there to test the panel). Only key presses and gestures are shown; camera shutter events are not. Each animation plays for about two seconds and clears. Phone (3) only — on other devices the feature quietly does nothing.
+On Nothing Phone (3), every Essential Key press and motion gesture can also flash its animation on the rear Glyph Matrix panel. Off by default — turn on **Rear matrix** in **Feel** (and tap **Preview rear matrix** there to test the panel). Only key presses and gestures are shown; camera shutter events are not. Each animation plays for about two seconds and clears. With **Rear schedule** on in **Feel**, flashes are limited to your daily window, like a scheduled always-on display. Phone (3) only — on other devices the feature quietly does nothing.
 
 <table>
   <tr>
@@ -274,8 +274,8 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 | The camera opens from the lock screen | Turn on *Ignore camera launch* in **When locked** |
 | Key and gestures do nothing on low battery | Turn off *Pause on low battery*, raise *Pause below*, or turn off *Pause in Battery Saver* |
 | UPI/banking app says to turn off Remapper | Turn on *Auto-pause for payment apps* in **Payments** (needs the ADB grant), add the app to the watch list, or pause with the Quick Settings tile before opening it |
-| Hero ticker and matrix display do not react | They light up on the first real Essential Key press or gesture — press or chop once and watch the hero |
-| Rear panel does not light up | Turn on **Rear matrix** in **Feel** and tap **Preview rear matrix**; only Nothing Phone (3) has the panel, and camera shutter events are never shown there |
+| Hero ticker does not react | It populates on the first real Essential Key press or gesture — press or chop once and watch the hero |
+| Rear panel does not light up | Turn on **Rear matrix** in **Feel** and tap **Preview rear matrix**; only Nothing Phone (3) has the panel, and camera shutter events are never shown there; if **Rear schedule** is on, flashes only happen inside its window |
 | Key stays off after a payment | Tap **Resume key** (notification, Quick Settings tile, or the Payments card). Auto-resume needs the gesture listener running plus Usage access |
 | Auto-add payment apps found nothing | No installed app handles `upi://pay` intents yet; add apps manually with **Add an app** |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
@@ -309,8 +309,7 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 - **Capture the press** (on): the service swallows the key, so Nothing OS never sees it. Turn it off to let Nothing OS keep handling the key (useful if you want Essential Space on single press and only want to steal double/long).
 - **Camera shutter** (on): while a camera app is in front, any key press taps the on-screen shutter instead of running shortcuts. Works in photo and video modes, in Nothing's camera and other camera apps. Off means the key keeps its normal mapping inside the camera.
 - **Keep enabled after updates** (off): Android can drop enabled accessibility services when an app is updated, which silently kills the key. With this on, the app re-enables its own service after an update or reboot. It needs a one-time `WRITE_SECURE_SETTINGS` grant over ADB; the app shows the exact command when the toggle is on.
-- **Matrix display** (on): the hero shows the last Essential Key press or motion gesture as a dot pattern — single/double/triple/long presses, a chop diagonal, a twist ring, a flip arrow — pulsing as it fires. Camera shutter events are not shown. Turn it off in **Feel** for a quieter hero.
-- **Rear matrix** (off): on Nothing Phone (3), its locked animation flashes on the back Glyph Matrix panel for about two seconds whenever a key press or gesture fires. It follows the battery guard too: no flashes while paused (see [Battery guard](#battery-guard)). **Preview rear matrix** in **Feel** plays the double-press animation on demand. Phone (3) only.
+- **Rear matrix** (off): on Nothing Phone (3), its locked animation flashes on the back Glyph Matrix panel for about two seconds whenever a key press or gesture fires. It follows the battery guard too: no flashes while paused (see [Battery guard](#battery-guard)). **Preview rear matrix** in **Feel** plays the double-press animation on demand. Phone (3) only. With **Rear schedule** on in **Feel**, flashes only happen inside your daily window (start/end times; end before start = overnight), like a scheduled always-on display; the preview button still works any time.
 - **When locked**: three independent guards for the lock screen — *Ignore key*, *Ignore gestures* and *Ignore camera launch*. See [When locked](#when-locked).
 
 ### Motion gestures
@@ -519,6 +518,7 @@ The app never disables anything else on your phone. The one exception: with the 
 | Battery guard **off** | Pausing the remapper is your choice; when you do enable it, the Battery Saver link starts on because the system has already asked you to save power |
 | Payment guard **off** | Auto-pausing needs an ADB grant, so it is opt-in; the manual pause button and tile still need the grant to work without opening Settings |
 | Rear Glyph Matrix **off** | The back panel is a new surface; light it up only if you turn **Rear matrix** on in Feel (Phone (3) only) |
+| Rear schedule **off** | Flashes run at any time until you choose a daily window (default 09:00–21:00); the preview button bypasses the window |
 | Cloud backup **off** | Settings stay local instead of going into Android's cloud backup |
 | No Google Assistant action | Android only lets the system launch the assistant surface; third-party apps cannot, so the app does not pretend |
 | Haptics **Medium**, not Strong | A tick should confirm, not shout; you can pick Off, Light, Medium or Strong |
@@ -614,7 +614,7 @@ app/src/main/java/dev/lobha/remapper/
     AndroidRemapperState.kt  Config + service adapters
     Picker.kt                shared picker sheet
     Theme.kt
-    HeroCard.kt              hero (dot-matrix wordmark, brand mark, matrix display, ticker), dot-digit readout, status pills
+    HeroCard.kt              hero (dot-matrix wordmark, brand mark, ticker), dot-digit readout, status pills
     SectionWidgets.kt        SectionCard, rows, slider, trigger cards, glyphs
     RemapperSections.kt      the nine numbered sections
     ScreenPickers.kt         action/app picker sheets
@@ -635,7 +635,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-166 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, matrix display patterns, rear panel animations and their battery linkage, capability refresh and gesture-status mapping.
+163 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, capability refresh and gesture-status mapping.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 
