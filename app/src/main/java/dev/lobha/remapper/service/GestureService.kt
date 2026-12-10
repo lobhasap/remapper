@@ -40,7 +40,7 @@ class GestureService : Service(), SensorEventListener {
 
     private lateinit var sensorManager: SensorManager
     private lateinit var config: Config
-    private lateinit var dispatcher: TriggerDispatcher
+    private lateinit var runtime: TriggerRuntime
 
     private var linearAcceleration: Sensor? = null
 
@@ -61,19 +61,7 @@ class GestureService : Service(), SensorEventListener {
         instance = this
         GestureRunState.setRunning(true)
         config = Config(this)
-        dispatcher = TriggerDispatcher(
-            publish = { identity ->
-                Events.publishTrigger(identity)
-                BackMatrixDisplay.onTrigger(this, identity)
-                CustomSequenceEngine.onTrigger(this, KeyAccessibilityService.instance, identity)
-            },
-            tickHaptics = { Haptics.tick(this, it) },
-            runAction = { spec ->
-                ActionRunner.run(this, KeyAccessibilityService.instance, spec)
-            },
-            tapShutter = { false },
-            log = { Log.i(TAG, it) },
-        )
+        runtime = TriggerRuntime.forGesture(this)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
         createChannel()
@@ -170,14 +158,9 @@ class GestureService : Service(), SensorEventListener {
     }
 
     private fun fire(trigger: Trigger) {
-        dispatcher.dispatch(
-            input = TriggerInput.GESTURE,
-            trigger = trigger,
-            settings = config.settings(),
-            spec = config.actionFor(trigger),
-            locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked,
-            levelPercent = BatteryStatus.levelPercent(this),
-            saverOn = BatteryStatus.saverOn(this),
+        runtime.fire(
+            TriggerInput.GESTURE,
+            trigger,
             gestureBatteryPaused = batteryPaused == true,
         )
     }

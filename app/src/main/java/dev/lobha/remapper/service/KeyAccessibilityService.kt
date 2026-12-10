@@ -41,7 +41,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
 
     private lateinit var press: PressResolver
     private lateinit var cameraKey: CameraKey
-    private lateinit var dispatcher: TriggerDispatcher
+    private lateinit var runtime: TriggerRuntime
     private lateinit var config: Config
 
     /** Runs the press machine forward when a deadline passes. */
@@ -62,17 +62,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             windowPackage = { rootInActiveWindow?.packageName?.toString() },
             tapShutter = { CameraShutter.tap(this) },
         )
-        dispatcher = TriggerDispatcher(
-            publish = { identity ->
-                Events.publishTrigger(identity)
-                BackMatrixDisplay.onTrigger(this, identity)
-                CustomSequenceEngine.onTrigger(this, this, identity)
-            },
-            tickHaptics = { Haptics.tick(this, it) },
-            runAction = { spec -> ActionRunner.run(this, this, spec) },
-            tapShutter = { cameraKey.tap() },
-            log = { Log.i(TAG, it) },
-        )
+        runtime = TriggerRuntime.forKey(this) { cameraKey.tap() }
     }
 
     override fun onServiceConnected() {
@@ -114,7 +104,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         if (!matches(event, config)) return false
 
         val settings = config.settings()
-        if (dispatcher.batteryBlocks(
+        if (runtime.batteryBlocks(
                 TriggerInput.KEY,
                 settings,
                 BatteryStatus.levelPercent(this),
@@ -130,7 +120,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         // In a camera app the key becomes a shutter: tap the on-screen button for
         // apps that ignore the hardware key entirely (the Nothing camera does).
         // "Ignore key" wins on the lock screen, so a pocket press cannot take a photo.
-        if (dispatcher.dispatchShutter(
+        if (runtime.dispatchShutter(
                 settings,
                 locked,
                 cameraKey.isCameraInFront(),
@@ -254,15 +244,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     }
 
     private fun fire(trigger: Trigger) {
-        dispatcher.dispatch(
-            input = TriggerInput.KEY,
-            trigger = trigger,
-            settings = config.settings(),
-            spec = config.actionFor(trigger),
-            locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked,
-            levelPercent = BatteryStatus.levelPercent(this),
-            saverOn = BatteryStatus.saverOn(this),
-        )
+        runtime.fire(TriggerInput.KEY, trigger)
     }
 
     companion object {
