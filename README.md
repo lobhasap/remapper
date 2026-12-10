@@ -46,34 +46,52 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 ## Screenshots
 
-In display order: home in both themes, then the settings from top to bottom, then the paused state. Dark mode unless noted.
+In the order you would meet them: start at home, free and map the key, add sequences and gestures, then set your guards. Dark mode unless noted.
+
+### Start here
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — dot-matrix wordmark with version badge and brand mark and connection status</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — the same interface following the system light setting</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>1. Home</b> — start here: Essential Key <b>CONNECTED</b>, gestures <b>LISTENING</b> when both halves are live</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>2. Light mode</b> — the same screen following your system light/dark setting</sub></td>
+  </tr>
+</table>
+
+### Make it yours
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/03-single-press.png" width="280"/><br/><sub><b>3. Free the single press</b> — take the key back from Essential Space first (key test panel above shows live presses)</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/04-action-picker.png" width="280"/><br/><sub><b>4. Action picker</b> — tap any trigger row and pick its output here</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/03-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — take the key back from Essential Space (key test panel above)</sub></td>
-    <td align="center"><img src="docs/screenshots/04-action-picker.png" width="280"/><br/><sub><b>Action picker</b> — command-palette search with numbered categories</sub></td>
+    <td align="center"><img src="docs/screenshots/05-app-picker.png" width="280"/><br/><sub><b>5. App picker</b> — for <i>Open an app</i> outputs, choose the app from this searchable list</sub></td>
+    <td align="center"><img src="docs/screenshots/06-custom-sequences.png" width="280"/><br/><sub><b>6. Custom sequences</b> — chain inputs (here Chop → Twist) to an output, with optional rear-panel text</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/05-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — motion diagrams, tick-rail sliders with dot-digit readouts</sub></td>
-    <td align="center"><img src="docs/screenshots/06-feel-when-locked.png" width="280"/><br/><sub><b>Feel &amp; when locked</b> — rear matrix toggles with schedule and preview, segmented haptic strength, silent-mode access and pocket guards</sub></td>
+    <td align="center"><img src="docs/screenshots/07-motion.png" width="280"/><br/><sub><b>7. Motion gestures</b> — chop / twist / flip triggers with sensitivity sliders</sub></td>
+    <td align="center"></td>
+  </tr>
+</table>
+
+### Feel and guards
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/08-feel-when-locked.png" width="280"/><br/><sub><b>8. Feel</b> — rear matrix toggles + schedule + preview, haptic tick, silent-mode access</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/09-when-locked.png" width="280"/><br/><sub><b>9. When locked</b> — switch the key, gestures and camera-launch guards on independently</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/07-when-locked.png" width="280"/><br/><sub><b>When locked</b> — disable the key, gestures and camera launch independently</sub></td>
-    <td align="center"><img src="docs/screenshots/08-battery-guard.png" width="280"/><br/><sub><b>Battery guard</b> — pause below a limit or in Battery Saver</sub></td>
+    <td align="center"><img src="docs/screenshots/10-battery-guard.png" width="280"/><br/><sub><b>10. Battery guard</b> — pause below a limit and/or in Battery Saver; the rear panel follows the same pause</sub></td>
+    <td align="center"><img src="docs/screenshots/11-payments.png" width="280"/><br/><sub><b>11. Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
   </tr>
+</table>
+
+### Paused state
+
+<table>
   <tr>
-    <td align="center"><img src="docs/screenshots/09-payments.png" width="280"/><br/><sub><b>Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
-    <td align="center"><img src="docs/screenshots/10-app-picker.png" width="280"/><br/><sub><b>App picker</b> — for "Open an app" and the payment watch list</sub></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/11-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/12-custom-sequences.png" width="280"/><br/><sub><b>Custom sequences</b> — chain Chop → Twist to Toggle flashlight, with HIHOP scrolling on the rear panel</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/12-battery-paused.png" width="280"/><br/><sub><b>12. Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
 </table>
 
