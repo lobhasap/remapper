@@ -123,14 +123,15 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun ActionSheet(
-    trigger: Trigger,
+    title: String,
+    subtitle: String,
     current: ActionSpec,
     onDismiss: () -> Unit,
     onPick: (ActionType) -> Unit,
 ) {
     PickerSheet(
-        title = trigger.label,
-        subtitle = trigger.hint,
+        title = title,
+        subtitle = subtitle,
         placeholder = "> Search actions",
         groups = ActionType.categories.mapIndexed { index, category ->
             PickerGroup(
