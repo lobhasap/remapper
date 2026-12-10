@@ -1,8 +1,7 @@
 package dev.lobha.remapper
 
-import kotlinx.coroutines.flow.MutableStateFlow
+import dev.lobha.remapper.service.AppRuntime
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /** One raw hardware event, kept only in memory for the Key test panel. */
 data class KeyInfo(
@@ -38,36 +37,30 @@ data class TriggerEvent(
 }
 
 /**
- * In-process bus between the services and the UI. Concrete on purpose: the
- * former reader interface had exactly one implementation, so it was a
- * hypothetical seam; screen state consolidation (RemapperState) is where a
- * second adapter would justify bringing an interface back.
+ * Facade over the shared [AppRuntime.instance] runtime-state module, which
+ * owns the flows. This object remains the historical entry point for
+ * publishers and the screen; new code can take a `RuntimeState` instance
+ * directly at its seam.
  */
 object Events {
 
-    private val _lastTrigger = MutableStateFlow("")
-    val lastTrigger: StateFlow<String> = _lastTrigger.asStateFlow()
+    val lastTrigger: StateFlow<String> = AppRuntime.instance.lastTrigger
 
-    private val _recentTriggers = MutableStateFlow<List<TriggerEvent>>(emptyList())
-    val recentTriggers: StateFlow<List<TriggerEvent>> = _recentTriggers.asStateFlow()
+    val recentTriggers: StateFlow<List<TriggerEvent>> = AppRuntime.instance.recentTriggers
 
-    private val _gesturesPaused = MutableStateFlow(false)
-    val gesturesPaused: StateFlow<Boolean> = _gesturesPaused.asStateFlow()
+    val gesturesPaused: StateFlow<Boolean> = AppRuntime.instance.gesturesPaused
 
-    private val _lastKey = MutableStateFlow<KeyInfo?>(null)
-    val lastKey: StateFlow<KeyInfo?> = _lastKey.asStateFlow()
+    val lastKey: StateFlow<KeyInfo?> = AppRuntime.instance.lastKey
 
     internal fun publishTrigger(identity: TriggerIdentity) {
-        _lastTrigger.value = identity.label
-        val event = TriggerEvent(identity, System.currentTimeMillis())
-        _recentTriggers.value = (listOf(event) + _recentTriggers.value).take(4)
+        AppRuntime.instance.publishTrigger(identity)
     }
 
     internal fun publishKey(info: KeyInfo) {
-        _lastKey.value = info
+        AppRuntime.instance.publishKey(info)
     }
 
     internal fun setGesturesPaused(paused: Boolean) {
-        _gesturesPaused.value = paused
+        AppRuntime.instance.setGesturesPaused(paused)
     }
 }

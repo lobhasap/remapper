@@ -177,17 +177,6 @@ internal fun openUsageAccessSettings(context: Context) {
     context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 }
 
-/** The one status word for the gesture listener, shared by hero and section 02. */
-internal enum class GestureStatus { PAUSED, LISTENING, STARTING, OFF }
-
-internal fun gestureStatus(running: Boolean, paused: Boolean, enabled: Boolean): GestureStatus =
-    when {
-        paused -> GestureStatus.PAUSED
-        running -> GestureStatus.LISTENING
-        enabled -> GestureStatus.STARTING
-        else -> GestureStatus.OFF
-    }
-
 internal fun loadApps(context: Context): List<AppEntry> {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     val resolved = context.packageManager

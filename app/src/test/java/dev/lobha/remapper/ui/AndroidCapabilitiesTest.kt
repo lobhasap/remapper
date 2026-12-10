@@ -1,5 +1,8 @@
 package dev.lobha.remapper.ui
 
+import dev.lobha.remapper.service.GestureStatus
+import dev.lobha.remapper.service.gestureStatus
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

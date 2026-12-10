@@ -72,6 +72,8 @@ import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
 import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.service.BatteryPolicy
+import dev.lobha.remapper.service.GestureStatus
+import dev.lobha.remapper.service.gestureStatus
 import dev.lobha.remapper.service.PaymentAppDetector
 import kotlin.math.roundToInt
 import java.util.UUID

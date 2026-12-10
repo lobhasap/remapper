@@ -102,6 +102,8 @@ import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.TriggerEvent
+import dev.lobha.remapper.service.GestureStatus
+import dev.lobha.remapper.service.gestureStatus
 import dev.lobha.remapper.Picker
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
