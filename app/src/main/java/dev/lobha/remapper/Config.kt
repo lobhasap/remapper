@@ -172,6 +172,16 @@ data class Settings(
     val rearStartMinutes: Int,
     val rearEndMinutes: Int,
 ) {
+    /** Clamps every bounded field to its single-owner bounds. */
+    fun normalized(): Settings = copy(
+        batteryGuardPercent = batteryGuardPercent.coerceIn(BatteryPolicy.MIN_PERCENT, BatteryPolicy.MAX_PERCENT),
+        hapticStrength = hapticStrength.coerceIn(Config.HAPTIC_MIN, Config.HAPTIC_MAX),
+        chopSensitivity = chopSensitivity.coerceIn(Config.SENSITIVITY_MIN, Config.SENSITIVITY_MAX),
+        twistSensitivity = twistSensitivity.coerceIn(Config.SENSITIVITY_MIN, Config.SENSITIVITY_MAX),
+        rearStartMinutes = rearStartMinutes.coerceIn(0, 1439),
+        rearEndMinutes = rearEndMinutes.coerceIn(0, 1439),
+    )
+
     companion object {
         /** The documented fresh-install values, mirrored by every Config default. */
         fun defaults(): Settings = Settings(
@@ -213,6 +223,21 @@ interface KeyValueStore {
     fun put(key: String, value: Long)
     fun put(key: String, value: Float)
     fun put(key: String, value: String)
+
+    /** Batch write: one atomic commit in production, a plain loop in-memory. */
+    fun putAll(values: Map<String, Any>) {
+        for ((key, value) in values) {
+            when (value) {
+                is Boolean -> put(key, value)
+                is Int -> put(key, value)
+                is Long -> put(key, value)
+                is Float -> put(key, value)
+                is String -> put(key, value)
+                else -> throw IllegalArgumentException("unsupported store value for $key")
+            }
+        }
+    }
+
     fun remove(key: String)
 }
 
@@ -243,6 +268,21 @@ class SharedPreferencesStore(private val prefs: SharedPreferences) : KeyValueSto
         prefs.edit().putString(key, value).apply()
     }
 
+    override fun putAll(values: Map<String, Any>) {
+        val editor = prefs.edit()
+        for ((key, value) in values) {
+            when (value) {
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is String -> editor.putString(key, value)
+                else -> throw IllegalArgumentException("unsupported store value for $key")
+            }
+        }
+        editor.apply()
+    }
+
     override fun remove(key: String) {
         prefs.edit().remove(key).apply()
     }
@@ -270,37 +310,37 @@ class Config internal constructor(
 
     /** When true, the accessibility service swallows the key so Nothing OS never sees it. */
     var consumeKey: Boolean
-        get() = store.getBoolean("consume_key", true)
+        get() = store.getBoolean("consume_key", schemaDefaults.consumeKey)
         set(value) = store.put("consume_key", value)
 
     /** 0 = off, 1 = light, 2 = medium, 3 = strong. */
     var hapticStrength: Int
-        get() = store.getInt("haptic_strength", 2).coerceIn(HAPTIC_MIN, HAPTIC_MAX)
+        get() = store.getInt("haptic_strength", schemaDefaults.hapticStrength).coerceIn(HAPTIC_MIN, HAPTIC_MAX)
         set(value) = store.put("haptic_strength", value.coerceIn(HAPTIC_MIN, HAPTIC_MAX))
 
     /** Safety for pocket presses: ignore the Essential Key while the lock screen is up. */
     var onlyWhenUnlocked: Boolean
-        get() = store.getBoolean("only_when_unlocked", false)
+        get() = store.getBoolean("only_when_unlocked", schemaDefaults.onlyWhenUnlocked)
         set(value) = store.put("only_when_unlocked", value)
 
     /** Safety for pocket gestures: ignore chop, twist and flip while the lock screen is up. */
     var ignoreGesturesWhenLocked: Boolean
-        get() = store.getBoolean("ignore_gestures_when_locked", false)
+        get() = store.getBoolean("ignore_gestures_when_locked", schemaDefaults.ignoreGesturesWhenLocked)
         set(value) = store.put("ignore_gestures_when_locked", value)
 
     /** Keep the camera in your pocket: the "Open camera" action does nothing while locked. */
     var ignoreCameraWhenLocked: Boolean
-        get() = store.getBoolean("ignore_camera_when_locked", false)
+        get() = store.getBoolean("ignore_camera_when_locked", schemaDefaults.ignoreCameraWhenLocked)
         set(value) = store.put("ignore_camera_when_locked", value)
 
     /** Pause the whole remapper when the battery drops to or below [batteryGuardPercent]. */
     var batteryGuard: Boolean
-        get() = store.getBoolean("battery_guard", false)
+        get() = store.getBoolean("battery_guard", schemaDefaults.batteryGuard)
         set(value) = store.put("battery_guard", value)
 
     /** Low-battery limit in percent, clamped to the BatteryPolicy bounds. */
     var batteryGuardPercent: Int
-        get() = store.getInt("battery_guard_percent", BatteryPolicy.DEFAULT_PERCENT)
+        get() = store.getInt("battery_guard_percent", schemaDefaults.batteryGuardPercent)
             .coerceIn(BatteryPolicy.MIN_PERCENT, BatteryPolicy.MAX_PERCENT)
         set(value) = store.put(
             "battery_guard_percent",
@@ -309,7 +349,7 @@ class Config internal constructor(
 
     /** Battery Saver is Android telling you to save power, so respect it by default. */
     var batteryGuardSaver: Boolean
-        get() = store.getBoolean("battery_guard_saver", true)
+        get() = store.getBoolean("battery_guard_saver", schemaDefaults.batteryGuardSaver)
         set(value) = store.put("battery_guard_saver", value)
 
     /**
@@ -317,7 +357,7 @@ class Config internal constructor(
      * Needs WRITE_SECURE_SETTINGS, which can only be granted over ADB.
      */
     var keepAccessibility: Boolean
-        get() = store.getBoolean("keep_accessibility", false)
+        get() = store.getBoolean("keep_accessibility", schemaDefaults.keepAccessibility)
         set(value) = store.put("keep_accessibility", value)
 
     /**
@@ -327,34 +367,34 @@ class Config internal constructor(
      * one-time WRITE_SECURE_SETTINGS ADB grant as [keepAccessibility].
      */
     var paymentGuard: Boolean
-        get() = store.getBoolean("payment_guard", false)
+        get() = store.getBoolean("payment_guard", schemaDefaults.paymentGuard)
         set(value) = store.put("payment_guard", value)
 
     /** Only flash the rear panel inside the daily window below. Off by default (any time). */
     var rearScheduleEnabled: Boolean
-        get() = store.getBoolean("rear_schedule_enabled", false)
+        get() = store.getBoolean("rear_schedule_enabled", schemaDefaults.rearScheduleEnabled)
         set(value) = store.put("rear_schedule_enabled", value)
 
     /** Window start, minutes from midnight (540 = 09:00). */
     var rearStartMinutes: Int
-        get() = store.getInt("rear_start_minutes", 540).coerceIn(0, 1439)
+        get() = store.getInt("rear_start_minutes", schemaDefaults.rearStartMinutes).coerceIn(0, 1439)
         set(value) = store.put("rear_start_minutes", value.coerceIn(0, 1439))
 
     /** Window end, minutes from midnight (1260 = 21:00). Start after end means overnight. */
     var rearEndMinutes: Int
-        get() = store.getInt("rear_end_minutes", 1260).coerceIn(0, 1439)
+        get() = store.getInt("rear_end_minutes", schemaDefaults.rearEndMinutes).coerceIn(0, 1439)
         set(value) = store.put("rear_end_minutes", value.coerceIn(0, 1439))
 
     /** Flash the last action's pattern on the rear Glyph Matrix panel. Off by default. */
     var rearMatrixDisplay: Boolean
-        get() = store.getBoolean("rear_matrix_display", false)
+        get() = store.getBoolean("rear_matrix_display", schemaDefaults.rearMatrixDisplay)
         set(value) = store.put("rear_matrix_display", value)
 
     /** Packages that pause the key service. Defaults to the known UPI apps. */
     var paymentGuardApps: Set<String>
         get() {
             val raw = store.getString("payment_guard_apps", null)
-                ?: return PaymentGuard.PRESET_PACKAGES.toSet()
+                ?: return schemaDefaults.paymentGuardApps
             return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         }
         set(value) = store.put("payment_guard_apps", value.joinToString(","))
@@ -379,7 +419,7 @@ class Config internal constructor(
 
     /** While a camera app is in front, turn any Essential Key press into a shutter tap. */
     var cameraShutterMode: Boolean
-        get() = store.getBoolean("camera_shutter_mode", true)
+        get() = store.getBoolean("camera_shutter_mode", schemaDefaults.cameraShutter)
         set(value) = store.put("camera_shutter_mode", value)
 
     var scanCode: Int
@@ -399,11 +439,11 @@ class Config internal constructor(
         set(value) = store.put("multi_press_ms", value)
 
     var gesturesEnabled: Boolean
-        get() = store.getBoolean("gestures_enabled", false)
+        get() = store.getBoolean("gestures_enabled", schemaDefaults.gesturesEnabled)
         set(value) = store.put("gestures_enabled", value)
 
     var chopSensitivity: Float
-        get() = store.getFloat("chop_sensitivity", 1f)
+        get() = store.getFloat("chop_sensitivity", schemaDefaults.chopSensitivity)
             .coerceIn(SENSITIVITY_MIN, SENSITIVITY_MAX)
         set(value) = store.put(
             "chop_sensitivity",
@@ -411,7 +451,7 @@ class Config internal constructor(
         )
 
     var twistSensitivity: Float
-        get() = store.getFloat("twist_sensitivity", 1f)
+        get() = store.getFloat("twist_sensitivity", schemaDefaults.twistSensitivity)
             .coerceIn(SENSITIVITY_MIN, SENSITIVITY_MAX)
         set(value) = store.put(
             "twist_sensitivity",
@@ -451,25 +491,30 @@ class Config internal constructor(
     )
 
     fun save(settings: Settings) {
-        consumeKey = settings.consumeKey
-        cameraShutterMode = settings.cameraShutter
-        gesturesEnabled = settings.gesturesEnabled
-        onlyWhenUnlocked = settings.onlyWhenUnlocked
-        ignoreGesturesWhenLocked = settings.ignoreGesturesWhenLocked
-        ignoreCameraWhenLocked = settings.ignoreCameraWhenLocked
-        batteryGuard = settings.batteryGuard
-        batteryGuardPercent = settings.batteryGuardPercent
-        batteryGuardSaver = settings.batteryGuardSaver
-        hapticStrength = settings.hapticStrength
-        chopSensitivity = settings.chopSensitivity
-        twistSensitivity = settings.twistSensitivity
-        keepAccessibility = settings.keepAccessibility
-        paymentGuard = settings.paymentGuard
-        paymentGuardApps = settings.paymentGuardApps
-        rearMatrixDisplay = settings.rearMatrixDisplay
-        rearScheduleEnabled = settings.rearScheduleEnabled
-        rearStartMinutes = settings.rearStartMinutes
-        rearEndMinutes = settings.rearEndMinutes
+        val n = settings.normalized()
+        store.putAll(
+            mapOf(
+                "consume_key" to n.consumeKey,
+                "camera_shutter_mode" to n.cameraShutter,
+                "gestures_enabled" to n.gesturesEnabled,
+                "only_when_unlocked" to n.onlyWhenUnlocked,
+                "ignore_gestures_when_locked" to n.ignoreGesturesWhenLocked,
+                "ignore_camera_when_locked" to n.ignoreCameraWhenLocked,
+                "battery_guard" to n.batteryGuard,
+                "battery_guard_percent" to n.batteryGuardPercent,
+                "battery_guard_saver" to n.batteryGuardSaver,
+                "haptic_strength" to n.hapticStrength,
+                "chop_sensitivity" to n.chopSensitivity,
+                "twist_sensitivity" to n.twistSensitivity,
+                "keep_accessibility" to n.keepAccessibility,
+                "payment_guard" to n.paymentGuard,
+                "payment_guard_apps" to n.paymentGuardApps.joinToString(","),
+                "rear_matrix_display" to n.rearMatrixDisplay,
+                "rear_schedule_enabled" to n.rearScheduleEnabled,
+                "rear_start_minutes" to n.rearStartMinutes,
+                "rear_end_minutes" to n.rearEndMinutes,
+            ),
+        )
     }
 
     fun actionFor(trigger: Trigger): ActionSpec {
@@ -522,6 +567,9 @@ class Config internal constructor(
         private const val PREFS = "remapper"
         private const val KEY_ACTIONS = "actions"
         private const val KEY_SEQUENCES = "custom_sequences"
+
+        /** The single schema owner for defaults: every store var reads its fallback from here. */
+        val schemaDefaults: Settings = Settings.defaults()
 
         /** Nothing Phone (3) / (3a) Essential Key: KeyEvent.KEYCODE_UNKNOWN + scanCode 250. */
         const val DEFAULT_SCAN_CODE = 250

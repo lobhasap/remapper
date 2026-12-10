@@ -36,6 +36,13 @@ class ConfigTest {
             values[key] = value
         }
 
+        var putAllCalls = 0
+
+        override fun putAll(entries: Map<String, Any>) {
+            putAllCalls++
+            values.putAll(entries)
+        }
+
         override fun remove(key: String) {
             values.remove(key)
         }
@@ -207,5 +214,36 @@ class ConfigTest {
         val reopened = Config(store) { now }
         assertEquals(253, reopened.scanCode)
         assertEquals(2, reopened.deviceId)
+    }
+
+    @Test
+    fun normalizedClampsEveryBoundedField() {
+        val n = Settings.defaults().copy(
+            batteryGuardPercent = 999,
+            hapticStrength = 99,
+            chopSensitivity = 99f,
+            twistSensitivity = -1f,
+            rearStartMinutes = -5,
+            rearEndMinutes = 5000,
+        ).normalized()
+
+        assertEquals(50, n.batteryGuardPercent)
+        assertEquals(3, n.hapticStrength)
+        assertEquals(Config.SENSITIVITY_MAX, n.chopSensitivity)
+        assertEquals(Config.SENSITIVITY_MIN, n.twistSensitivity)
+        assertEquals(0, n.rearStartMinutes)
+        assertEquals(1439, n.rearEndMinutes)
+    }
+
+    @Test
+    fun saveWritesOneAtomicBatchAndNormalizes() {
+        val batchStore = InMemoryStore()
+        val c = Config(batchStore) { now }
+
+        c.save(Settings.defaults().copy(consumeKey = false, rearStartMinutes = 9999))
+
+        assertEquals(1, batchStore.putAllCalls)
+        assertEquals(1439, c.rearStartMinutes)
+        assertFalse(c.consumeKey)
     }
 }

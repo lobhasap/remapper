@@ -116,14 +116,7 @@ class RemapperState(
 
     fun setBatteryGuard(value: Boolean) = update { it.copy(batteryGuard = value) }
 
-    fun setBatteryGuardPercent(value: Int) = update {
-        it.copy(
-            batteryGuardPercent = value.coerceIn(
-                BatteryPolicy.MIN_PERCENT,
-                BatteryPolicy.MAX_PERCENT,
-            ),
-        )
-    }
+    fun setBatteryGuardPercent(value: Int) = update { it.copy(batteryGuardPercent = value) }
 
     fun setBatteryGuardSaver(value: Boolean) = update { it.copy(batteryGuardSaver = value) }
 
@@ -159,12 +152,12 @@ class RemapperState(
 
     fun setRearScheduleEnabled(value: Boolean) = update { it.copy(rearScheduleEnabled = value) }
 
-    fun setRearStartMinutes(value: Int) = update { it.copy(rearStartMinutes = value.coerceIn(0, 1439)) }
+    fun setRearStartMinutes(value: Int) = update { it.copy(rearStartMinutes = value) }
 
-    fun setRearEndMinutes(value: Int) = update { it.copy(rearEndMinutes = value.coerceIn(0, 1439)) }
+    fun setRearEndMinutes(value: Int) = update { it.copy(rearEndMinutes = value) }
 
     fun setHapticStrength(value: Int) =
-        update { it.copy(hapticStrength = value.coerceIn(Config.HAPTIC_MIN, Config.HAPTIC_MAX)) }
+        update { it.copy(hapticStrength = value) }
 
     fun setChopSensitivity(value: Float) {
         update { it.copy(chopSensitivity = value) }
@@ -210,7 +203,7 @@ class RemapperState(
     }
 
     private fun update(change: (Settings) -> Settings) {
-        val next = change(_settings.value)
+        val next = change(_settings.value).normalized()
         _settings.value = next
         store.save(next)
     }
