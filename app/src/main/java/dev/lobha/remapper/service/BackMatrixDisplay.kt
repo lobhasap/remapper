@@ -1,20 +1,13 @@
 package dev.lobha.remapper.service
 
-import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.nothing.ketchum.Common
-import com.nothing.ketchum.Glyph
-import com.nothing.ketchum.GlyphMatrixFrame
-import com.nothing.ketchum.GlyphMatrixManager
-import com.nothing.ketchum.GlyphMatrixObject
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
@@ -77,15 +70,7 @@ object BackMatrixDisplay {
         }
     }
 
-    private fun supported(app: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 33) return false
-        val length = Common.getDeviceMatrixLength()
-        if (length != REAR_MATRIX_SIZE) {
-            Log.d(TAG, "no 25x25 glyph matrix on this device (length=$length)")
-            return false
-        }
-        return true
-    }
+    private fun supported(): Boolean = glyphMatrixSupported()
 
     private fun gateSnapshot(app: Context): RearGateSnapshot {
         val settings = Config(app).settings()
@@ -120,7 +105,7 @@ object BackMatrixDisplay {
             Log.d(TAG, "blocked by rear schedule start=${settings.rearStartMinutes} end=${settings.rearEndMinutes}")
             return
         }
-        if (!supported(app)) return
+        if (!supported()) return
         val frames = RearAnimations.framesFor(identity.trigger)
         handler.post { player(app).show(frames, RearPlayMode.AUTOMATIC) }
     }
@@ -128,7 +113,7 @@ object BackMatrixDisplay {
     /** Plays the double-press animation once, for checking the panel works. Ignores the toggle, respects the battery guard. */
     fun preview(context: Context) {
         val app = context.applicationContext
-        if (!supported(app)) return
+        if (!supported()) return
         val frames = RearAnimations.framesFor(Trigger.KEY_DOUBLE)
         handler.post { player(app).show(frames, RearPlayMode.PREVIEW) }
     }
@@ -151,7 +136,7 @@ object BackMatrixDisplay {
             Log.d(TAG, "custom blocked by rear schedule")
             return
         }
-        if (!supported(app)) return
+        if (!supported()) return
         val frames = if (seq.rearText.isBlank()) {
             RearAnimations.framesFor(Trigger.KEY_DOUBLE)
         } else {
@@ -186,86 +171,5 @@ private object HandlerRearScheduler : RearScheduler {
 
     override fun removeCallbacks(action: Runnable) {
         handler.removeCallbacks(action)
-    }
-}
-
-/** Production [RearPanelPort]: Nothing GDK app-mode over the Glyph service binder. */
-private class GlyphPanelAdapter(context: Context) : RearPanelPort {
-
-    private val appContext: Context = context.applicationContext
-    private var manager: GlyphMatrixManager? = null
-    private var connected = false
-    private val pendingCallbacks = mutableListOf<() -> Unit>()
-
-    override fun connect(onConnected: () -> Unit) {
-        if (connected) {
-            onConnected()
-            return
-        }
-        pendingCallbacks += onConnected
-        if (manager != null) return
-        try {
-            if (Build.VERSION.SDK_INT < 33) {
-                Log.d(TAG, "rear matrix needs SDK 33+")
-                pendingCallbacks.clear()
-                return
-            }
-            val length = Common.getDeviceMatrixLength()
-            if (length != REAR_MATRIX_SIZE) {
-                Log.d(TAG, "no 25x25 glyph matrix on this device (length=$length)")
-                pendingCallbacks.clear()
-                return
-            }
-            val mgr = GlyphMatrixManager.getInstance(appContext)
-            manager = mgr
-            mgr.init(object : GlyphMatrixManager.Callback {
-                override fun onServiceConnected(name: ComponentName?) {
-                    try {
-                        val registered = mgr.register(Glyph.DEVICE_23112)
-                        connected = registered
-                        Log.d(TAG, "glyph service connected, registered=$registered")
-                        if (registered) {
-                            val callbacks = pendingCallbacks.toList()
-                            pendingCallbacks.clear()
-                            callbacks.forEach { it() }
-                        }
-                    } catch (t: Throwable) {
-                        connected = false
-                        Log.w(TAG, "rear matrix register failed", t)
-                    }
-                }
-
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    connected = false
-                }
-            })
-        } catch (t: Throwable) {
-            Log.w(TAG, "rear matrix unavailable", t)
-            pendingCallbacks.clear()
-        }
-    }
-
-    override fun showFrame(frame: List<RearCell>) {
-        val mgr = manager ?: throw IllegalStateException("glyph manager not initialized")
-        val bitmap = Bitmap.createBitmap(REAR_MATRIX_SIZE, REAR_MATRIX_SIZE, Bitmap.Config.ARGB_8888)
-        for (cell in frame) {
-            if (cell.x in 0 until REAR_MATRIX_SIZE && cell.y in 0 until REAR_MATRIX_SIZE) {
-                val g = (cell.intensity * 255).roundToInt().coerceIn(0, 255)
-                bitmap.setPixel(cell.x, cell.y, Color.rgb(g, g, g))
-            }
-        }
-        val obj = GlyphMatrixObject.Builder()
-            .setImageSource(bitmap)
-            .setScale(100)
-            .setOrientation(0)
-            .setPosition(0, 0)
-            .setBrightness(255)
-            .build()
-        val glyphFrame = GlyphMatrixFrame.Builder().addTop(obj).build(appContext)
-        mgr.setAppMatrixFrame(glyphFrame)
-    }
-
-    override fun close() {
-        manager?.closeAppMatrix()
     }
 }

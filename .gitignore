@@ -31,3 +31,7 @@ skills-lock.json
 .opencode/
 AGENTS.md
 
+# Nothing Glyph SDK AAR is downloaded separately and never redistributed.
+/app/libs/*.aar
+!/app/libs/.gitkeep
+

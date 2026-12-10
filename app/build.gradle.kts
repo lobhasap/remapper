@@ -6,6 +6,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Nothing Glyph Matrix SDK is optional and never redistributed with this repo:
+// it is bundled only when glyph-matrix-sdk-2.0.aar (from Nothing's GDK) sits
+// in app/libs/. Without it the rear-panel adapter compiles to a no-op stub.
+val glyphAar = file("libs/glyph-matrix-sdk-2.0.aar")
+val hasGlyphSdk = glyphAar.exists()
+
 android {
     namespace = "dev.lobha.remapper"
     compileSdk = 34
@@ -16,6 +22,15 @@ android {
         targetSdk = 34
         versionCode = 14
         versionName = "2.3"
+    }
+
+    sourceSets {
+        getByName("main") {
+            java.srcDirs(
+                "src/main/java",
+                if (hasGlyphSdk) "src/glyph/java" else "src/noglyph/java",
+            )
+        }
     }
 
     // Release signing material lives outside the repository. Point
@@ -86,8 +101,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    // Nothing Glyph Matrix SDK (proprietary EULA, non-commercial): official kit AAR.
-    implementation(files("libs/glyph-matrix-sdk-2.0.aar"))
+    // Nothing Glyph Matrix SDK (proprietary EULA, non-commercial): optional,
+    // bundled only when app/libs/glyph-matrix-sdk-2.0.aar is present locally.
+    if (hasGlyphSdk) {
+        implementation(files(glyphAar))
+    }
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
