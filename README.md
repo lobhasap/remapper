@@ -9,7 +9,7 @@ Chop / twist / flip ──────────┘
 ```
 
 <!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
-[![Release v2.4](https://img.shields.io/badge/release-v2.4-blue)](https://github.com/lobhasap/remapper/releases/latest)
+[![Release v2.5](https://img.shields.io/badge/release-v2.5-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
@@ -19,7 +19,7 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 **First time here?** Follow Screenshots → Quick start → Setup on the phone. Everything from Features onwards is reference.
 
-> **v2.4 — support & gesture practice.** A new Support Remapper card (optional Razorpay tips) and a Practice gestures view that shows what each motion gesture triggers — plus open-source readiness (the Glyph SDK is now a local, optional build input). See [Version history](#version-history).
+> **v2.5 — practice suppression fix.** Practicing a gesture no longer fires its real action — the sensor service stands down while the practice view is open. See [Version history](#version-history).
 
 > **Support Remapper** — free forever, built by one indie developer in spare hours (no ads, no tracking, no account). If it helps you, a tip via [Razorpay](https://razorpay.me/@lobhasamitpaithankar) — even ₹1 / $1 — genuinely helps keep it growing. Thank you! Details in [Support](#support).
 
@@ -73,7 +73,7 @@ In the order you would meet them: start at home, free and map the key, add seque
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/07-motion.png" width="280"/><br/><sub><b>7. Motion gestures</b> — chop / twist / flip triggers with sensitivity sliders</sub></td>
-    <td align="center"></td>
+    <td align="center"><img src="docs/screenshots/08-practice.png" width="280"/><br/><sub><b>8. Practice gestures</b> — make a gesture and see what it would trigger, with strength meters and counters; nothing fires</sub></td>
   </tr>
 </table>
 
@@ -81,12 +81,12 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/08-feel-when-locked.png" width="280"/><br/><sub><b>8. Feel</b> — rear matrix toggles + schedule + preview, haptic tick, silent-mode access</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/09-when-locked.png" width="280"/><br/><sub><b>9. When locked</b> — switch the key, gestures and camera-launch guards on independently</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/09-feel-when-locked.png" width="280"/><br/><sub><b>9. Feel</b> — rear matrix toggles + schedule + preview, haptic tick, silent-mode access</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/10-when-locked.png" width="280"/><br/><sub><b>10. When locked</b> — switch the key, gestures and camera-launch guards on independently</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/10-battery-guard.png" width="280"/><br/><sub><b>10. Battery guard</b> — pause below a limit and/or in Battery Saver; the rear panel follows the same pause</sub></td>
-    <td align="center"><img src="docs/screenshots/11-payments.png" width="280"/><br/><sub><b>11. Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
+    <td align="center"><img src="docs/screenshots/11-battery-guard.png" width="280"/><br/><sub><b>11. Battery guard</b> — pause below a limit and/or in Battery Saver; the rear panel follows the same pause</sub></td>
+    <td align="center"><img src="docs/screenshots/12-payments.png" width="280"/><br/><sub><b>12. Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
   </tr>
 </table>
 
@@ -94,7 +94,7 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/12-battery-paused.png" width="280"/><br/><sub><b>12. Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/13-battery-paused.png" width="280"/><br/><sub><b>13. Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
 </table>
 
@@ -102,7 +102,7 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/13-support.png" width="280"/><br/><sub><b>13. Support Remapper</b> — optional tips via Razorpay; the app stays free either way</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/14-support.png" width="280"/><br/><sub><b>14. Support Remapper</b> — optional tips via Razorpay; the app stays free either way</sub></td>
   </tr>
 </table>
 
@@ -165,9 +165,9 @@ That's the whole install — no root, no computer needed for the basics. The ext
 
 ## Download & install
 
-Grab the latest APK (**v2.4**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+Grab the latest APK (**v2.5**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9/v2.0/v2.1/v2.2/v2.3 → v2.4 installs in place and keeps your settings.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9/v2.0/v2.1/v2.2/v2.3/v2.4 → v2.5 installs in place and keeps your settings.
 
 ### Install from a release
 
@@ -179,6 +179,7 @@ Grab the latest APK (**v2.4**) from the [Releases page](https://github.com/lobha
 
 | Version | What changed |
 | --- | --- |
+| **v2.5** | **Practice suppression fix.** Practicing a gesture no longer fires its real action: the sensor service stands down while the practice view is open (a practice flag in the unified runtime state, cleared on exit), and returning from practice preserves your scroll position. 203 JVM tests. |
 | **v2.4** | **Support & gesture practice.** New final **Support Remapper** card with optional one-time Razorpay tips (even ₹1 / $1), mirrored in the README and the GitHub Sponsor button. Motion gestures gains a **Practice gestures** view: make a gesture and see its diagram, the action it would run, attempt counters and live strength meters — nothing fires. The Nothing Glyph SDK AAR is no longer redistributed: builds include rear flashes only when the AAR is placed in `app/libs/` locally (stubbed otherwise). Open-source readiness: SECURITY policy, issue templates, noreply commit identity. 202 JVM tests. |
 | **v2.3** | **Architecture deepening, second pass.** Internal reorganisation with no intended behavior changes: trigger firing is assembled in one runtime module for both inputs (per-fire snapshot, publish composite, haptics, action run), live state (recent triggers, last key, paused, running) is unified in one runtime-state module behind the Events facade, rear playback is a tested player module owning gating, disconnected queuing, the frame loop and timed clears behind a panel seam, Config defaults and clamps have a single schema owner (`Settings.normalized()`) with one-batch atomic snapshot saves, the accessibility lifecycle is collapsed into one guardian module (snapshot assembly, decision, execution, notification, tile refresh and watchdog pairing, with `restore()` clearing pause state itself), and payment/preview effects sit behind the UI state holder. 197 JVM tests, up from 172. |
 | **v2.2** | **Custom sequences.** A visual builder (new Custom sequences card) chains 2–5 Essential Key presses and motion gestures in any order, each within 2 seconds of the previous; steps still fire their own actions and completing the chain additionally runs the chosen output (any action, including Open an app). Each sequence can show custom rear-panel text (typed in the builder, up to 16 characters) in Static, Scroll, Blink or Reveal style on the Phone (3) back panel, gated by the rear toggle, battery guard and daily schedule like trigger flashes. |
@@ -537,7 +538,7 @@ Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** 
 | --- | --- |
 | Cold start | 282 ms |
 | Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.28 MB (v2.4) |
+| Release APK | 2.28 MB (v2.5) |
 | Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
 | Processes | one app process, one foreground service |
 
