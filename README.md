@@ -200,6 +200,8 @@ Every version from v1.1 onward is published as a GitHub release with the matchin
 
 Requirements: JDK 17+, Android SDK platform 34.
 
+Optional — rear Glyph Matrix (Nothing Phone (3) only): the Nothing Glyph SDK AAR is **not redistributed** with this repo. To build with rear-panel flashes, download `glyph-matrix-sdk-2.0.aar` from Nothing's GDK and place it in `app/libs/`. Without it the app builds and runs with rear flashes disabled (the panel adapter is stubbed out at build time).
+
 ```bash
 ./gradlew :app:assembleDebug
 # APK: app/build/outputs/apk/debug/app-debug.apk
