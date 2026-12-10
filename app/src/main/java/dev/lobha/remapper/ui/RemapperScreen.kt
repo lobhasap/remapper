@@ -157,6 +157,7 @@ fun RemapperScreen() {
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
     var practiceOpen by remember { mutableStateOf(false) }
+    val mainScrollState = rememberScrollState()
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -182,7 +183,7 @@ fun RemapperScreen() {
         Column(
             modifier = Modifier
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(mainScrollState)
                 .padding(horizontal = 20.dp)
                 .padding(top = 10.dp, bottom = 44.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),

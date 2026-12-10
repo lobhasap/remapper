@@ -50,6 +50,8 @@ object Events {
 
     val gesturesPaused: StateFlow<Boolean> = AppRuntime.instance.gesturesPaused
 
+    val practiceActive: StateFlow<Boolean> = AppRuntime.instance.practiceActive
+
     val lastKey: StateFlow<KeyInfo?> = AppRuntime.instance.lastKey
 
     internal fun publishTrigger(identity: TriggerIdentity) {
@@ -62,5 +64,9 @@ object Events {
 
     internal fun setGesturesPaused(paused: Boolean) {
         AppRuntime.instance.setGesturesPaused(paused)
+    }
+
+    internal fun setPracticeActive(active: Boolean) {
+        AppRuntime.instance.setPracticeActive(active)
     }
 }

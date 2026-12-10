@@ -92,6 +92,8 @@ class GestureService : Service(), SensorEventListener {
 
     override fun onSensorChanged(event: SensorEvent) {
         if (batteryPaused == true) return
+        // The practice view owns detection while open; never fire actions here.
+        if (Events.practiceActive.value) return
         val now = SystemClock.elapsedRealtime()
         val trigger = when (event.sensor.type) {
             Sensor.TYPE_LINEAR_ACCELERATION ->

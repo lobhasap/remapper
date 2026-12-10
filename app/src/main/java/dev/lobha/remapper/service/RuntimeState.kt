@@ -44,6 +44,10 @@ internal class RuntimeState {
     private val _gesturesRunning = MutableStateFlow(false)
     val gesturesRunning: StateFlow<Boolean> = _gesturesRunning.asStateFlow()
 
+    /** True while the gesture practice view is open: the sensor service must not fire actions then. */
+    private val _practiceActive = MutableStateFlow(false)
+    val practiceActive: StateFlow<Boolean> = _practiceActive.asStateFlow()
+
     internal fun publishTrigger(identity: TriggerIdentity) {
         _lastTrigger.value = identity.label
         val event = TriggerEvent(identity, System.currentTimeMillis())
@@ -60,6 +64,10 @@ internal class RuntimeState {
 
     internal fun setGesturesRunning(running: Boolean) {
         _gesturesRunning.value = running
+    }
+
+    internal fun setPracticeActive(active: Boolean) {
+        _practiceActive.value = active
     }
 
     /** The derived gesture status for the current running/paused facts. */

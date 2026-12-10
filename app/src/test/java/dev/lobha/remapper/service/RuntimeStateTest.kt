@@ -3,6 +3,7 @@ package dev.lobha.remapper.service
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.TriggerIdentity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,5 +43,17 @@ class RuntimeStateTest {
 
         state.setGesturesPaused(true)
         assertEquals(GestureStatus.PAUSED, state.gestureStatus(enabled = true))
+    }
+
+    @Test
+    fun practiceActiveTogglesIndependently() {
+        val state = RuntimeState()
+        assertFalse(state.practiceActive.value)
+
+        state.setPracticeActive(true)
+        assertTrue(state.practiceActive.value)
+
+        state.setPracticeActive(false)
+        assertFalse(state.practiceActive.value)
     }
 }

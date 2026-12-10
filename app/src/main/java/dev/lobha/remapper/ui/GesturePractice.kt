@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.Events
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.gesture.GestureRecognizer
 import kotlin.math.abs
@@ -136,6 +137,8 @@ internal fun GesturePracticeScreen(
     BackHandler { onClose() }
 
     DisposableEffect(session) {
+        // While practice is open the gesture service must not fire actions.
+        Events.setPracticeActive(true)
         val sensorManager = context.getSystemService(SensorManager::class.java)
         val hasLinear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null
         val listener = object : SensorEventListener {
@@ -187,6 +190,7 @@ internal fun GesturePracticeScreen(
         val window = (context as? Activity)?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
+            Events.setPracticeActive(false)
             sensorManager.unregisterListener(listener)
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
