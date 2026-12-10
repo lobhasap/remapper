@@ -9,7 +9,7 @@ Chop / twist / flip ──────────┘
 ```
 
 <!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
-[![Release v2.0](https://img.shields.io/badge/release-v2.0-blue)](https://github.com/lobhasap/remapper/releases/latest)
+[![Release v2.1](https://img.shields.io/badge/release-v2.1-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
@@ -19,7 +19,7 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 **First time here?** Follow Screenshots → Quick start → Setup on the phone. Everything from Features onwards is reference.
 
-> **v2.0 — hero and rear Glyph Matrix animations.** The hero gains a live matrix display (the last Essential Key press or motion gesture as a dot pattern, toggle in Feel), and on Nothing Phone (3) the same actions flash locked animations on the rear Glyph Matrix panel — off by default, linked to the battery guard, with a preview button in Feel. Notifications now carry the app logo. See [Version history](#version-history).
+> **v2.1 — rear schedule and hero cleanup.** Rear Glyph Matrix flashes can now be limited to a daily window (Feel > Rear schedule; overnight windows supported), and the hero matrix display has been removed for a cleaner home card. See [Version history](#version-history).
 
 ## Contents
 
@@ -133,9 +133,9 @@ That's the whole install — no root, no computer needed for the basics. The ext
 
 ## Download & install
 
-Grab the latest APK (**v2.0**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+Grab the latest APK (**v2.1**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9 → v2.0 installs in place and keeps your settings.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9/v2.0 → v2.1 installs in place and keeps your settings.
 
 ### Install from a release
 
@@ -147,6 +147,7 @@ Grab the latest APK (**v2.0**) from the [Releases page](https://github.com/lobha
 
 | Version | What changed |
 | --- | --- |
+| **v2.1** | **Rear schedule and hero cleanup.** Rear Glyph Matrix flashes can be limited to a daily window (Feel > Rear schedule with start/end pickers, default 09:00–21:00 and off; end before start means overnight, equal means always), like a scheduled always-on display — the preview button still works any time but respects the battery guard. The hero matrix display is removed (row, toggle, setting and tests deleted) for a cleaner hero. |
 | **v2.0** | **Matrix displays.** Hero matrix display shows the last Essential Key press or motion gesture as a dot pattern (toggle in Feel, on by default; camera shutter events are not shown). On Phone (3), locked rear animations flash on the back Glyph Matrix panel when an action fires: single centered count+ghost, double/triple count echoes, long slow count+hold pulse, chop bolt echo flicker, twist infinity draw-on, flip smooth inverted meter with ghosts — off by default, with a preview button, respecting the battery guard (including mid-animation clears). Notifications now carry the app logo. Rear panel uses Nothing's Glyph Matrix SDK (EULA, non-commercial). |
 | **v1.9** | **UI deepening and hero polish.** Screen sections now take only the values and setters they use (no shared environment object), the three ADB command blocks share one module, capability refresh sits behind the state holder, payments decisions move into their owners, and theme colors are semantic tokens — no intended behavior changes. The interface is portrait-only, the hero wordmark is an uppercase dot-matrix REMAPPER in the same 5-row format as the scan digits, the T2 brand mark (white bar + red presses) becomes the launcher and Quick Settings tile icons too, the blueprint grid now shows in dark mode, and the last-action readout is cleaned up. |
 | **v1.8** | **Architecture deepening.** Internal reorganisation, no UI or behavior changes intended beyond the fixes noted: one TriggerDispatcher owns guard ordering for both inputs (battery now read live on the gesture path too, fixing a stale-threshold window), the accessibility lifecycle is one tested state machine, the payment watchdog is its own module (auto-resume works with gestures off, and a pause is no longer stranded if the guard is toggled off mid-pause), settings bounds have single owners with a shared `Settings.defaults()`, triggers publish structured identity instead of label strings, gesture running-state truth sits behind the control seam, and ActionRunner's system edges sit behind adapters with the full action table JVM-tested. Screen split into section/hero/widget/picker/capability files. |
@@ -488,7 +489,7 @@ Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** 
 | --- | --- |
 | Cold start | 282 ms |
 | Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.12 MB (v2.0) |
+| Release APK | 2.22 MB (v2.1) |
 | Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
 | Processes | one app process, one foreground service |
 

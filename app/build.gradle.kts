@@ -14,8 +14,8 @@ android {
         applicationId = "dev.lobha.remapper"
         minSdk = 30
         targetSdk = 34
-        versionCode = 11
-        versionName = "2.0"
+        versionCode = 12
+        versionName = "2.1"
     }
 
     // Release signing material lives outside the repository. Point
