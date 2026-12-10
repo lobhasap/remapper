@@ -49,6 +49,61 @@ data class ActionSpec(
         }
 }
 
+/** Rear-panel text animation styles for custom sequences. */
+enum class RearTextStyle { STATIC, SCROLL, BLINK, REVEAL }
+
+/** A user-built chain: [steps] fired in order within [windowMs] also run [action]. Individual steps still fire their own actions. */
+data class CustomSequence(
+    val id: String,
+    val steps: List<Trigger>,
+    val action: ActionSpec,
+    val rearText: String = "",
+    val rearStyle: RearTextStyle = RearTextStyle.STATIC,
+    val windowMs: Int = 2000,
+) {
+    val stepsLabel: String get() = steps.joinToString(" → ") { it.label }
+}
+
+/**
+ * One-line-per-sequence storage format:
+ * id|windowMs|style|rearText|steps|type|arg|label, every field URL-encoded
+ * so arbitrary text/args/labels survive. Pure Kotlin, JVM-tested.
+ */
+object CustomSequenceCodec {
+
+    fun encode(seq: CustomSequence): String {
+        val f = ActionCodec.encode(seq.action)
+        val parts = listOf(
+            seq.id,
+            seq.windowMs.toString(),
+            seq.rearStyle.name,
+            seq.rearText,
+            seq.steps.joinToString(",") { it.name },
+            f.type,
+            f.arg,
+            f.label,
+        )
+        return parts.joinToString("|") { java.net.URLEncoder.encode(it, "UTF-8") }
+    }
+
+    fun decode(line: String): CustomSequence? {
+        val raw = line.split("|")
+        if (raw.size != 8) return null
+        val p = raw.map { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+        val steps = p[4].split(",").filter { it.isNotBlank() }
+            .mapNotNull { runCatching { Trigger.valueOf(it) }.getOrNull() }
+        if (steps.isEmpty() || p[0].isBlank()) return null
+        return CustomSequence(
+            id = p[0],
+            steps = steps,
+            action = ActionCodec.decode(p[5], p[6], p[7], ActionSpec()),
+            rearText = p[3],
+            rearStyle = runCatching { RearTextStyle.valueOf(p[2]) }.getOrDefault(RearTextStyle.STATIC),
+            windowMs = p[1].toIntOrNull()?.coerceIn(500, 10000) ?: 2000,
+        )
+    }
+}
+
 /** Maps ActionSpec to the persisted fields and back; keyed by name for stability. */
 object ActionCodec {
 
@@ -454,9 +509,19 @@ class Config internal constructor(
         store.remove(KEY_ACTIONS)
     }
 
+    fun customSequences(): List<CustomSequence> {
+        val raw = store.getString(KEY_SEQUENCES, null) ?: return emptyList()
+        return raw.split("\n").mapNotNull { CustomSequenceCodec.decode(it) }
+    }
+
+    fun saveCustomSequences(sequences: List<CustomSequence>) {
+        store.put(KEY_SEQUENCES, sequences.joinToString("\n") { CustomSequenceCodec.encode(it) })
+    }
+
     companion object {
         private const val PREFS = "remapper"
         private const val KEY_ACTIONS = "actions"
+        private const val KEY_SEQUENCES = "custom_sequences"
 
         /** Nothing Phone (3) / (3a) Essential Key: KeyEvent.KEYCODE_UNKNOWN + scanCode 250. */
         const val DEFAULT_SCAN_CODE = 250

@@ -20,6 +20,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,8 +32,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -54,9 +59,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
+import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.KeyInfo
+import dev.lobha.remapper.Picker
+import dev.lobha.remapper.RearTextStyle
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
@@ -64,6 +74,7 @@ import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.PaymentAppDetector
 import kotlin.math.roundToInt
+import java.util.UUID
 
 @Composable
 internal fun EssentialKeySection(
@@ -727,6 +738,224 @@ internal fun ResetSection(
             value = "RESET",
             valueColor = MaterialTheme.colorScheme.primary,
             onClick = onResetActions,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+internal fun CustomSequencesSection(
+    sequences: List<CustomSequence>,
+    apps: List<AppEntry>,
+    onSave: (CustomSequence) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var draftSteps by remember { mutableStateOf(listOf<Trigger>()) }
+    var draftAction by remember { mutableStateOf(ActionSpec()) }
+    var draftText by remember { mutableStateOf("") }
+    var draftStyle by remember { mutableStateOf(RearTextStyle.STATIC) }
+    var actionPickerOpen by remember { mutableStateOf(false) }
+    var appPickerOpen by remember { mutableStateOf(false) }
+
+    fun openNew() {
+        editingId = "new"
+        draftSteps = emptyList()
+        draftAction = ActionSpec()
+        draftText = ""
+        draftStyle = RearTextStyle.STATIC
+        actionPickerOpen = false
+        appPickerOpen = false
+    }
+
+    fun openExisting(seq: CustomSequence) {
+        editingId = seq.id
+        draftSteps = seq.steps
+        draftAction = seq.action
+        draftText = seq.rearText
+        draftStyle = seq.rearStyle
+        actionPickerOpen = false
+        appPickerOpen = false
+    }
+
+    SectionCard(
+        index = "10",
+        title = "Custom sequences",
+        subtitle = "Chain key presses and gestures — steps still fire, completing the chain also runs its output",
+    ) {
+        if (sequences.isEmpty() && editingId == null) {
+            Text(
+                "No custom sequences yet.",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+        sequences.forEach { seq ->
+            ServiceRow(
+                title = seq.stepsLabel,
+                subtitle = seq.action.display +
+                    if (seq.rearText.isNotBlank()) " · rear: \"${seq.rearText}\"" else "",
+                value = "EDIT",
+                valueColor = MaterialTheme.colorScheme.primary,
+                onClick = { openExisting(seq) },
+            )
+            Divider()
+        }
+
+        if (editingId == null) {
+            Button(onClick = { openNew() }) { Text("New sequence") }
+        } else {
+            Text("Steps (in order, within 2 seconds each)", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            if (draftSteps.isEmpty()) {
+                Text(
+                    "No steps yet — tap inputs below to add (2 to 5).",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            draftSteps.forEachIndexed { index, trigger ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${index + 1}. ${trigger.label}", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    TextButton(
+                        onClick = {
+                            draftSteps = draftSteps.toMutableList().also { it.removeAt(index) }
+                        },
+                    ) { Text("Remove") }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Tap to add a step:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Trigger.entries.forEach { trigger ->
+                    FilterChip(
+                        selected = false,
+                        enabled = draftSteps.size < 5,
+                        onClick = { draftSteps = draftSteps + trigger },
+                        label = { Text(trigger.label) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("Output", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            ServiceRow(
+                title = draftAction.display,
+                subtitle = "Runs when the chain completes — tap to change",
+                value = "SET",
+                valueColor = MaterialTheme.colorScheme.primary,
+                onClick = { actionPickerOpen = true },
+            )
+            Spacer(Modifier.height(8.dp))
+            Text("Rear panel text (optional)", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = draftText,
+                onValueChange = { if (it.length <= 16) draftText = it },
+                label = { Text("Text to display") },
+                placeholder = { Text("e.g. HI!") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Shown on the back panel when this sequence fires (Phone (3) only). Leave empty for the default double-press animation.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text("Animation style", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RearTextStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = draftStyle == style,
+                        onClick = { draftStyle = style },
+                        label = {
+                            Text(
+                                style.name.lowercase().replaceFirstChar { it.uppercase() },
+                            )
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (editingId != "new") {
+                    TextButton(
+                        onClick = {
+                            onDelete(editingId ?: return@TextButton)
+                            editingId = null
+                        },
+                    ) {
+                        Text("Delete", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { editingId = null }) { Text("Cancel") }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    enabled = draftSteps.size >= 2,
+                    onClick = {
+                        val id = if (editingId == "new") UUID.randomUUID().toString() else editingId ?: return@Button
+                        onSave(
+                            CustomSequence(
+                                id = id,
+                                steps = draftSteps,
+                                action = draftAction,
+                                rearText = draftText.trim(),
+                                rearStyle = draftStyle,
+                            ),
+                        )
+                        editingId = null
+                    },
+                ) { Text("Save sequence") }
+            }
+            if (draftSteps.size < 2) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Add at least 2 steps to save.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+
+    if (actionPickerOpen) {
+        ActionSheet(
+            title = "Sequence output",
+            subtitle = "Runs when the chain completes",
+            current = draftAction,
+            onDismiss = { actionPickerOpen = false },
+            onPick = { type ->
+                actionPickerOpen = false
+                when (type.picker) {
+                    Picker.APP -> appPickerOpen = true
+                    Picker.NONE -> draftAction = ActionSpec(type)
+                }
+            },
+        )
+    }
+
+    if (appPickerOpen) {
+        AppSheet(
+            apps = apps,
+            onDismiss = { appPickerOpen = false },
+            onPick = { app ->
+                draftAction = ActionSpec(ActionType.OPEN_APP, ActionParams.App(app.pkg, app.label))
+                appPickerOpen = false
+            },
         )
     }
 }

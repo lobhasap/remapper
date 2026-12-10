@@ -137,6 +137,7 @@ fun RemapperScreen() {
 
     val settings by state.settings.collectAsState()
     val actions by state.actions.collectAsState()
+    val sequences by state.sequences.collectAsState()
     val accessibilityOn by state.accessibilityOn.collectAsState()
     val gesturesRunning by state.gesturesRunning.collectAsState()
     val gesturesPaused by Events.gesturesPaused.collectAsState()
@@ -248,13 +249,21 @@ fun RemapperScreen() {
             FreeSinglePressSection(packages = capabilities.packages)
 
             ResetSection(onResetActions = state::resetActions)
+
+            CustomSequencesSection(
+                sequences = sequences,
+                apps = apps,
+                onSave = state::upsertSequence,
+                onDelete = state::deleteSequence,
+            )
         }
     }
 
     val triggerForSheet = pendingTrigger
     if (triggerForSheet != null) {
         ActionSheet(
-            trigger = triggerForSheet,
+            title = triggerForSheet.label,
+            subtitle = triggerForSheet.hint,
             current = actions[triggerForSheet] ?: ActionSpec(),
             onDismiss = { pendingTrigger = null },
             onPick = { type ->

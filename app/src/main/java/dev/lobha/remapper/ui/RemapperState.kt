@@ -2,6 +2,7 @@ package dev.lobha.remapper.ui
 
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.Config
+import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.BatteryPolicy
@@ -21,6 +22,8 @@ interface SettingsStore {
     fun actionFor(trigger: Trigger): ActionSpec
     fun setAction(trigger: Trigger, spec: ActionSpec)
     fun resetActions()
+    fun sequences(): List<CustomSequence>
+    fun saveSequences(sequences: List<CustomSequence>)
 }
 
 /** The sensor service behind the gesture toggle. */
@@ -59,6 +62,9 @@ class RemapperState(
     private val _actions = MutableStateFlow(Trigger.entries.associateWith(store::actionFor))
     val actions: StateFlow<Map<Trigger, ActionSpec>> = _actions.asStateFlow()
 
+    private val _sequences = MutableStateFlow(store.sequences())
+    val sequences: StateFlow<List<CustomSequence>> = _sequences.asStateFlow()
+
     private val _scanCode = MutableStateFlow(store.scanCode())
     val scanCode: StateFlow<Int> = _scanCode.asStateFlow()
 
@@ -85,6 +91,7 @@ class RemapperState(
         _learning.value = store.learning
         _accessibilityOn.value = accessibilityEnabled()
         _capabilities.value = capabilitiesReader()
+        _sequences.value = store.sequences()
 
         val current = _settings.value
         gestures.sync(current.gesturesEnabled)
@@ -177,6 +184,24 @@ class RemapperState(
     fun resetActions() {
         store.resetActions()
         _actions.value = Trigger.entries.associateWith(store::actionFor)
+    }
+
+    fun upsertSequence(seq: CustomSequence) {
+        val current = _sequences.value
+        val index = current.indexOfFirst { it.id == seq.id }
+        val next = if (index >= 0) {
+            current.toMutableList().also { it[index] = seq }
+        } else {
+            current + seq
+        }
+        _sequences.value = next
+        store.saveSequences(next)
+    }
+
+    fun deleteSequence(id: String) {
+        val next = _sequences.value.filter { it.id != id }
+        _sequences.value = next
+        store.saveSequences(next)
     }
 
     fun startLearning() {

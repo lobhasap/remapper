@@ -66,6 +66,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             publish = { identity ->
                 Events.publishTrigger(identity)
                 BackMatrixDisplay.onTrigger(this, identity)
+                CustomSequenceEngine.onTrigger(this, this, identity)
             },
             tickHaptics = { Haptics.tick(this, it) },
             runAction = { spec -> ActionRunner.run(this, this, spec) },

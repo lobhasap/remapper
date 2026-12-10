@@ -1,5 +1,6 @@
 package dev.lobha.remapper.service
 
+import dev.lobha.remapper.RearTextStyle
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import org.junit.Assert.assertEquals
@@ -128,5 +129,28 @@ class RearAnimationsTest {
         val always = base.copy(rearScheduleEnabled = true, rearStartMinutes = 600, rearEndMinutes = 600)
         assertTrue(rearScheduleAllowed(always, 0))
         assertTrue(rearScheduleAllowed(always, 1439))
+    }
+
+    private fun sourceWith(markerX: Int, width: Int = 30): List<List<Float>> =
+        List(REAR_MATRIX_SIZE) { y -> List(width) { x -> if (y == 12 && x == markerX) 1f else 0f } }
+
+    @Test
+    fun customTextScrollReachesRightEdge() {
+        val frames = RearAnimations.customTextFrames(RearTextStyle.SCROLL, sourceWith(markerX = 29))
+        assertTrue("marker scrolled into view at the end", frames.last().any { it.x == 24 && it.y == 12 })
+        assertTrue("marker not visible at start", frames.first().none { it.y == 12 && it.intensity > 0.5f })
+    }
+
+    @Test
+    fun customTextBlinkAndReveal() {
+        val blink = RearAnimations.customTextFrames(RearTextStyle.BLINK, sourceWith(markerX = 12, width = 25))
+        val on = blink.first().first { it.y == 12 && it.x == 12 }
+        val off = blink[6].first { it.y == 12 && it.x == 12 }
+        assertEquals(1f, on.intensity, 0.001f)
+        assertTrue("blink dims second half", off.intensity < 0.2f)
+
+        val reveal = RearAnimations.customTextFrames(RearTextStyle.REVEAL, sourceWith(markerX = 20, width = 25))
+        assertTrue("reveal hides late columns early", reveal.first().none { it.x == 20 })
+        assertTrue("reveal shows late columns at end", reveal.last().any { it.x == 20 && it.y == 12 })
     }
 }

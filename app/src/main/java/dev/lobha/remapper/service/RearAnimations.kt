@@ -1,5 +1,6 @@
 package dev.lobha.remapper.service
 
+import dev.lobha.remapper.RearTextStyle
 import dev.lobha.remapper.Trigger
 import kotlin.math.PI
 import kotlin.math.cos
@@ -29,6 +30,41 @@ internal object RearAnimations {
     fun framesFor(trigger: Trigger): List<List<RearCell>> =
         (0 until REAR_FRAME_COUNT).map { frameAt(trigger, it / REAR_FRAME_COUNT.toFloat()) }
 
+    /**
+     * Frames for custom rear text: [source] is a 25-row intensity grid (from
+     * rendered text), windowed onto the panel per [style] — static centered,
+     * scrolling across, blinking, or revealing left to right.
+     */
+    fun customTextFrames(style: RearTextStyle, source: List<List<Float>>): List<List<RearCell>> {
+        val srcW = source.maxOfOrNull { it.size } ?: 0
+        if (srcW == 0) return List(REAR_FRAME_COUNT) { emptyList() }
+        val centerOffset = max(0, (srcW - REAR_MATRIX_SIZE) / 2)
+        return (0 until REAR_FRAME_COUNT).map { fi ->
+            val p = fi / REAR_FRAME_COUNT.toFloat()
+            val prog = fi / (REAR_FRAME_COUNT - 1).toFloat()
+            val offset = when (style) {
+                RearTextStyle.SCROLL ->
+                    if (srcW > REAR_MATRIX_SIZE) ((srcW - REAR_MATRIX_SIZE) * prog).roundToInt() else centerOffset
+                else -> centerOffset
+            }
+            val frame = mutableMapOf<Pair<Int, Int>, Float>()
+            for (y in 0 until REAR_MATRIX_SIZE) {
+                for (x in 0 until REAR_MATRIX_SIZE) {
+                    val sx = offset + x
+                    var v = source.getOrNull(y)?.getOrElse(sx) { 0f } ?: 0f
+                    if (v <= 0f) continue
+                    when (style) {
+                        RearTextStyle.BLINK -> v *= if (p < 0.5f) 1f else 0.12f
+                        RearTextStyle.REVEAL -> if (x > prog * (REAR_MATRIX_SIZE - 1)) continue
+                        else -> Unit
+                    }
+                    put(frame, x.toFloat(), y.toFloat(), v)
+                }
+            }
+            frame.toCells()
+        }
+    }
+
     private fun frameAt(trigger: Trigger, p: Float): List<RearCell> {
         val frame = mutableMapOf<Pair<Int, Int>, Float>()
         when (trigger) {
@@ -40,10 +76,13 @@ internal object RearAnimations {
             Trigger.GESTURE_TWIST -> infinityDrawOn(frame, p)
             Trigger.GESTURE_FLIP -> flipMeter(frame, p)
         }
-        return frame.entries
+        return frame.toCells()
+    }
+
+    private fun Frame.toCells(): List<RearCell> =
+        entries
             .map { (pos, v) -> RearCell(pos.first, pos.second, v) }
             .sortedWith(compareBy({ it.y }, { it.x }))
-    }
 
     // Single: centered count + ghost (main counts in, ghost joins on beat 2).
     private fun single(s: Frame, p: Float) {

@@ -3,6 +3,7 @@ package dev.lobha.remapper.ui
 import android.content.Context
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.Config
+import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.GestureLifecycle
@@ -30,6 +31,10 @@ class ConfigSettingsStore(private val config: Config) : SettingsStore {
     override fun setAction(trigger: Trigger, spec: ActionSpec) = config.setAction(trigger, spec)
 
     override fun resetActions() = config.resetActions()
+
+    override fun sequences(): List<CustomSequence> = config.customSequences()
+
+    override fun saveSequences(sequences: List<CustomSequence>) = config.saveCustomSequences(sequences)
 }
 
 /** Gesture adapter over the foreground sensor service. */

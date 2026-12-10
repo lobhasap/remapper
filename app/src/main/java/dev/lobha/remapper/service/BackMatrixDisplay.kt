@@ -3,7 +3,9 @@ package dev.lobha.remapper.service
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +16,7 @@ import com.nothing.ketchum.GlyphMatrixFrame
 import com.nothing.ketchum.GlyphMatrixManager
 import com.nothing.ketchum.GlyphMatrixObject
 import dev.lobha.remapper.Config
+import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.TriggerIdentity
@@ -159,6 +162,47 @@ object BackMatrixDisplay {
         }
         val frames = RearAnimations.framesFor(Trigger.KEY_DOUBLE)
         handler.post { show(app, frames, "preview double") }
+    }
+
+    /**
+     * Plays a completed custom sequence's rear animation: its text in the chosen
+     * style, or the double-press animation when no text was set. Gated by the
+     * rear toggle, battery guard and daily schedule like automatic flashes.
+     */
+    fun showCustom(context: Context, seq: CustomSequence) {
+        val app = context.applicationContext
+        val settings = Config(app).settings()
+        val level = BatteryStatus.levelPercent(app)
+        val saver = BatteryStatus.saverOn(app)
+        if (!rearBatteryAllowed(settings, level, saver)) {
+            Log.d(TAG, "custom blocked rear=${settings.rearMatrixDisplay} level=$level saver=$saver")
+            return
+        }
+        if (!rearScheduleAllowed(settings, nowMinutes())) {
+            Log.d(TAG, "custom blocked by rear schedule")
+            return
+        }
+        val frames = if (seq.rearText.isBlank()) {
+            RearAnimations.framesFor(Trigger.KEY_DOUBLE)
+        } else {
+            RearAnimations.customTextFrames(seq.rearStyle, renderTextSource(seq.rearText))
+        }
+        handler.post { show(app, frames, "custom ${seq.id}") }
+    }
+
+    /** Renders [text] into a 25-row intensity grid (white text, alpha = coverage). */
+    private fun renderTextSource(text: String): List<List<Float>> {
+        val paint = Paint().apply {
+            color = Color.WHITE
+            textSize = 19f
+            isAntiAlias = true
+        }
+        val width = maxOf(REAR_MATRIX_SIZE, (paint.measureText(text) + 4).roundToInt())
+        val bitmap = Bitmap.createBitmap(width, REAR_MATRIX_SIZE, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).drawText(text, 2f, 19f, paint)
+        return (0 until REAR_MATRIX_SIZE).map { y ->
+            (0 until width).map { x -> Color.alpha(bitmap.getPixel(x, y)) / 255f }
+        }
     }
 
     private fun show(app: Context, frames: List<List<RearCell>>, label: String) {

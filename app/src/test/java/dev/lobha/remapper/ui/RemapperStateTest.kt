@@ -3,6 +3,7 @@ package dev.lobha.remapper.ui
 import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
+import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +72,12 @@ class RemapperStateTest {
         override fun resetActions() {
             actions.clear()
             actions[Trigger.KEY_DOUBLE] = ActionSpec(ActionType.TORCH)
+        }
+
+        var storedSequences: List<CustomSequence> = emptyList()
+        override fun sequences(): List<CustomSequence> = storedSequences
+        override fun saveSequences(sequences: List<CustomSequence>) {
+            storedSequences = sequences
         }
     }
 

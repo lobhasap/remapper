@@ -65,6 +65,7 @@ class GestureService : Service(), SensorEventListener {
             publish = { identity ->
                 Events.publishTrigger(identity)
                 BackMatrixDisplay.onTrigger(this, identity)
+                CustomSequenceEngine.onTrigger(this, KeyAccessibilityService.instance, identity)
             },
             tickHaptics = { Haptics.tick(this, it) },
             runAction = { spec ->
