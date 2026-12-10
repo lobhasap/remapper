@@ -217,7 +217,7 @@ class GestureService : Service(), SensorEventListener {
         )
         val paused = batteryPaused == true
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setSmallIcon(dev.lobha.remapper.R.drawable.ic_stat_remapper)
             .setContentTitle(if (paused) "Motion gestures paused" else "Motion gestures on")
             .setContentText(
                 if (paused) "Battery guard: not listening" else "Chop and twist are listening",

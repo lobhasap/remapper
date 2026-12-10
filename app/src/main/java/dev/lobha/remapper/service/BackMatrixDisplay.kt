@@ -14,9 +14,18 @@ import com.nothing.ketchum.GlyphMatrixFrame
 import com.nothing.ketchum.GlyphMatrixManager
 import com.nothing.ketchum.GlyphMatrixObject
 import dev.lobha.remapper.Config
+import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.TriggerIdentity
 import kotlin.math.roundToInt
+
+/**
+ * Rear panel gate: the toggle must be on AND the battery guard must not be
+ * pausing (at/below the limit, or Battery Saver when that link is on).
+ * Pure so the linkage is unit-tested.
+ */
+internal fun rearBatteryAllowed(settings: Settings, levelPercent: Int, saverOn: Boolean): Boolean =
+    settings.rearMatrixDisplay && !BatteryPolicy.paused(settings, levelPercent, saverOn)
 
 /**
  * Plays the locked rear-panel animations (see [RearAnimations]) on the Phone (3)
@@ -58,6 +67,18 @@ object BackMatrixDisplay {
             val mgr = manager ?: return
             val ctx = appContext ?: return
             try {
+                val settings = Config(ctx).settings()
+                val batteryPaused = BatteryPolicy.paused(
+                    settings,
+                    BatteryStatus.levelPercent(ctx),
+                    BatteryStatus.saverOn(ctx),
+                )
+                val toggledOff = !pendingLabel.startsWith("preview") && !settings.rearMatrixDisplay
+                if (batteryPaused || toggledOff) {
+                    Log.d(TAG, "cleared early by battery guard/toggle")
+                    closeNow()
+                    return
+                }
                 renderFrame(ctx, mgr, frames[frameIndex % frames.size])
                 frameIndex++
             } catch (t: Throwable) {
@@ -89,18 +110,31 @@ object BackMatrixDisplay {
         }
     }
 
-    /** Plays [identity]'s locked animation when the rear-matrix setting is on. Key/gesture fires only. */
+    /** Plays [identity]'s locked animation when the rear-matrix setting is on and the battery guard is not pausing. Key/gesture fires only. */
     fun onTrigger(context: Context, identity: TriggerIdentity) {
         if (identity !is TriggerIdentity.Fired) return
         val app = context.applicationContext
-        if (!Config(app).rearMatrixDisplay) return
+        val settings = Config(app).settings()
+        val level = BatteryStatus.levelPercent(app)
+        val saver = BatteryStatus.saverOn(app)
+        if (!rearBatteryAllowed(settings, level, saver)) {
+            Log.d(TAG, "blocked rear=${settings.rearMatrixDisplay} level=$level saver=$saver")
+            return
+        }
         val frames = RearAnimations.framesFor(identity.trigger)
         handler.post { show(app, frames, identity.trigger.label) }
     }
 
-    /** Plays the double-press animation once, for checking the panel works. Ignores the toggle. */
+    /** Plays the double-press animation once, for checking the panel works. Ignores the toggle, respects the battery guard. */
     fun preview(context: Context) {
         val app = context.applicationContext
+        val settings = Config(app).settings()
+        val level = BatteryStatus.levelPercent(app)
+        val saver = BatteryStatus.saverOn(app)
+        if (BatteryPolicy.paused(settings, level, saver)) {
+            Log.d(TAG, "preview blocked by battery guard level=$level saver=$saver")
+            return
+        }
         val frames = RearAnimations.framesFor(Trigger.KEY_DOUBLE)
         handler.post { show(app, frames, "preview double") }
     }
@@ -166,6 +200,7 @@ object BackMatrixDisplay {
     }
 
     private fun closeNow() {
+        handler.removeCallbacks(closeRunnable)
         handler.removeCallbacks(frameRunnable)
         pendingFrames = null
         try {

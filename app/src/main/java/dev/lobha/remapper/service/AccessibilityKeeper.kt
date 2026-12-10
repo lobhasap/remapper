@@ -173,7 +173,7 @@ object AccessibilityKeeper {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setSmallIcon(dev.lobha.remapper.R.drawable.ic_stat_remapper)
             .setContentTitle("Essential Key paused for payments")
             .setContentText("Banking apps block accessibility services. Resume Remapper when you're done.")
             .setContentIntent(open)
