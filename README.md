@@ -48,7 +48,7 @@ In display order: home in both themes, then the settings from top to bottom, the
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — dot-matrix wordmark with version badge and brand mark, live connection status</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>Home</b> — dot-matrix wordmark with version badge and brand mark, live matrix display and connection status</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — the same interface following the system light setting</sub></td>
   </tr>
   <tr>
@@ -247,7 +247,7 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 | The camera opens from the lock screen | Turn on *Ignore camera launch* in **When locked** |
 | Key and gestures do nothing on low battery | Turn off *Pause on low battery*, raise *Pause below*, or turn off *Pause in Battery Saver* |
 | UPI/banking app says to turn off Remapper | Turn on *Auto-pause for payment apps* in **Payments** (needs the ADB grant), add the app to the watch list, or pause with the Quick Settings tile before opening it |
-| Hero ticker does not react | It populates on the first real Essential Key press or gesture — press or chop once and watch the hero |
+| Hero ticker and matrix display do not react | They light up on the first real Essential Key press or gesture — press or chop once and watch the hero |
 | Key stays off after a payment | Tap **Resume key** (notification, Quick Settings tile, or the Payments card). Auto-resume needs the gesture listener running plus Usage access |
 | Auto-add payment apps found nothing | No installed app handles `upi://pay` intents yet; add apps manually with **Add an app** |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
@@ -281,6 +281,7 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 - **Capture the press** (on): the service swallows the key, so Nothing OS never sees it. Turn it off to let Nothing OS keep handling the key (useful if you want Essential Space on single press and only want to steal double/long).
 - **Camera shutter** (on): while a camera app is in front, any key press taps the on-screen shutter instead of running shortcuts. Works in photo and video modes, in Nothing's camera and other camera apps. Off means the key keeps its normal mapping inside the camera.
 - **Keep enabled after updates** (off): Android can drop enabled accessibility services when an app is updated, which silently kills the key. With this on, the app re-enables its own service after an update or reboot. It needs a one-time `WRITE_SECURE_SETTINGS` grant over ADB; the app shows the exact command when the toggle is on.
+- **Matrix display** (on): the hero shows the last Essential Key press or motion gesture as a dot pattern — single/double/triple/long presses, a chop diagonal, a twist ring, a flip arrow — pulsing as it fires. Camera shutter events are not shown. Turn it off in **Feel** for a quieter hero.
 - **When locked**: three independent guards for the lock screen — *Ignore key*, *Ignore gestures* and *Ignore camera launch*. See [When locked](#when-locked).
 
 ### Motion gestures
@@ -577,7 +578,7 @@ app/src/main/java/dev/lobha/remapper/
     AndroidRemapperState.kt  Config + service adapters
     Picker.kt                shared picker sheet
     Theme.kt
-    HeroCard.kt              hero (dot-matrix wordmark, brand mark, ticker), dot-digit readout, status pills
+    HeroCard.kt              hero (dot-matrix wordmark, brand mark, matrix display, ticker), dot-digit readout, status pills
     SectionWidgets.kt        SectionCard, rows, slider, trigger cards, glyphs
     RemapperSections.kt      the nine numbered sections
     ScreenPickers.kt         action/app picker sheets
@@ -598,7 +599,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-154 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, capability refresh and gesture-status mapping.
+158 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, matrix display patterns, capability refresh and gesture-status mapping.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 
