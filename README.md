@@ -96,6 +96,14 @@ In the order you would meet them: start at home, free and map the key, add seque
   </tr>
 </table>
 
+### Support
+
+<table>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/13-support.png" width="280"/><br/><sub><b>13. Support Remapper</b> — optional tips via Razorpay; the app stays free either way</sub></td>
+  </tr>
+</table>
+
 ## Rear Glyph Matrix animations
 
 On Nothing Phone (3), every Essential Key press and motion gesture can also flash its animation on the rear Glyph Matrix panel. Off by default — turn on **Rear matrix** in **Feel** (and tap **Preview rear matrix** there to test the panel). Only key presses and gestures are shown; camera shutter events are not. Each animation plays for about two seconds and clears. With **Rear schedule** on in **Feel**, flashes are limited to your daily window, like a scheduled always-on display. Custom sequences can show your own text there too (see [Custom sequences](#custom-sequences)). Phone (3) only — on other devices the feature quietly does nothing.
