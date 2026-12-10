@@ -9,7 +9,7 @@ Chop / twist / flip ──────────┘
 ```
 
 <!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
-[![Release v1.9](https://img.shields.io/badge/release-v1.9-blue)](https://github.com/lobhasap/remapper/releases/latest)
+[![Release v2.0](https://img.shields.io/badge/release-v2.0-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
@@ -19,7 +19,7 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 **First time here?** Follow Screenshots → Quick start → Setup on the phone. Everything from Features onwards is reference.
 
-> **v1.9 — UI deepening and hero polish.** The screen internals are reorganised behind narrower seams (per-section parameters, one command-block module, capability refresh behind the state holder, semantic theme tokens), the interface is now portrait-only, and the hero gets an uppercase dot-matrix REMAPPER wordmark in the same 5-row format as the scan digits, the new T2 brand mark (also the launcher and Quick Settings icons), and the blueprint grid in both themes. No behavior changes beyond the portrait lock. See [Version history](#version-history).
+> **v2.0 — hero and rear Glyph Matrix animations.** The hero gains a live matrix display (the last Essential Key press or motion gesture as a dot pattern, toggle in Feel), and on Nothing Phone (3) the same actions flash locked animations on the rear Glyph Matrix panel — off by default, linked to the battery guard, with a preview button in Feel. Notifications now carry the app logo. See [Version history](#version-history).
 
 ## Contents
 
@@ -133,9 +133,9 @@ That's the whole install — no root, no computer needed for the basics. The ext
 
 ## Download & install
 
-Grab the latest APK (**v1.9**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+Grab the latest APK (**v2.0**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8 → v1.9 installs in place and keeps your settings.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9 → v2.0 installs in place and keeps your settings.
 
 ### Install from a release
 
@@ -147,6 +147,7 @@ Grab the latest APK (**v1.9**) from the [Releases page](https://github.com/lobha
 
 | Version | What changed |
 | --- | --- |
+| **v2.0** | **Matrix displays.** Hero matrix display shows the last Essential Key press or motion gesture as a dot pattern (toggle in Feel, on by default; camera shutter events are not shown). On Phone (3), locked rear animations flash on the back Glyph Matrix panel when an action fires: single centered count+ghost, double/triple count echoes, long slow count+hold pulse, chop bolt echo flicker, twist infinity draw-on, flip smooth inverted meter with ghosts — off by default, with a preview button, respecting the battery guard (including mid-animation clears). Notifications now carry the app logo. Rear panel uses Nothing's Glyph Matrix SDK (EULA, non-commercial). |
 | **v1.9** | **UI deepening and hero polish.** Screen sections now take only the values and setters they use (no shared environment object), the three ADB command blocks share one module, capability refresh sits behind the state holder, payments decisions move into their owners, and theme colors are semantic tokens — no intended behavior changes. The interface is portrait-only, the hero wordmark is an uppercase dot-matrix REMAPPER in the same 5-row format as the scan digits, the T2 brand mark (white bar + red presses) becomes the launcher and Quick Settings tile icons too, the blueprint grid now shows in dark mode, and the last-action readout is cleaned up. |
 | **v1.8** | **Architecture deepening.** Internal reorganisation, no UI or behavior changes intended beyond the fixes noted: one TriggerDispatcher owns guard ordering for both inputs (battery now read live on the gesture path too, fixing a stale-threshold window), the accessibility lifecycle is one tested state machine, the payment watchdog is its own module (auto-resume works with gestures off, and a pause is no longer stranded if the guard is toggled off mid-pause), settings bounds have single owners with a shared `Settings.defaults()`, triggers publish structured identity instead of label strings, gesture running-state truth sits behind the control seam, and ActionRunner's system edges sit behind adapters with the full action table JVM-tested. Screen split into section/hero/widget/picker/capability files. |
 | **v1.7** | **Signature hero and mechanical controls.** A dot-matrix REMAPPER wordmark and scan-code digits rendered in Canvas, a live dot display in the hero corner that shows the last trigger's pattern and pulses on every trigger (and once on launch), dot-digit readouts on the sliders, a faint blueprint grid behind the light-mode hero, numbered module headers (01–09) with live mono metadata, trigger badges drawn as motion diagrams with a physical keycap press settle, discrete tick marks under the sliders, a segmented haptic selector, a recent-events ticker in the hero, and command-palette pickers (`> Search…`, numbered categories, animated rows). Visual only — no behavior or permission changes. All screenshots recaptured. |
@@ -488,7 +489,7 @@ Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** 
 | --- | --- |
 | Cold start | 282 ms |
 | Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.09 MB (v1.9) |
+| Release APK | 2.12 MB (v2.0) |
 | Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
 | Processes | one app process, one foreground service |
 
