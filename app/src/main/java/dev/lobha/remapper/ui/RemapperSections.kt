@@ -957,3 +957,21 @@ internal fun CustomSequencesSection(
     }
 }
 
+@Composable
+internal fun SupportSection(onSupportClick: () -> Unit) {
+    SectionCard(
+        index = "11",
+        title = "Support Remapper",
+        subtitle = "Optional — the app stays free either way",
+    ) {
+        Text(
+            "Hi, I'm an indie developer, and Remapper is a side project built in my free hours — no ads, no tracking, no account. If it makes your Nothing Phone a little better, a small tip helps me keep improving it. Even ₹1 / $1 genuinely helps. Thank you for using it.",
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlineAction("Support on Razorpay") { onSupportClick() }
+    }
+}
+

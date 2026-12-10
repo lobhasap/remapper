@@ -656,7 +656,7 @@ app/src/main/java/dev/lobha/remapper/
     Theme.kt
     HeroCard.kt              hero (dot-matrix wordmark, brand mark, ticker), dot-digit readout, status pills
     SectionWidgets.kt        SectionCard, rows, slider, trigger cards, glyphs
-    RemapperSections.kt      the ten numbered sections
+    RemapperSections.kt      the eleven numbered sections
     ScreenPickers.kt         action/app picker sheets
     AndroidCapabilities.kt   Context capability probe + snapshot
 app/src/main/res/xml/          accessibility service config + no-backup data rules
@@ -667,11 +667,11 @@ docs/screenshots/            the images above
 
 ## Support
 
-Remapper is free and stays free. If it's useful to you and you'd like to say thanks, you can support its development with a one-time payment — pay what you like (₹30 suggested):
+Remapper is free and stays free — the app's final card (**11 SUPPORT REMAPPER**) says it best:
 
-- **Razorpay (UPI, cards, netbanking):** [razorpay.me/@lobhasamitpaithankar](https://razorpay.me/@lobhasamitpaithankar)
+> Hi, I'm an indie developer, and Remapper is a side project built in my free hours — no ads, no tracking, no account. If it makes your Nothing Phone a little better, a small tip helps me keep improving it. Even ₹1 / $1 genuinely helps. Thank you for using it.
 
-One-time only, no account or subscription needed. Thank you!
+- **Tip via Razorpay (UPI, cards, netbanking):** [razorpay.me/@lobhasamitpaithankar](https://razorpay.me/@lobhasamitpaithankar) — pay what you like (₹30 is a good starting point), one-time, no account or subscription needed.
 
 ## Development
 

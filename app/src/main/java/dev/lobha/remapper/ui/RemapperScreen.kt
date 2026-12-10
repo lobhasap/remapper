@@ -261,6 +261,14 @@ fun RemapperScreen() {
                 onSave = state::upsertSequence,
                 onDelete = state::deleteSequence,
             )
+
+            SupportSection(
+                onSupportClick = {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://razorpay.me/@lobhasamitpaithankar")),
+                    )
+                },
+            )
         }
     }
 
