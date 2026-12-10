@@ -150,6 +150,8 @@ class RemapperState(
 
     fun setMatrixDisplay(value: Boolean) = update { it.copy(matrixDisplay = value) }
 
+    fun setRearMatrixDisplay(value: Boolean) = update { it.copy(rearMatrixDisplay = value) }
+
     fun setHapticStrength(value: Int) =
         update { it.copy(hapticStrength = value.coerceIn(Config.HAPTIC_MIN, Config.HAPTIC_MAX)) }
 

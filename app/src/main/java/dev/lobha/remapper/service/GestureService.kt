@@ -62,7 +62,10 @@ class GestureService : Service(), SensorEventListener {
         GestureRunState.setRunning(true)
         config = Config(this)
         dispatcher = TriggerDispatcher(
-            publish = { Events.publishTrigger(it) },
+            publish = { identity ->
+                Events.publishTrigger(identity)
+                BackMatrixDisplay.onTrigger(this, identity)
+            },
             tickHaptics = { Haptics.tick(this, it) },
             runAction = { spec ->
                 ActionRunner.run(this, KeyAccessibilityService.instance, spec)

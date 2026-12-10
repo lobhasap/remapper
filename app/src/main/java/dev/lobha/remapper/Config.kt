@@ -113,6 +113,7 @@ data class Settings(
     val paymentGuard: Boolean,
     val paymentGuardApps: Set<String>,
     val matrixDisplay: Boolean,
+    val rearMatrixDisplay: Boolean,
 ) {
     companion object {
         /** The documented fresh-install values, mirrored by every Config default. */
@@ -133,6 +134,7 @@ data class Settings(
             paymentGuard = false,
             paymentGuardApps = PaymentGuard.PRESET_PACKAGES.toSet(),
             matrixDisplay = true,
+            rearMatrixDisplay = false,
         )
     }
 }
@@ -269,6 +271,11 @@ class Config internal constructor(
         get() = store.getBoolean("payment_guard", false)
         set(value) = store.put("payment_guard", value)
 
+    /** Flash the last action's pattern on the rear Glyph Matrix panel. Off by default. */
+    var rearMatrixDisplay: Boolean
+        get() = store.getBoolean("rear_matrix_display", false)
+        set(value) = store.put("rear_matrix_display", value)
+
     /** Show the hero matrix display (last key/gesture pattern as dots). On by default. */
     var matrixDisplay: Boolean
         get() = store.getBoolean("matrix_display", true)
@@ -369,6 +376,7 @@ class Config internal constructor(
         paymentGuard = paymentGuard,
         paymentGuardApps = paymentGuardApps,
         matrixDisplay = matrixDisplay,
+        rearMatrixDisplay = rearMatrixDisplay,
     )
 
     fun save(settings: Settings) {
@@ -388,6 +396,7 @@ class Config internal constructor(
         paymentGuard = settings.paymentGuard
         paymentGuardApps = settings.paymentGuardApps
         matrixDisplay = settings.matrixDisplay
+        rearMatrixDisplay = settings.rearMatrixDisplay
     }
 
     fun actionFor(trigger: Trigger): ActionSpec {

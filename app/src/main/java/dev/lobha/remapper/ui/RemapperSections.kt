@@ -56,6 +56,7 @@ import dev.lobha.remapper.KeyInfo
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
+import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.PaymentAppDetector
 import kotlin.math.roundToInt
@@ -228,6 +229,7 @@ internal fun FeelSection(
     setHapticStrength: (Int) -> Unit,
     dndAccess: Boolean,
     setMatrixDisplay: (Boolean) -> Unit,
+    setRearMatrixDisplay: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -237,6 +239,20 @@ internal fun FeelSection(
             subtitle = "Show the last Essential Key / gesture pattern as dots in the hero",
             checked = settings.matrixDisplay,
         ) { setMatrixDisplay(it) }
+        Divider()
+        SwitchRow(
+            title = "Rear matrix",
+            subtitle = "Flash the action pattern on the back Glyph Matrix panel",
+            checked = settings.rearMatrixDisplay,
+        ) { setRearMatrixDisplay(it) }
+        Divider()
+        ServiceRow(
+            title = "Preview rear matrix",
+            subtitle = "Flash the double-press pattern on the back panel",
+            value = "SHOW",
+            valueColor = MaterialTheme.colorScheme.primary,
+            onClick = { BackMatrixDisplay.preview(context) },
+        )
         Divider()
         Text("Haptic tick", fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Text(

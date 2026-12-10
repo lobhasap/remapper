@@ -63,7 +63,10 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             tapShutter = { CameraShutter.tap(this) },
         )
         dispatcher = TriggerDispatcher(
-            publish = { Events.publishTrigger(it) },
+            publish = { identity ->
+                Events.publishTrigger(identity)
+                BackMatrixDisplay.onTrigger(this, identity)
+            },
             tickHaptics = { Haptics.tick(this, it) },
             runAction = { spec -> ActionRunner.run(this, this, spec) },
             tapShutter = { cameraKey.tap() },

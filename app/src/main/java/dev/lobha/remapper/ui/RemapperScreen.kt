@@ -209,6 +209,7 @@ fun RemapperScreen() {
                 setHapticStrength = state::setHapticStrength,
                 dndAccess = capabilities.dndAccess,
                 setMatrixDisplay = state::setMatrixDisplay,
+                setRearMatrixDisplay = state::setRearMatrixDisplay,
             )
             WhenLockedSection(
                 settings = settings,
