@@ -171,6 +171,7 @@ internal fun MotionGesturesSection(
     setTwistSensitivity: (Float) -> Unit,
     actions: Map<Trigger, ActionSpec>,
     onTriggerClick: (Trigger) -> Unit,
+    onPracticeClick: () -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -233,6 +234,15 @@ internal fun MotionGesturesSection(
                 onClick = { onTriggerClick(trigger) },
             )
             Spacer(Modifier.height(8.dp))
+        }
+
+        Spacer(Modifier.height(4.dp))
+        Button(
+            onClick = onPracticeClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Text("Practice gestures", fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -156,6 +156,7 @@ fun RemapperScreen() {
     var watchPickerOpen by remember { mutableStateOf(false) }
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
+    var practiceOpen by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -169,6 +170,15 @@ fun RemapperScreen() {
     }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+        if (practiceOpen) {
+            GesturePracticeScreen(
+                chopSensitivity = settings.chopSensitivity,
+                twistSensitivity = settings.twistSensitivity,
+                actions = actions,
+                onClose = { practiceOpen = false },
+                modifier = Modifier.padding(padding),
+            )
+        } else {
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -207,6 +217,7 @@ fun RemapperScreen() {
                 setTwistSensitivity = state::setTwistSensitivity,
                 actions = actions,
                 onTriggerClick = { pendingTrigger = it },
+                onPracticeClick = { practiceOpen = true },
             )
             FeelSection(
                 settings = settings,
@@ -269,6 +280,7 @@ fun RemapperScreen() {
                     )
                 },
             )
+        }
         }
     }
 
