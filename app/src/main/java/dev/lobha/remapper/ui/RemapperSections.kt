@@ -985,7 +985,7 @@ internal fun SupportSection(onSupportClick: () -> Unit) {
         ) {
             Column {
                 Text(
-                    "Hi, I'm an indie developer, and Remapper is a side project built in my free hours — no ads, no tracking, no account. If it makes your Nothing Phone a little better, a small tip helps me keep improving it. Even ₹1 / $1 genuinely helps. Thank you for using it.",
+                    "Hi, I'm an indie developer, and Remapper is a side project built in my free hours — no ads, no tracking, no account. If it makes your Nothing Phone a little better, a small tip helps me keep improving it. Even ₹1 genuinely helps. Thank you for using it.",
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
