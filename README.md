@@ -39,6 +39,7 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 - [What is disabled, and why](#what-is-disabled-and-why)
 - [Permissions & privacy](#permissions--privacy)
 - [Project layout](#project-layout)
+- [Support](#support)
 - [Development](#development)
 - [Existing alternatives](#existing-alternatives)
 - [Notes and limits](#notes-and-limits)
@@ -663,6 +664,14 @@ app/src/test/java/...        JVM unit tests
 docs/RESEARCH.md             what already existed on the market
 docs/screenshots/            the images above
 ```
+
+## Support
+
+Remapper is free and stays free. If it's useful to you and you'd like to say thanks, you can support its development with a one-time payment — pay what you like (₹30 suggested):
+
+- **Razorpay (UPI, cards, netbanking):** [razorpay.me/@lobhasamitpaithankar](https://razorpay.me/@lobhasamitpaithankar)
+
+One-time only, no account or subscription needed. Thank you!
 
 ## Development
 
