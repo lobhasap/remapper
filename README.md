@@ -72,11 +72,14 @@ In display order: home in both themes, then the settings from top to bottom, the
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/11-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/12-custom-sequences.png" width="280"/><br/><sub><b>Custom sequences</b> — chain Chop → Twist to Toggle flashlight, with HIHOP scrolling on the rear panel</sub></td>
+  </tr>
 </table>
 
 ## Rear Glyph Matrix animations
 
-On Nothing Phone (3), every Essential Key press and motion gesture can also flash its animation on the rear Glyph Matrix panel. Off by default — turn on **Rear matrix** in **Feel** (and tap **Preview rear matrix** there to test the panel). Only key presses and gestures are shown; camera shutter events are not. Each animation plays for about two seconds and clears. With **Rear schedule** on in **Feel**, flashes are limited to your daily window, like a scheduled always-on display. Phone (3) only — on other devices the feature quietly does nothing.
+On Nothing Phone (3), every Essential Key press and motion gesture can also flash its animation on the rear Glyph Matrix panel. Off by default — turn on **Rear matrix** in **Feel** (and tap **Preview rear matrix** there to test the panel). Only key presses and gestures are shown; camera shutter events are not. Each animation plays for about two seconds and clears. With **Rear schedule** on in **Feel**, flashes are limited to your daily window, like a scheduled always-on display. Custom sequences can show your own text there too (see [Custom sequences](#custom-sequences)). Phone (3) only — on other devices the feature quietly does nothing.
 
 <table>
   <tr>
@@ -427,6 +430,16 @@ Details worth knowing:
 
 A live panel that shows the last raw hardware event (`scanCode`, `keyCode`, `deviceId`, DOWN/UP) without firing anything, plus the last action that fired. Use **Learn this key** to re-learn the key after a system update.
 
+### Custom sequences
+
+Chain two to five inputs — key presses and gestures in any order — and pick an output action for the completed chain (**Custom sequences** card at the bottom of the screen):
+
+- Steps fire in order, each within **2 seconds** of the previous one. A wrong input restarts the chain from that input.
+- **Steps still fire their own actions** — completing the chain runs its output *in addition*, it does not replace them.
+- The output picker is the same action list as the triggers, including **Open an app**.
+
+Each sequence can also carry **rear panel text** (up to 16 characters, typed in the builder) shown on the Phone (3) back panel when the chain completes, in one of four styles: **Static**, **Scroll**, **Blink** or **Reveal**. Leave the text empty for the default double-press animation. Rear flashes follow the **Rear matrix** toggle, the battery guard and the rear schedule like trigger flashes.
+
 ## How it works
 
 For the curious — the app is two independent halves feeding one action runner:
@@ -608,6 +621,7 @@ app/src/main/java/dev/lobha/remapper/
     TriggerDispatcher.kt     guard ordering + dispatch for both inputs
     BackMatrixDisplay.kt     rear Glyph Matrix playback via Nothing GDK (app-mode)
     RearAnimations.kt        locked 25x25 frame animations per trigger (pure)
+    SequenceMatcher.kt       custom trigger chains: matching + output/rear dispatch
     BootReceiver.kt
   ui/
     RemapperScreen.kt        the screen
@@ -636,7 +650,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-163 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, capability refresh and gesture-status mapping.
+172 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 
