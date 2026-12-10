@@ -61,25 +61,6 @@ object PaymentWatchdog {
      * foreground app is no longer a watched payment app (activities resumed
      * before the pause timestamp never count). Returns true when it resumed.
      */
-    internal fun checkOnce(context: Context): Boolean {
-        val config = Config(context)
-        if (!config.pausedForPayment) return false
-        val since = config.pausedForPaymentAt
-        val foreground = if (since > 0L) {
-            ForegroundPackage.currentSince(context, since)
-        } else {
-            ForegroundPackage.current(context)
-        }
-        val snapshot = LifecycleSnapshot(
-            serviceEnabled = false,
-            pausedForPayment = true,
-            paymentGuard = config.paymentGuard,
-            keepAccessibility = config.keepAccessibility,
-        )
-        val shouldResume = AccessibilityLifecycle.canResume(snapshot) &&
-            PaymentGuard.hasLeftPaymentApp(config.settings(), foreground, context.packageName)
-        if (!shouldResume) return false
-        Log.i(TAG, "payment app left ($foreground); resuming key service")
-        return AccessibilityKeeper.resume(context)
-    }
+    internal fun checkOnce(context: Context): Boolean =
+        AccessibilityKeeper.guardian(context).tick()
 }
