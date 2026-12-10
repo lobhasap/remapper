@@ -9,7 +9,7 @@ Chop / twist / flip ──────────┘
 ```
 
 <!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
-[![Release v2.3](https://img.shields.io/badge/release-v2.3-blue)](https://github.com/lobhasap/remapper/releases/latest)
+[![Release v2.4](https://img.shields.io/badge/release-v2.4-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
@@ -19,7 +19,7 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 **First time here?** Follow Screenshots → Quick start → Setup on the phone. Everything from Features onwards is reference.
 
-> **v2.3 — architecture deepening.** Six internal reorganisations (trigger firing, runtime state, rear player, Config schema, accessibility guardian, UI effects) with no intended behavior changes — same app, deeper modules, 197 JVM tests. See [Version history](#version-history).
+> **v2.4 — support & gesture practice.** A new Support Remapper card (optional Razorpay tips) and a Practice gestures view that shows what each motion gesture triggers — plus open-source readiness (the Glyph SDK is now a local, optional build input). See [Version history](#version-history).
 
 > **Support Remapper** — free forever, built by one indie developer in spare hours (no ads, no tracking, no account). If it helps you, a tip via [Razorpay](https://razorpay.me/@lobhasamitpaithankar) — even ₹1 / $1 — genuinely helps keep it growing. Thank you! Details in [Support](#support).
 
@@ -165,9 +165,9 @@ That's the whole install — no root, no computer needed for the basics. The ext
 
 ## Download & install
 
-Grab the latest APK (**v2.3**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+Grab the latest APK (**v2.4**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9/v2.0/v2.1/v2.2 → v2.3 installs in place and keeps your settings.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9/v2.0/v2.1/v2.2/v2.3 → v2.4 installs in place and keeps your settings.
 
 ### Install from a release
 
@@ -179,6 +179,7 @@ Grab the latest APK (**v2.3**) from the [Releases page](https://github.com/lobha
 
 | Version | What changed |
 | --- | --- |
+| **v2.4** | **Support & gesture practice.** New final **Support Remapper** card with optional one-time Razorpay tips (even ₹1 / $1), mirrored in the README and the GitHub Sponsor button. Motion gestures gains a **Practice gestures** view: make a gesture and see its diagram, the action it would run, attempt counters and live strength meters — nothing fires. The Nothing Glyph SDK AAR is no longer redistributed: builds include rear flashes only when the AAR is placed in `app/libs/` locally (stubbed otherwise). Open-source readiness: SECURITY policy, issue templates, noreply commit identity. 202 JVM tests. |
 | **v2.3** | **Architecture deepening, second pass.** Internal reorganisation with no intended behavior changes: trigger firing is assembled in one runtime module for both inputs (per-fire snapshot, publish composite, haptics, action run), live state (recent triggers, last key, paused, running) is unified in one runtime-state module behind the Events facade, rear playback is a tested player module owning gating, disconnected queuing, the frame loop and timed clears behind a panel seam, Config defaults and clamps have a single schema owner (`Settings.normalized()`) with one-batch atomic snapshot saves, the accessibility lifecycle is collapsed into one guardian module (snapshot assembly, decision, execution, notification, tile refresh and watchdog pairing, with `restore()` clearing pause state itself), and payment/preview effects sit behind the UI state holder. 197 JVM tests, up from 172. |
 | **v2.2** | **Custom sequences.** A visual builder (new Custom sequences card) chains 2–5 Essential Key presses and motion gestures in any order, each within 2 seconds of the previous; steps still fire their own actions and completing the chain additionally runs the chosen output (any action, including Open an app). Each sequence can show custom rear-panel text (typed in the builder, up to 16 characters) in Static, Scroll, Blink or Reveal style on the Phone (3) back panel, gated by the rear toggle, battery guard and daily schedule like trigger flashes. |
 | **v2.1** | **Rear schedule and hero cleanup.** Rear Glyph Matrix flashes can be limited to a daily window (Feel > Rear schedule with start/end pickers, default 09:00–21:00 and off; end before start means overnight, equal means always), like a scheduled always-on display — the preview button still works any time but respects the battery guard. The hero matrix display is removed (row, toggle, setting and tests deleted) for a cleaner hero. |
@@ -372,6 +373,7 @@ By default, gestures work with the screen off, and gesture detection does not de
 - Chop misfires as twist (or the reverse): lower the chop slider first, then the twist slider. Chop is gated by rotation around the twist axis, twist by strong linear acceleration.
 - The detector windows are tuned for a phone held in the hand. Very light shakes may not register; very aggressive wrist motion may.
 - Flip needs the screen genuinely facing down for about half a second.
+- Not sure a gesture is registering? Tap **Practice gestures** at the bottom of the Motion gestures card: it shows each detected gesture, the action it would run, attempt counters and live strength meters — nothing fires while you practice.
 
 ### When locked
 
@@ -535,7 +537,7 @@ Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** 
 | --- | --- |
 | Cold start | 282 ms |
 | Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.26 MB (v2.3) |
+| Release APK | 2.28 MB (v2.4) |
 | Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
 | Processes | one app process, one foreground service |
 
@@ -695,7 +697,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-197 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, and UI effect ports.
+202 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, and gesture practice sessions.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 
