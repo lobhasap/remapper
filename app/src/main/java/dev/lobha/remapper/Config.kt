@@ -112,6 +112,7 @@ data class Settings(
     val keepAccessibility: Boolean,
     val paymentGuard: Boolean,
     val paymentGuardApps: Set<String>,
+    val matrixDisplay: Boolean,
 ) {
     companion object {
         /** The documented fresh-install values, mirrored by every Config default. */
@@ -131,6 +132,7 @@ data class Settings(
             keepAccessibility = false,
             paymentGuard = false,
             paymentGuardApps = PaymentGuard.PRESET_PACKAGES.toSet(),
+            matrixDisplay = true,
         )
     }
 }
@@ -267,6 +269,11 @@ class Config internal constructor(
         get() = store.getBoolean("payment_guard", false)
         set(value) = store.put("payment_guard", value)
 
+    /** Show the hero matrix display (last key/gesture pattern as dots). On by default. */
+    var matrixDisplay: Boolean
+        get() = store.getBoolean("matrix_display", true)
+        set(value) = store.put("matrix_display", value)
+
     /** Packages that pause the key service. Defaults to the known UPI apps. */
     var paymentGuardApps: Set<String>
         get() {
@@ -361,6 +368,7 @@ class Config internal constructor(
         keepAccessibility = keepAccessibility,
         paymentGuard = paymentGuard,
         paymentGuardApps = paymentGuardApps,
+        matrixDisplay = matrixDisplay,
     )
 
     fun save(settings: Settings) {
@@ -379,6 +387,7 @@ class Config internal constructor(
         keepAccessibility = settings.keepAccessibility
         paymentGuard = settings.paymentGuard
         paymentGuardApps = settings.paymentGuardApps
+        matrixDisplay = settings.matrixDisplay
     }
 
     fun actionFor(trigger: Trigger): ActionSpec {

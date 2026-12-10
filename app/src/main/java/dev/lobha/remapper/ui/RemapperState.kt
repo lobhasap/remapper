@@ -148,6 +148,8 @@ class RemapperState(
     fun removeWatchPackage(pkg: String) =
         update { it.copy(paymentGuardApps = it.paymentGuardApps - pkg) }
 
+    fun setMatrixDisplay(value: Boolean) = update { it.copy(matrixDisplay = value) }
+
     fun setHapticStrength(value: Int) =
         update { it.copy(hapticStrength = value.coerceIn(Config.HAPTIC_MIN, Config.HAPTIC_MAX)) }
 

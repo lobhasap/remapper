@@ -227,10 +227,17 @@ internal fun FeelSection(
     settings: Settings,
     setHapticStrength: (Int) -> Unit,
     dndAccess: Boolean,
+    setMatrixDisplay: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
 
     SectionCard(index = "03", title = "Feel", subtitle = null) {
+        SwitchRow(
+            title = "Matrix display",
+            subtitle = "Show the last Essential Key / gesture pattern as dots in the hero",
+            checked = settings.matrixDisplay,
+        ) { setMatrixDisplay(it) }
+        Divider()
         Text("Haptic tick", fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Text(
             "A short buzz when a trigger fires",

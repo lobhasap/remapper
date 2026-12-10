@@ -17,6 +17,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -66,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -280,6 +282,69 @@ internal fun BrandMark(modifier: Modifier = Modifier) {
     }
 }
 
+/** Matrix display grid size (columns x rows) for [dotPatternFor]. */
+internal const val MATRIX_COLS = 7
+internal const val MATRIX_ROWS = 5
+
+/**
+ * Lit cells (column, row) for the hero matrix display. Only Essential Key
+ * presses and motion gestures have patterns; camera shutter and no event
+ * light nothing.
+ */
+internal fun dotPatternFor(identity: TriggerIdentity?): List<Pair<Int, Int>> {
+    val fired = identity as? TriggerIdentity.Fired ?: return emptyList()
+    return when (fired.trigger) {
+        Trigger.KEY_SINGLE -> listOf(3 to 2)
+        Trigger.KEY_DOUBLE -> listOf(2 to 2, 4 to 2)
+        Trigger.KEY_TRIPLE -> listOf(1 to 2, 3 to 2, 5 to 2)
+        Trigger.KEY_LONG -> listOf(1 to 2, 2 to 2, 3 to 2, 4 to 2, 5 to 2)
+        Trigger.GESTURE_CHOP -> listOf(5 to 0, 4 to 1, 3 to 2, 2 to 3, 1 to 4)
+        Trigger.GESTURE_TWIST -> listOf(2 to 1, 3 to 1, 4 to 1, 2 to 2, 4 to 2, 2 to 3, 3 to 3, 4 to 3)
+        Trigger.GESTURE_FLIP -> listOf(3 to 0, 3 to 1, 3 to 2, 3 to 3, 2 to 4, 3 to 4, 4 to 4)
+    }
+}
+
+/** The hero matrix display: a dim dot grid with the last trigger's pattern lit. */
+@Composable
+internal fun MatrixDisplay(latestEvent: TriggerEvent?) {
+    val lit = dotPatternFor(latestEvent?.identity)
+    val pulse = remember { Animatable(0f) }
+    LaunchedEffect(latestEvent?.at) {
+        if (lit.isNotEmpty()) {
+            pulse.snapTo(1f)
+            pulse.animateTo(0f, tween(650))
+        }
+    }
+    val litColor = MaterialTheme.colorScheme.onSurface
+    val dimColor = litColor.copy(alpha = 0.10f)
+    val pitch = 10.dp
+    Canvas(
+        Modifier
+            .size(width = pitch * MATRIX_COLS, height = pitch * MATRIX_ROWS)
+            .semantics {
+                contentDescription = if (lit.isEmpty()) {
+                    "Matrix display"
+                } else {
+                    "Matrix display: ${latestEvent?.label}"
+                }
+            },
+    ) {
+        val stepX = size.width / MATRIX_COLS
+        val stepY = size.height / MATRIX_ROWS
+        val litSet = lit.toSet()
+        for (row in 0 until MATRIX_ROWS) {
+            for (col in 0 until MATRIX_COLS) {
+                val center = Offset(col * stepX + stepX / 2, row * stepY + stepY / 2)
+                if ((col to row) in litSet) {
+                    drawCircle(litColor, stepX * 0.34f * (1f + pulse.value * 0.35f), center)
+                } else {
+                    drawCircle(dimColor, stepX * 0.16f, center)
+                }
+            }
+        }
+    }
+}
+
 /** One ready-to-render ticker line: label, formatted time, fade alpha. */
 internal data class TickerRow(
     val label: String,
@@ -311,6 +376,7 @@ internal fun HeroCard(
     latestEvent: TriggerEvent?,
     recentTriggers: List<TriggerEvent> = emptyList(),
     scanCode: Int,
+    matrixDisplay: Boolean,
 ) {
     val context = LocalContext.current
     val versionName = remember {
@@ -420,6 +486,20 @@ internal fun HeroCard(
                         GestureStatus.OFF -> "Off"
                     },
                 )
+            }
+
+            if (matrixDisplay) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "MATRIX",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    MatrixDisplay(latestEvent)
+                }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
