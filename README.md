@@ -59,7 +59,7 @@ In display order: home in both themes, then the settings from top to bottom, the
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/05-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — motion diagrams, tick-rail sliders with dot-digit readouts</sub></td>
-    <td align="center"><img src="docs/screenshots/06-feel-when-locked.png" width="280"/><br/><sub><b>Feel &amp; when locked</b> — matrix display toggles with rear-panel preview, segmented haptic strength, silent-mode access and pocket guards</sub></td>
+    <td align="center"><img src="docs/screenshots/06-feel-when-locked.png" width="280"/><br/><sub><b>Feel &amp; when locked</b> — rear matrix toggles with schedule and preview, segmented haptic strength, silent-mode access and pocket guards</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/07-when-locked.png" width="280"/><br/><sub><b>When locked</b> — disable the key, gestures and camera launch independently</sub></td>
@@ -127,7 +127,7 @@ The short version — everything after this is optional polish:
 3. **(Optional) gestures:** turn on **Gesture listener** and allow notifications. Chop, twist and flip start working with the screen off.
 4. **Map your triggers:** tap any trigger row — single/double/triple/long press, chop, twist, flip — and pick an action.
 5. **Press the Essential Key.** The home card shows **CONNECTED** (key) and **LISTENING** (gestures) when both halves are live.
-6. **(Optional) displays:** the hero matrix display is on by default; in **Feel** you can also turn on **Rear matrix** if you want actions to flash on the back panel (Phone (3)).
+6. **(Optional) rear panel:** in **Feel** turn on **Rear matrix** if you want actions to flash on the back panel (Phone (3)); **Rear schedule** can limit flashes to a daily window.
 
 That's the whole install — no root, no computer needed for the basics. The extras below (freeing the single press from Essential Space, surviving app updates, the payment guard) live in [Setup on the phone](#setup-on-the-phone), and anything odd has a fix in [Troubleshooting](#troubleshooting).
 
