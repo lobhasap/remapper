@@ -55,6 +55,9 @@ class RemapperState(
             packages = PackageStates(space = false, recorder = false),
         )
     },
+    private val togglePaymentsPort: () -> Boolean = { false },
+    private val previewRearPort: () -> Unit = {},
+    private val detectPaymentAppsPort: () -> Set<String> = { emptySet() },
 ) {
     private val _settings = MutableStateFlow(store.load())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
@@ -144,6 +147,19 @@ class RemapperState(
             else -> "Added ${added.size} payment app(s) from this phone"
         }
     }
+
+    /** Toggle for payments: runs the keeper port, then refreshes so accessibility state is current either way. */
+    fun togglePayments(): Boolean {
+        val handled = togglePaymentsPort()
+        refresh()
+        return handled
+    }
+
+    /** Flashes the rear-panel preview (explicit user test in Feel). */
+    fun previewRear() = previewRearPort()
+
+    /** Detects installed payment apps via the port, then unions and reports via [autoAddPaymentApps]. */
+    fun autoAddDetectedPaymentApps(): String = autoAddPaymentApps(detectPaymentAppsPort())
 
     fun removeWatchPackage(pkg: String) =
         update { it.copy(paymentGuardApps = it.paymentGuardApps - pkg) }

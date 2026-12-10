@@ -100,7 +100,17 @@ class RemapperStateTest {
         store: FakeStore = FakeStore(settings()),
         gestures: FakeGestures = FakeGestures(),
         accessibility: () -> Boolean = { true },
-    ) = RemapperState(store, gestures, accessibility) to gestures
+        togglePaymentsPort: () -> Boolean = { false },
+        previewRearPort: () -> Unit = {},
+        detectPaymentAppsPort: () -> Set<String> = { emptySet() },
+    ) = RemapperState(
+        store,
+        gestures,
+        accessibility,
+        togglePaymentsPort = togglePaymentsPort,
+        previewRearPort = previewRearPort,
+        detectPaymentAppsPort = detectPaymentAppsPort,
+    ) to gestures
 
     @Test
     fun loadsSettingsActionsAndScanCode() {
@@ -375,6 +385,55 @@ class RemapperStateTest {
         assertEquals(
             setOf("com.example.bank", "com.example.upi"),
             state.settings.value.paymentGuardApps,
+        )
+        assertEquals(
+            setOf("com.example.bank", "com.example.upi"),
+            store.stored.paymentGuardApps,
+        )
+    }
+
+    @Test
+    fun togglePaymentsRunsPortThenRefreshesAccessibilityState() {
+        var enabled = true
+        val (state, _) = state(
+            accessibility = { enabled },
+            togglePaymentsPort = {
+                enabled = false
+                true
+            },
+        )
+
+        assertTrue(state.togglePayments())
+        assertFalse(state.accessibilityOn.value)
+    }
+
+    @Test
+    fun togglePaymentsUnhandledPropagatesFalse() {
+        val (state, _) = state(togglePaymentsPort = { false })
+        assertFalse(state.togglePayments())
+    }
+
+    @Test
+    fun previewRearDelegatesToPort() {
+        var previews = 0
+        val (state, _) = state(previewRearPort = { previews++ })
+
+        state.previewRear()
+
+        assertEquals(1, previews)
+    }
+
+    @Test
+    fun autoAddDetectedUsesDetectorPortEndToEnd() {
+        val store = FakeStore(settings(paymentGuardApps = setOf("com.example.bank")))
+        val (state, _) = state(
+            store = store,
+            detectPaymentAppsPort = { setOf("com.example.bank", "com.example.upi") },
+        )
+
+        assertEquals(
+            "Added 1 payment app(s) from this phone",
+            state.autoAddDetectedPaymentApps(),
         )
         assertEquals(
             setOf("com.example.bank", "com.example.upi"),

@@ -69,12 +69,9 @@ import dev.lobha.remapper.Picker
 import dev.lobha.remapper.RearTextStyle
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
-import dev.lobha.remapper.service.AccessibilityKeeper
-import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.GestureStatus
 import dev.lobha.remapper.service.gestureStatus
-import dev.lobha.remapper.service.PaymentAppDetector
 import kotlin.math.roundToInt
 import java.util.UUID
 
@@ -253,6 +250,7 @@ internal fun FeelSection(
     setRearScheduleEnabled: (Boolean) -> Unit,
     setRearStartMinutes: (Int) -> Unit,
     setRearEndMinutes: (Int) -> Unit,
+    onPreviewRear: () -> Unit,
 ) {
     val context = LocalContext.current
     var showStartPicker by remember { mutableStateOf(false) }
@@ -296,7 +294,7 @@ internal fun FeelSection(
             subtitle = "Flash the double-press pattern on the back panel",
             value = "SHOW",
             valueColor = MaterialTheme.colorScheme.primary,
-            onClick = { BackMatrixDisplay.preview(context) },
+            onClick = onPreviewRear,
         )
         Divider()
         Text("Haptic tick", fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -500,14 +498,14 @@ internal fun BatterySection(
 internal fun PaymentsSection(
     settings: Settings,
     setPaymentGuard: (Boolean) -> Unit,
-    autoAddPaymentApps: (Set<String>) -> String,
+    onAutoAddDetected: () -> String,
     removeWatchPackage: (String) -> Unit,
     canWriteSettings: Boolean,
     usageAccess: Boolean,
     apps: List<AppEntry>,
     accessibilityOn: Boolean,
     onWatchPickerOpen: () -> Unit,
-    onPaymentsActionHandled: () -> Unit,
+    onTogglePayments: () -> Boolean,
 ) {
     val context = LocalContext.current
     var autoAddMessage by remember { mutableStateOf<String?>(null) }
@@ -603,9 +601,7 @@ internal fun PaymentsSection(
                 OutlineAction("Add an app") { onWatchPickerOpen() }
                 Spacer(Modifier.height(8.dp))
                 OutlineAction("Auto-add payment apps") {
-                    autoAddMessage = autoAddPaymentApps(
-                        PaymentAppDetector.detect(context),
-                    )
+                    autoAddMessage = onAutoAddDetected()
                 }
                 autoAddMessage?.let { message ->
                     Spacer(Modifier.height(6.dp))
@@ -628,11 +624,10 @@ internal fun PaymentsSection(
             value = if (accessibilityOn) "ON" else "OFF",
             valueColor = if (accessibilityOn) goodColor() else MaterialTheme.colorScheme.primary,
             onClick = {
-                val handled = AccessibilityKeeper.toggle(context)
+                val handled = onTogglePayments()
                 if (!handled) {
                     openAccessibilitySettings(context)
                 }
-                onPaymentsActionHandled()
             },
         )
         Text(

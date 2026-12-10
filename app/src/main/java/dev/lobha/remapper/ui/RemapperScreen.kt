@@ -111,6 +111,7 @@ import dev.lobha.remapper.TriggerIdentity
 import dev.lobha.remapper.Picker
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
+import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.ForegroundPackage
 import dev.lobha.remapper.service.KeyAccessibilityService
@@ -130,6 +131,9 @@ fun RemapperScreen() {
             gestures = AndroidGestureControl(context),
             accessibilityEnabled = { KeyAccessibilityService.isEnabled(context) },
             capabilitiesReader = { AndroidCapabilitiesProbe.read(context) },
+            togglePaymentsPort = { AccessibilityKeeper.toggle(context) },
+            previewRearPort = { BackMatrixDisplay.preview(context) },
+            detectPaymentAppsPort = { PaymentAppDetector.detect(context) },
         )
     }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -212,6 +216,7 @@ fun RemapperScreen() {
                 setRearScheduleEnabled = state::setRearScheduleEnabled,
                 setRearStartMinutes = state::setRearStartMinutes,
                 setRearEndMinutes = state::setRearEndMinutes,
+                onPreviewRear = state::previewRear,
             )
             WhenLockedSection(
                 settings = settings,
@@ -229,14 +234,14 @@ fun RemapperScreen() {
             PaymentsSection(
                 settings = settings,
                 setPaymentGuard = state::setPaymentGuard,
-                autoAddPaymentApps = state::autoAddPaymentApps,
+                onAutoAddDetected = state::autoAddDetectedPaymentApps,
                 removeWatchPackage = state::removeWatchPackage,
                 canWriteSettings = capabilities.canWriteSettings,
                 usageAccess = capabilities.usageAccess,
                 apps = apps,
                 accessibilityOn = accessibilityOn,
                 onWatchPickerOpen = { watchPickerOpen = true },
-                onPaymentsActionHandled = { state.refresh() },
+                onTogglePayments = state::togglePayments,
             )
 
             KeyTestSection(
