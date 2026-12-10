@@ -17,6 +17,8 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 
 > **New to the app?** Install takes a minute: [Quick start](#quick-start). The rest of this page is the reference — feature details, optional ADB grants, how it works under the hood, and measured battery numbers.
 
+**First time here?** Follow Screenshots → Quick start → Setup on the phone. Everything from Features onwards is reference.
+
 > **v1.9 — UI deepening and hero polish.** The screen internals are reorganised behind narrower seams (per-section parameters, one command-block module, capability refresh behind the state holder, semantic theme tokens), the interface is now portrait-only, and the hero gets an uppercase dot-matrix REMAPPER wordmark in the same 5-row format as the scan digits, the new T2 brand mark (also the launcher and Quick Settings icons), and the blueprint grid in both themes. No behavior changes beyond the portrait lock. See [Version history](#version-history).
 
 ## Contents
@@ -36,7 +38,6 @@ Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permiss
 - [Nothing OS settings the app cares about](#nothing-os-settings-the-app-cares-about)
 - [What is disabled, and why](#what-is-disabled-and-why)
 - [Permissions & privacy](#permissions--privacy)
-- [Tuning gestures](#tuning-gestures)
 - [Project layout](#project-layout)
 - [Development](#development)
 - [Existing alternatives](#existing-alternatives)
@@ -53,20 +54,20 @@ In display order: home in both themes, then the settings from top to bottom, the
     <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>Light mode</b> — the same interface following the system light setting</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/03-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — motion diagrams, tick-rail sliders with dot-digit readouts</sub></td>
-    <td align="center"><img src="docs/screenshots/04-feel-when-locked.png" width="280"/><br/><sub><b>Feel &amp; when locked</b> — matrix display toggles with rear-panel preview, segmented haptic strength, silent-mode access and pocket guards</sub></td>
+    <td align="center"><img src="docs/screenshots/03-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — take the key back from Essential Space (key test panel above)</sub></td>
+    <td align="center"><img src="docs/screenshots/04-action-picker.png" width="280"/><br/><sub><b>Action picker</b> — command-palette search with numbered categories</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/05-single-press.png" width="280"/><br/><sub><b>Free the single press</b> — take the key back from Essential Space (key test panel above)</sub></td>
-    <td align="center"><img src="docs/screenshots/06-action-picker.png" width="280"/><br/><sub><b>Action picker</b> — command-palette search with numbered categories</sub></td>
+    <td align="center"><img src="docs/screenshots/05-motion.png" width="280"/><br/><sub><b>Motion gestures</b> — motion diagrams, tick-rail sliders with dot-digit readouts</sub></td>
+    <td align="center"><img src="docs/screenshots/06-feel-when-locked.png" width="280"/><br/><sub><b>Feel &amp; when locked</b> — matrix display toggles with rear-panel preview, segmented haptic strength, silent-mode access and pocket guards</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/07-app-picker.png" width="280"/><br/><sub><b>App picker</b> — for "Open an app" and the payment watch list</sub></td>
-    <td align="center"><img src="docs/screenshots/08-when-locked.png" width="280"/><br/><sub><b>When locked</b> — disable the key, gestures and camera launch independently</sub></td>
+    <td align="center"><img src="docs/screenshots/07-when-locked.png" width="280"/><br/><sub><b>When locked</b> — disable the key, gestures and camera launch independently</sub></td>
+    <td align="center"><img src="docs/screenshots/08-battery-guard.png" width="280"/><br/><sub><b>Battery guard</b> — pause below a limit or in Battery Saver</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/09-battery-guard.png" width="280"/><br/><sub><b>Battery guard</b> — pause below a limit or in Battery Saver</sub></td>
-    <td align="center"><img src="docs/screenshots/10-payments.png" width="280"/><br/><sub><b>Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
+    <td align="center"><img src="docs/screenshots/09-payments.png" width="280"/><br/><sub><b>Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
+    <td align="center"><img src="docs/screenshots/10-app-picker.png" width="280"/><br/><sub><b>App picker</b> — for "Open an app" and the payment watch list</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/11-battery-paused.png" width="280"/><br/><sub><b>Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
@@ -113,6 +114,7 @@ Nothing OS gives the Essential Key exactly one job (Essential Space) and gives y
 | Expected to work | Nothing Phone (3a) and other Nothing phones with the Essential Key |
 | Min SDK | 30 (Android 11) |
 | Target SDK | 34 |
+| Rear Glyph Matrix | Nothing Phone (3) only (off by default) |
 
 The app matches the key by **scan code**, not key code, so it keeps working even if Nothing OS changes the key code it reports (see [Why scanCode 250](#why-scancode-250)).
 
@@ -125,6 +127,7 @@ The short version — everything after this is optional polish:
 3. **(Optional) gestures:** turn on **Gesture listener** and allow notifications. Chop, twist and flip start working with the screen off.
 4. **Map your triggers:** tap any trigger row — single/double/triple/long press, chop, twist, flip — and pick an action.
 5. **Press the Essential Key.** The home card shows **CONNECTED** (key) and **LISTENING** (gestures) when both halves are live.
+6. **(Optional) displays:** the hero matrix display is on by default; in **Feel** you can also turn on **Rear matrix** if you want actions to flash on the back panel (Phone (3)).
 
 That's the whole install — no root, no computer needed for the basics. The extras below (freeing the single press from Essential Space, surviving app updates, the payment guard) live in [Setup on the phone](#setup-on-the-phone), and anything odd has a fix in [Troubleshooting](#troubleshooting).
 
@@ -306,7 +309,7 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 - **Camera shutter** (on): while a camera app is in front, any key press taps the on-screen shutter instead of running shortcuts. Works in photo and video modes, in Nothing's camera and other camera apps. Off means the key keeps its normal mapping inside the camera.
 - **Keep enabled after updates** (off): Android can drop enabled accessibility services when an app is updated, which silently kills the key. With this on, the app re-enables its own service after an update or reboot. It needs a one-time `WRITE_SECURE_SETTINGS` grant over ADB; the app shows the exact command when the toggle is on.
 - **Matrix display** (on): the hero shows the last Essential Key press or motion gesture as a dot pattern — single/double/triple/long presses, a chop diagonal, a twist ring, a flip arrow — pulsing as it fires. Camera shutter events are not shown. Turn it off in **Feel** for a quieter hero.
-- **Rear matrix** (off): on Nothing Phone (3), the same pattern flashes on the back Glyph Matrix panel for about two seconds whenever a key press or gesture fires. **Preview rear matrix** in **Feel** plays the double-press animation on demand. Phone (3) only.
+- **Rear matrix** (off): on Nothing Phone (3), its locked animation flashes on the back Glyph Matrix panel for about two seconds whenever a key press or gesture fires. It follows the battery guard too: no flashes while paused (see [Battery guard](#battery-guard)). **Preview rear matrix** in **Feel** plays the double-press animation on demand. Phone (3) only.
 - **When locked**: three independent guards for the lock screen — *Ignore key*, *Ignore gestures* and *Ignore camera launch*. See [When locked](#when-locked).
 
 ### Motion gestures
@@ -326,6 +329,12 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 - **Sensitivity sliders** scale each detector's threshold. Lower a slider if the two gestures get confused; raise it if a gesture needs too much force.
 
 By default, gestures work with the screen off, and gesture detection does not depend on the accessibility service (actions that need it, like navigation or screenshots, still do).
+
+### Tuning gestures
+
+- Chop misfires as twist (or the reverse): lower the chop slider first, then the twist slider. Chop is gated by rotation around the twist axis, twist by strong linear acceleration.
+- The detector windows are tuned for a phone held in the hand. Very light shakes may not register; very aggressive wrist motion may.
+- Flip needs the screen genuinely facing down for about half a second.
 
 ### When locked
 
@@ -354,6 +363,7 @@ The **Battery** card can park the remapper when the phone is low, so neither the
 - The gesture sensors are unregistered, so chop, twist and flip cannot fire.
 - The key service still receives the key (Android gives no way to unregister selectively), but it runs no action and returns the press to the system, exactly as if the remapper were off.
 - The automatic camera shutter is paused too.
+- The rear Glyph Matrix panel stays dark: no new flashes, a flash already playing is cleared at once, and the in-app preview respects the same pause.
 - The home pill reads **PAUSED** and the foreground notification says *Motion gestures paused*.
 
 Battery Saver is linked by default because it is Android itself asking you to save power; turn that row off if you still want gestures while the system is in saver mode. The percentage limit has no bearing on anything until *Pause on low battery* is on.
@@ -441,6 +451,7 @@ For the curious — the app is two independent halves feeding one action runner:
 - **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It forwards samples to a `GestureRecognizer` and restarts after a reboot; the screen reconciles it whenever the app opens.
 - **ActionRunner** executes one action through a narrow `KeyActions` interface for the accessibility-bound capabilities, with every Android system edge (torch, camera, media keys, ringer, app launch, toast) behind a `SystemActionPort` adapter. It never keeps state except the torch flag, so a gesture and a key press behave identically.
 - **TriggerDispatcher** owns guard ordering (none-action, battery, lock, camera-action) plus publish/haptics/run for both inputs, and the camera-shutter special case. The two services are thin adapters feeding it live signals; battery is read live on both paths.
+- **BackMatrixDisplay** plays the locked rear animations through Nothing's GDK app-mode API at the same publish point, gated by the rear-matrix toggle and the battery guard (re-checked every frame, so draining into the limit clears the panel mid-flash).
 - **BatteryPolicy** is a pure decision over the settings snapshot, battery percentage and Battery Saver state. Both services consult it before firing; the gesture service also watches the battery broadcasts and stops or restarts its sensors to match.
 - **PaymentGuard** is the same kind of pure decision for payment apps: a watched package in front pauses the key service, any other app resumes it. `AccessibilityLifecycle` is the one state machine deciding pause/resume/restore; `AccessibilityKeeper` is the adapter that executes its decisions against Settings.Secure (only its own entry, only with the ADB grant), posts the resume notification and refreshes the Quick Settings tile; the payment watchdog polls usage stats every five seconds while paused and resumes when the payment app has been left — independent of the gesture listener.
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates.
@@ -462,7 +473,7 @@ Because the keycode is unknown, remappers that match on `keyCode` cannot see it.
 
 ## Battery & performance
 
-_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity. (Later versions add only event-driven checks — the payment guard polls usage stats every five seconds only while paused — so these numbers stand.)_
+_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity. (Later versions add only event-driven checks — the payment guard polls usage stats every five seconds only while paused, and the rear panel lights only for about two seconds per fired action — so these numbers stand.)_
 
 ![CPU and battery measurements](docs/stats-battery-performance.svg)
 
@@ -552,15 +563,11 @@ The app cannot change these itself (they are secure settings), which is why it s
 - **Notification policy access** (optional): lets ring cycling reach silent mode.
 - **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*, and take it off the list while a payment app is open when you turn on the payment guard.
 - **PACKAGE_USAGE_STATS / Usage access** (optional, granted in Settings): lets the gesture listener notice you left a payment app and bring the key service back by itself. Nothing else is read.
+- **Rear Glyph Matrix** (Phone (3) only): the app declares Nothing's `com.nothing.ketchum.permission.ENABLE` permission so it can talk to the Glyph service on the device. Local only, like everything else.
 - **UPI app detection** (local only): *Auto-add payment apps* asks Android which installed apps handle `upi://pay` intents. The results stay in the app's own watch list on this phone.
 - **Cloud backup is off**: settings stay on the device and are not included in Android backup.
 - The app has **no internet permission**. Nothing leaves the phone.
 
-## Tuning gestures
-
-- Chop misfires as twist (or the reverse): lower the chop slider first, then the twist slider. Chop is gated by rotation around the twist axis, twist by strong linear acceleration.
-- The detector windows are tuned for a phone held in the hand. Very light shakes may not register; very aggressive wrist motion may.
-- Flip needs the screen genuinely facing down for about half a second.
 
 ## Project layout
 
@@ -627,7 +634,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-165 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, matrix display patterns, rear panel animations, capability refresh and gesture-status mapping.
+166 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, matrix display patterns, rear panel animations and their battery linkage, capability refresh and gesture-status mapping.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 
