@@ -492,15 +492,15 @@ For the curious — the app is two independent halves feeding one action runner:
 ```
 
 - **KeyAccessibilityService** is an accessibility service with `flagRequestFilterKeyEvents`. It sees the key, matches the scan code, and feeds a plain `PressResolver` state machine (no Android types, fully unit-tested). A `CameraKey` module decides whether a camera is in front and taps its shutter, with an injected tap as fallback for apps whose shutter is not clickable.
-- **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It forwards samples to a `GestureRecognizer` and restarts after a reboot; the screen reconciles it whenever the app opens.
+- **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It forwards samples to a `GestureRecognizer` and restarts after a reboot; the screen reconciles it whenever the app opens. Sensor registration, suppression and forwarding live in one **SensorFeed** module shared with the practice screen (the live listener is its primary sink; practice claims it as an override while open), which also enforces the pause invariant — sensors never run while a guard pauses gestures.
 - **ActionRunner** executes one action through a narrow `KeyActions` interface for the accessibility-bound capabilities, with every Android system edge (torch, camera, media keys, ringer, app launch, toast) behind a `SystemActionPort` adapter. It never keeps state except the torch flag, so a gesture and a key press behave identically.
-- **TriggerDispatcher** owns guard ordering (none-action, battery, lock, camera-action) for both inputs; **TriggerRuntime** assembles the per-fire snapshot once (settings, action, live battery/lock signals) and runs the publish composite (Events → rear panel → custom sequences), haptics, the action and the camera-shutter special case. The two services are thin factories over that one assembly; battery is read live on both paths.
+- **TriggerDispatcher** owns guard ordering (none-action, battery, lock, camera-action) for both inputs; **TriggerRuntime** assembles the per-fire snapshot once (settings, action, live battery/lock signals) and runs the publish composite (runtime state → rear panel → custom sequences), haptics, the action and the camera-shutter special case. The two services are thin factories over that one assembly; battery is read live on both paths, and the same snapshot feeds the rear entry gate and the sequence-output guards downstream.
 - **RearPanelPlayer** owns rear playback gating, the single pending animation while disconnected, the frame loop and the timed clear behind a panel/scheduler seam; **BackMatrixDisplay** is the Nothing GDK app-mode adapter at the same publish point, re-sampling the toggle/battery/schedule gates every frame (so draining into the limit clears the panel mid-flash).
 - **BatteryPolicy** is a pure decision over the settings snapshot, battery percentage and Battery Saver state. Both services consult it before firing; the gesture service also watches the battery broadcasts and stops or restarts its sensors to match.
 - **PaymentGuard** is the same kind of pure decision for payment apps: a watched package in front pauses the key service, any other app resumes it. `AccessibilityLifecycle` is the pure pause/resume/restore decision matrix; **AccessibilityGuardian** owns snapshot assembly, decision and execution as one sequence (list writes against Settings.Secure — only its own entry, only with the ADB grant — pause flags, resume notification, tile refresh, watchdog pairing) behind port seams, with `AccessibilityKeeper` as the production-wiring facade; the payment watchdog polls usage stats every five seconds while paused and resumes when the payment app has been left — independent of the gesture listener.
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates. `Settings.defaults()` is the single schema owner for defaults and bounds (`Settings.normalized()` clamps at the UI and persistence boundaries), and snapshot saves write in one atomic batch.
 - **RemapperState** is the screen's single source of truth (settings snapshot, action map, live status), so the UI has no duplicated state to resync.
-- **Events** is a read-only in-process bus between the services and the UI; the unified **RuntimeState** behind it owns the last four fired triggers (with timestamps) for the hero ticker plus last-trigger/last-key/paused/running truth.
+- **RuntimeState** (via the process-wide `AppRuntime.instance`) is the one owner of live flows between the services and the UI: the last four fired triggers (with timestamps) for the hero ticker, plus last-trigger/last-key/paused/running truth. Gesture status (paused/listening/starting/off) is derived once from running + paused + gestures-enabled.
 
 ### Why scanCode 250
 
@@ -619,7 +619,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 ```
 app/src/main/java/dev/lobha/remapper/
   Config.kt                  settings snapshot, Trigger/ActionType/ActionSpec, JSON codec
-  Events.kt                  read-only event bus between services and UI
+  TriggerIdentity.kt         trigger identity + key event types (live flows in RuntimeState)
   MainActivity.kt
   action/
     ActionRunner.kt          executes one action
@@ -636,6 +636,7 @@ app/src/main/java/dev/lobha/remapper/
     KeyAccessibilityService.kt  Essential Key interception
     PressResolver.kt         single/double/triple/long state machine
     GestureService.kt        sensor foreground service
+    SensorFeed.kt            sensor registration/suppression/forwarding (live + practice)
     BatteryPolicy.kt         low battery / Battery Saver policy
     BatteryStatus.kt         reads the battery level and saver state
     LockGuard.kt             key / gesture / camera policy for the lock screen
@@ -653,6 +654,7 @@ app/src/main/java/dev/lobha/remapper/
     TriggerRuntime.kt        per-fire snapshot assembly + publish/haptics/run (both services)
     RuntimeState.kt          unified live state: recent triggers, last key, paused, running
     RearPanelPlayer.kt       rear gating/queue/playback behind a panel seam (pure)
+    GlyphConnectState.kt     shared Glyph connect lifecycle (matrix + segments)
     BackMatrixDisplay.kt     rear Glyph Matrix playback via Nothing GDK (app-mode)
     RearAnimations.kt        locked 25x25 frame animations per trigger (pure)
     SequenceMatcher.kt       custom trigger chains: matching + output/rear dispatch
@@ -660,7 +662,7 @@ app/src/main/java/dev/lobha/remapper/
   ui/
     RemapperScreen.kt        the screen
     RemapperState.kt         UI state holder (JVM-testable)
-    AndroidRemapperState.kt  Config + service adapters
+    AndroidRemapperState.kt  gesture-control adapter over the sensor service
     Picker.kt                shared picker sheet
     Theme.kt
     HeroCard.kt              hero (dot-matrix wordmark, brand mark, ticker), dot-digit readout, status pills
@@ -669,6 +671,7 @@ app/src/main/java/dev/lobha/remapper/
     ScreenPickers.kt         action/app picker sheets
     AndroidCapabilities.kt   Context capability probe + snapshot
     GesturePractice.kt       gesture practice (own recognizer, glyph previews)
+    SequenceDraft.kt         custom-sequence editor state (rules + validation)
 app/src/main/res/xml/          accessibility service config + no-backup data rules
 app/src/main/generated/      generated baseline + startup profiles (committed)
 app/src/test/java/...        JVM unit tests
