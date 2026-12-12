@@ -22,6 +22,28 @@ internal data class PublishContext(
 )
 
 /**
+ * The one guard list shared by normal dispatch and custom-sequence
+ * outputs: none-action, battery, input lock, camera-action lock, in
+ * that order. [batteryBlocked] is the caller's battery verdict for this
+ * event (live policy, plus the gesture cached flag on the gesture
+ * input); [inputLockBlocked] is the input-specific lock verdict (key vs
+ * gesture) — sequence outputs pass false because their final step
+ * already passed its own input lock guard when it fired. Adding a guard
+ * here guards every path at once; parity is structural, not copied.
+ */
+internal fun guardBlocked(
+    specType: ActionType,
+    settings: Settings,
+    locked: Boolean,
+    batteryBlocked: Boolean,
+    inputLockBlocked: Boolean,
+): Boolean =
+    specType == ActionType.NONE ||
+        batteryBlocked ||
+        inputLockBlocked ||
+        LockGuard.blocksAction(settings, specType, locked)
+
+/**
  * The one place a fired trigger becomes an action. Both input adapters (the
  * Essential Key accessibility service and the motion-gesture foreground
  * service) feed this module a trigger, a settings snapshot and live
@@ -71,16 +93,22 @@ internal class TriggerDispatcher(
         saverOn: Boolean,
         gestureBatteryPaused: Boolean = false,
     ): Boolean {
-        if (spec.type == ActionType.NONE) return false
-        if (batteryBlocks(input, settings, levelPercent, saverOn, gestureBatteryPaused)) {
-            return false
-        }
         val lockBlocked = when (input) {
             TriggerInput.KEY -> LockGuard.blocksKey(settings, locked)
             TriggerInput.GESTURE -> LockGuard.blocksGesture(settings, locked)
         }
-        if (lockBlocked) return false
-        if (LockGuard.blocksAction(settings, spec.type, locked)) return false
+        if (guardBlocked(
+                spec.type,
+                settings,
+                locked,
+                batteryBlocked = batteryBlocks(
+                    input, settings, levelPercent, saverOn, gestureBatteryPaused,
+                ),
+                inputLockBlocked = lockBlocked,
+            )
+        ) {
+            return false
+        }
 
         val target = (spec.params as? dev.lobha.remapper.ActionParams.App)?.packageName
         log(

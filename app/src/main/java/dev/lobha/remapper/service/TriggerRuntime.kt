@@ -119,10 +119,12 @@ internal class TriggerRuntime(
         }
 
         /**
-         * Runs a completed sequence's output through the same guards as a
-         * normal trigger action: none-action, lock-screen camera guard and
-         * the battery guard. Called at publish time, i.e. after the final
-         * step's own action has already run (dispatcher order).
+         * Runs a completed sequence's output through the dispatcher's one
+         * guard list ([guardBlocked]): none-action, battery and the
+         * lock-screen camera guard. The input lock guard is already
+         * satisfied — the final step passed it when it fired. Called at
+         * publish time, i.e. after the final step's own action has already
+         * run (dispatcher order).
          */
         private fun runSequenceOutput(
             context: Context,
@@ -132,10 +134,16 @@ internal class TriggerRuntime(
         ) {
             // Same per-event snapshot as the dispatch itself: no fresh
             // settings/battery/keyguard reads at publish time.
-            val blocked = sequenceOutputBlocked(
-                publishContext.settings, spec, publishContext.locked,
-                publishContext.levelPercent,
-                publishContext.saverOn,
+            val blocked = guardBlocked(
+                specType = spec.type,
+                settings = publishContext.settings,
+                locked = publishContext.locked,
+                batteryBlocked = BatteryPolicy.paused(
+                    publishContext.settings,
+                    publishContext.levelPercent,
+                    publishContext.saverOn,
+                ),
+                inputLockBlocked = false,
             )
             if (blocked) {
                 Log.i(TAG, "sequence output blocked by guard: ${spec.type}")
@@ -143,22 +151,6 @@ internal class TriggerRuntime(
             }
             ActionRunner.run(context, actions, spec)
         }
-
-        /**
-         * Pure guard decision for a sequence output: the same none-action,
-         * lock-camera and battery guards a normal trigger action faces
-         * (item 4 parity), extracted so the parity itself is unit-tested.
-         */
-        internal fun sequenceOutputBlocked(
-            settings: Settings,
-            spec: ActionSpec,
-            locked: Boolean,
-            levelPercent: Int,
-            saverOn: Boolean,
-        ): Boolean =
-            spec.type == ActionType.NONE ||
-                LockGuard.blocksAction(settings, spec.type, locked) ||
-                BatteryPolicy.paused(settings, levelPercent, saverOn)
 
         private fun readEnvironment(
             context: Context,

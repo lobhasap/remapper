@@ -260,4 +260,58 @@ class TriggerDispatcherTest {
         )
         assertEquals(0, r.shutterTaps)
     }
+
+    // ------------------------------------------------------- shared guard list
+
+    private fun blocked(
+        type: ActionType,
+        settings: Settings = settings(),
+        locked: Boolean = false,
+        batteryBlocked: Boolean = false,
+        inputLockBlocked: Boolean = false,
+    ) = guardBlocked(type, settings, locked, batteryBlocked, inputLockBlocked)
+
+    @Test
+    fun guardBlocksNoneAction() {
+        assertTrue(blocked(ActionType.NONE))
+    }
+
+    @Test
+    fun guardBlocksCameraWhenLockedAndGuardOn() {
+        val guarded = settings(ignoreCameraWhenLocked = true)
+        assertTrue(blocked(ActionType.CAMERA, guarded, locked = true))
+        assertFalse(blocked(ActionType.CAMERA, guarded, locked = false))
+        assertFalse(blocked(ActionType.CAMERA, settings(), locked = true))
+    }
+
+    @Test
+    fun guardPassesNonCameraActionsWhenLocked() {
+        val guarded = settings(ignoreCameraWhenLocked = true)
+        assertFalse(blocked(ActionType.TORCH, guarded, locked = true))
+        assertFalse(blocked(ActionType.OPEN_APP, guarded, locked = true))
+    }
+
+    @Test
+    fun guardBlocksOnBatteryVerdict() {
+        val guarded = settings(batteryGuard = true, batteryGuardPercent = 20)
+        assertTrue(
+            blocked(
+                ActionType.TORCH,
+                guarded,
+                batteryBlocked = BatteryPolicy.paused(guarded, levelPercent = 10, saverOn = false),
+            ),
+        )
+        assertFalse(
+            blocked(
+                ActionType.TORCH,
+                guarded,
+                batteryBlocked = BatteryPolicy.paused(guarded, levelPercent = 80, saverOn = false),
+            ),
+        )
+    }
+
+    @Test
+    fun guardBlocksOnInputLockVerdict() {
+        assertTrue(blocked(ActionType.TORCH, inputLockBlocked = true))
+    }
 }
