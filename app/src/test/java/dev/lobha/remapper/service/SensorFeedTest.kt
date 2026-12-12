@@ -1,0 +1,205 @@
+package dev.lobha.remapper.service
+
+import android.hardware.Sensor
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SensorFeedTest {
+
+    private class FakeRegistrar(var linearPresent: Boolean = true) : SensorRegistrar {
+        val registrations = mutableListOf<SensorRegistration>()
+        var unregisterCalls = 0
+
+        override fun hasSensor(sensorType: Int): Boolean =
+            sensorType != Sensor.TYPE_LINEAR_ACCELERATION || linearPresent
+
+        override fun register(
+            listener: SensorEventListener,
+            sensorType: Int,
+            delayUs: Int,
+            maxReportLatencyUs: Int,
+        ): Boolean {
+            if (sensorType == Sensor.TYPE_LINEAR_ACCELERATION && !linearPresent) return false
+            registrations += SensorRegistration(sensorType, delayUs, maxReportLatencyUs)
+            return true
+        }
+
+        override fun unregisterAll(listener: SensorEventListener) {
+            unregisterCalls++
+            registrations.clear()
+        }
+    }
+
+    private class RecordingSink : SensorFeed.Sink {
+        val events = mutableListOf<String>()
+        var lastHasLinear: Boolean? = null
+
+        override fun onLinearAcceleration(values: FloatArray, nowMs: Long) {
+            events += "lin@$nowMs"
+        }
+
+        override fun onAccelerometer(values: FloatArray, nowMs: Long, hasLinearSensor: Boolean) {
+            events += "acc@$nowMs"
+            lastHasLinear = hasLinearSensor
+        }
+
+        override fun onGyroscope(values: FloatArray, nowMs: Long) {
+            events += "gyro@$nowMs"
+        }
+    }
+
+    // ------------------------------------------------------------ policy
+
+    @Test
+    fun flipOnlyUsesSlowBatchedAccelerometer() {
+        val regs = sensorRegistrations(
+            SensorNeeds(chop = false, twist = false, flip = true),
+            hasLinearSensor = true,
+        )
+        assertEquals(
+            listOf(
+                SensorRegistration(
+                    Sensor.TYPE_ACCELEROMETER,
+                    SensorManager.SENSOR_DELAY_NORMAL,
+                    200_000,
+                ),
+            ),
+            regs,
+        )
+    }
+
+    @Test
+    fun allNeededRegistersThreeSensorsAtGameRate() {
+        val regs = sensorRegistrations(SensorNeeds.ALL, hasLinearSensor = true)
+        assertEquals(
+            listOf(
+                SensorRegistration(Sensor.TYPE_LINEAR_ACCELERATION, SensorManager.SENSOR_DELAY_GAME, 0),
+                SensorRegistration(Sensor.TYPE_ACCELEROMETER, SensorManager.SENSOR_DELAY_GAME, 0),
+                SensorRegistration(Sensor.TYPE_GYROSCOPE, SensorManager.SENSOR_DELAY_GAME, 0),
+            ),
+            regs,
+        )
+    }
+
+    @Test
+    fun chopWithoutLinearSensorFallsBackToAccelerometer() {
+        val regs = sensorRegistrations(
+            SensorNeeds(chop = true, twist = false, flip = false),
+            hasLinearSensor = false,
+        )
+        assertEquals(
+            listOf(SensorRegistration(Sensor.TYPE_ACCELEROMETER, SensorManager.SENSOR_DELAY_GAME, 0)),
+            regs,
+        )
+    }
+
+    @Test
+    fun twistOnlyRegistersGyroscope() {
+        val regs = sensorRegistrations(
+            SensorNeeds(chop = false, twist = true, flip = false),
+            hasLinearSensor = true,
+        )
+        assertEquals(
+            listOf(SensorRegistration(Sensor.TYPE_GYROSCOPE, SensorManager.SENSOR_DELAY_GAME, 0)),
+            regs,
+        )
+    }
+
+    @Test
+    fun noneRegistersNothing() {
+        assertTrue(sensorRegistrations(SensorNeeds.NONE, hasLinearSensor = true).isEmpty())
+    }
+
+    // ------------------------------------------------------------- feed
+
+    @Test
+    fun pausedPrimaryRegistersNothingAndRefreshRespectsPause() {
+        val registrar = FakeRegistrar()
+        val feed = SensorFeed(registrar)
+        val sink = RecordingSink()
+
+        feed.claimPrimary(sink, SensorNeeds.ALL, paused = false)
+        assertTrue(registrar.registrations.isNotEmpty())
+
+        feed.setPrimaryPaused(true)
+        assertTrue(registrar.registrations.isEmpty())
+
+        // Regression: refreshing the needed set (a remap) while paused must
+        // not re-register sensors whose samples would only be dropped.
+        feed.refreshPrimary(SensorNeeds.ALL)
+        assertTrue(registrar.registrations.isEmpty())
+
+        feed.setPrimaryPaused(false)
+        assertTrue(registrar.registrations.isNotEmpty())
+    }
+
+    @Test
+    fun overrideSinkPreemptsPrimaryAndReleaseRestores() {
+        val registrar = FakeRegistrar()
+        val feed = SensorFeed(registrar)
+        val primary = RecordingSink()
+        val practice = RecordingSink()
+
+        feed.claimPrimary(primary, SensorNeeds.ALL)
+        feed.dispatch(Sensor.TYPE_GYROSCOPE, floatArrayOf(0f, 1f, 0f), 100)
+        assertEquals(listOf("gyro@100"), primary.events)
+
+        feed.claimOverride(practice)
+        feed.dispatch(Sensor.TYPE_GYROSCOPE, floatArrayOf(0f, 1f, 0f), 200)
+        assertEquals(listOf("gyro@200"), practice.events)
+        assertEquals(1, primary.events.size)
+
+        feed.releaseOverride(practice)
+        feed.dispatch(Sensor.TYPE_GYROSCOPE, floatArrayOf(0f, 1f, 0f), 300)
+        assertEquals(listOf("gyro@100", "gyro@300"), primary.events)
+    }
+
+    @Test
+    fun overrideRunsEvenWhilePrimaryPaused() {
+        val registrar = FakeRegistrar()
+        val feed = SensorFeed(registrar)
+        val primary = RecordingSink()
+        val practice = RecordingSink()
+
+        feed.claimPrimary(primary, SensorNeeds.ALL, paused = true)
+        assertTrue(registrar.registrations.isEmpty())
+
+        feed.claimOverride(practice)
+        assertTrue(registrar.registrations.isNotEmpty())
+        feed.dispatch(Sensor.TYPE_GYROSCOPE, floatArrayOf(0f, 1f, 0f), 100)
+        assertEquals(listOf("gyro@100"), practice.events)
+        assertTrue(primary.events.isEmpty())
+    }
+
+    @Test
+    fun accelerometerReportsWhetherLinearSensorRegistered() {
+        val withLinear = RecordingSink()
+        SensorFeed(FakeRegistrar(linearPresent = true)).apply {
+            claimPrimary(withLinear, SensorNeeds.ALL)
+            dispatch(Sensor.TYPE_ACCELEROMETER, floatArrayOf(0f, 0f, 9.8f), 100)
+        }
+        assertEquals(true, withLinear.lastHasLinear)
+
+        val withoutLinear = RecordingSink()
+        SensorFeed(FakeRegistrar(linearPresent = false)).apply {
+            claimPrimary(withoutLinear, SensorNeeds.ALL)
+            dispatch(Sensor.TYPE_ACCELEROMETER, floatArrayOf(0f, 0f, 9.8f), 100)
+        }
+        assertEquals(false, withoutLinear.lastHasLinear)
+    }
+
+    @Test
+    fun pausedPrimarySinkReceivesNothing() {
+        val registrar = FakeRegistrar()
+        val feed = SensorFeed(registrar)
+        val sink = RecordingSink()
+        feed.claimPrimary(sink, SensorNeeds.ALL, paused = true)
+        feed.dispatch(Sensor.TYPE_GYROSCOPE, floatArrayOf(0f, 1f, 0f), 100)
+        assertTrue(sink.events.isEmpty())
+        assertFalse(registrar.registrations.isNotEmpty())
+    }
+}

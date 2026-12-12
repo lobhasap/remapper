@@ -3,10 +3,6 @@ package dev.lobha.remapper.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.app.Activity
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -54,9 +50,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lobha.remapper.ActionSpec
-import dev.lobha.remapper.Events
 import dev.lobha.remapper.TriggerIdentity
+import dev.lobha.remapper.gesture.magnitudeOf
 import dev.lobha.remapper.service.BackMatrixDisplay
+import dev.lobha.remapper.service.SensorFeed
+import dev.lobha.remapper.service.SensorFeeds
 import dev.lobha.remapper.service.REAR_MATRIX_SIZE
 import dev.lobha.remapper.service.RearAnimations
 import dev.lobha.remapper.service.RearPanelPlayer
@@ -66,7 +64,6 @@ import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.gesture.GestureRecognizer
 import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * One practice session: a private [GestureRecognizer] instance fed sensor
@@ -109,14 +106,14 @@ internal class GesturePracticeSession(
     fun count(trigger: Trigger): Int = mutableCounts[trigger] ?: 0
 
     fun onLinearAcceleration(values: FloatArray, now: Long): Trigger? {
-        val mag = magnitude(values)
+        val mag = magnitudeOf(values)
         attemptMaxLinear = maxOf(attemptMaxLinear, mag)
         return record(recognizer.onLinearAcceleration(values, now))
     }
 
     fun onAccelerometer(values: FloatArray, now: Long, hasLinearSensor: Boolean): Trigger? {
         if (!hasLinearSensor) {
-            attemptMaxLinear = maxOf(attemptMaxLinear, (magnitude(values) - 9.8f).coerceAtLeast(0f))
+            attemptMaxLinear = maxOf(attemptMaxLinear, (magnitudeOf(values) - 9.8f).coerceAtLeast(0f))
         }
         return record(recognizer.onAccelerometer(values, now, hasLinearSensor))
     }
@@ -165,9 +162,6 @@ internal class GesturePracticeSession(
     }
 }
 
-private fun magnitude(values: FloatArray): Float =
-    sqrt(values[0] * values[0] + values[1] * values[1] + values[2] * values[2])
-
 private fun shortLabel(trigger: Trigger): String = when (trigger) {
     Trigger.GESTURE_CHOP -> "CHOP"
     Trigger.GESTURE_TWIST -> "TWIST"
@@ -208,78 +202,62 @@ internal fun GesturePracticeScreen(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(session, lifecycleOwner) {
-        val sensorManager = context.getSystemService(SensorManager::class.java)
-        val hasLinear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                val now = event.timestamp / 1_000_000
-                val meterDue = now - lastMeterAt.longValue >= 50
-                val hit = when (event.sensor.type) {
-                    Sensor.TYPE_LINEAR_ACCELERATION -> {
-                        if (meterDue) {
-                            lastMeterAt.longValue = now
-                            linearMag = magnitude(event.values)
-                        }
-                        session.onLinearAcceleration(event.values, now)
-                    }
-
-                    Sensor.TYPE_ACCELEROMETER -> {
-                        if (!hasLinear && meterDue) {
-                            lastMeterAt.longValue = now
-                            linearMag = (magnitude(event.values) - 9.8f).coerceAtLeast(0f)
-                        }
-                        session.onAccelerometer(event.values, now, hasLinear)
-                    }
-
-                    Sensor.TYPE_GYROSCOPE -> {
-                        if (meterDue) {
-                            lastMeterAt.longValue = now
-                            twistMag = abs(event.values[1])
-                        }
-                        val result = session.onGyroscope(event.values, now)
-                        val summary = session.attemptSummary
-                        if (summary != twistSummary) twistSummary = summary
-                        result
-                    }
-
-                    else -> null
+        val feed = SensorFeeds.shared(context)
+        fun recordHit(hit: Trigger?) {
+            if (hit != null) {
+                detected = hit
+                counts = session.counts.toMap()
+                hapticNow.performHapticFeedback(HapticFeedbackType.LongPress)
+                // Rear flash mirrors a real fire (same gates: toggle,
+                // battery, schedule) — practice still fires no action.
+                BackMatrixDisplay.onTrigger(context, TriggerIdentity.Fired(hit))
+            }
+        }
+        val sink = object : SensorFeed.Sink {
+            override fun onLinearAcceleration(values: FloatArray, nowMs: Long) {
+                if (nowMs - lastMeterAt.longValue >= 50) {
+                    lastMeterAt.longValue = nowMs
+                    linearMag = magnitudeOf(values)
                 }
-                if (hit != null) {
-                    detected = hit
-                    counts = session.counts.toMap()
-                    hapticNow.performHapticFeedback(HapticFeedbackType.LongPress)
-                    // Rear flash mirrors a real fire (same gates: toggle,
-                    // battery, schedule) — practice still fires no action.
-                    BackMatrixDisplay.onTrigger(context, TriggerIdentity.Fired(hit))
-                }
+                recordHit(session.onLinearAcceleration(values, nowMs))
             }
 
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            override fun onAccelerometer(values: FloatArray, nowMs: Long, hasLinearSensor: Boolean) {
+                if (!hasLinearSensor && nowMs - lastMeterAt.longValue >= 50) {
+                    lastMeterAt.longValue = nowMs
+                    linearMag = (magnitudeOf(values) - 9.8f).coerceAtLeast(0f)
+                }
+                recordHit(session.onAccelerometer(values, nowMs, hasLinearSensor))
+            }
+
+            override fun onGyroscope(values: FloatArray, nowMs: Long) {
+                if (nowMs - lastMeterAt.longValue >= 50) {
+                    lastMeterAt.longValue = nowMs
+                    twistMag = abs(values[1])
+                }
+                val result = session.onGyroscope(values, nowMs)
+                val summary = session.attemptSummary
+                if (summary != twistSummary) twistSummary = summary
+                recordHit(result)
+            }
         }
         val window = (context as? Activity)?.window
 
-        // Sensors + suppression flag live only while the activity is visible:
-        // ON_PAUSE/ON_STOP stops both (real gestures work again, no background
-        // sensor drain); ON_START/ON_RESUME re-arms practice when returning.
+        // Claiming the feed as override silences the live listener while
+        // practice is visible; ON_PAUSE/ON_STOP releases it, so real
+        // gestures work again with no background sensor drain.
         var listening = false
         fun startListening() {
             if (listening) return
             listening = true
-            Events.setPracticeActive(true)
-            sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
-                ?.also { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-            sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-                ?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-            sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-                ?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            feed.claimOverride(sink)
             window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 
         fun stopListening() {
             if (!listening) return
             listening = false
-            Events.setPracticeActive(false)
-            sensorManager.unregisterListener(listener)
+            feed.releaseOverride(sink)
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 

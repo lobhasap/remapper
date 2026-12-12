@@ -1,0 +1,211 @@
+package dev.lobha.remapper.service
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+
+/** Which motion gestures currently need sensors (mapped, or used by a custom sequence). */
+internal data class SensorNeeds(val chop: Boolean, val twist: Boolean, val flip: Boolean) {
+    companion object {
+        val ALL = SensorNeeds(chop = true, twist = true, flip = true)
+        val NONE = SensorNeeds(chop = false, twist = false, flip = false)
+    }
+}
+
+/** One sensor registration the feed applies. */
+internal data class SensorRegistration(
+    val sensorType: Int,
+    val delayUs: Int,
+    val maxReportLatencyUs: Int,
+)
+
+/**
+ * Pure registration policy: only the sensors the needed gestures can fire
+ * on are registered; anything mapped to Do nothing and unused by a
+ * sequence costs no sensor power. Flip-only runs the accelerometer slow
+ * and batched (plenty for a 1 s hold); everything else runs at game rate
+ * for low latency. Chop falls back to the raw accelerometer when no
+ * linear-acceleration sensor exists.
+ */
+internal fun sensorRegistrations(needed: SensorNeeds, hasLinearSensor: Boolean): List<SensorRegistration> {
+    val out = mutableListOf<SensorRegistration>()
+    val linear = needed.chop && hasLinearSensor
+    if (linear) {
+        out += SensorRegistration(Sensor.TYPE_LINEAR_ACCELERATION, SensorManager.SENSOR_DELAY_GAME, 0)
+    }
+    val accelNeeded = needed.flip || (needed.chop && !linear)
+    if (accelNeeded) {
+        val flipOnly = needed.flip && !needed.chop && !needed.twist
+        out += if (flipOnly) {
+            SensorRegistration(Sensor.TYPE_ACCELEROMETER, SensorManager.SENSOR_DELAY_NORMAL, 200_000)
+        } else {
+            SensorRegistration(Sensor.TYPE_ACCELEROMETER, SensorManager.SENSOR_DELAY_GAME, 0)
+        }
+    }
+    if (needed.twist) {
+        out += SensorRegistration(Sensor.TYPE_GYROSCOPE, SensorManager.SENSOR_DELAY_GAME, 0)
+    }
+    return out
+}
+
+/** Registration seam: the production adapter wraps SensorManager; tests fake it. */
+internal interface SensorRegistrar {
+    fun hasSensor(sensorType: Int): Boolean
+
+    /** Registers [listener] for [sensorType]; false when the sensor is absent. */
+    fun register(listener: SensorEventListener, sensorType: Int, delayUs: Int, maxReportLatencyUs: Int): Boolean
+
+    fun unregisterAll(listener: SensorEventListener)
+}
+
+/** Production [SensorRegistrar] over the system [SensorManager]. */
+internal class SensorManagerRegistrar(private val sensorManager: SensorManager) : SensorRegistrar {
+
+    override fun hasSensor(sensorType: Int): Boolean =
+        sensorManager.getDefaultSensor(sensorType) != null
+
+    override fun register(
+        listener: SensorEventListener,
+        sensorType: Int,
+        delayUs: Int,
+        maxReportLatencyUs: Int,
+    ): Boolean {
+        val sensor = sensorManager.getDefaultSensor(sensorType) ?: return false
+        return sensorManager.registerListener(listener, sensor, delayUs, maxReportLatencyUs)
+    }
+
+    override fun unregisterAll(listener: SensorEventListener) = sensorManager.unregisterListener(listener)
+}
+
+/**
+ * The one owner of sensor registration, suppression and sample forwarding.
+ *
+ * Two adapters feed through this seam: the live gesture listener (the
+ * primary sink) and the practice screen (the override sink). While an
+ * override is claimed it alone receives samples and the primary goes
+ * silent — the practice view owns detection while open, with no global
+ * flag for other modules to forget. While the primary is paused (battery
+ * or lock guard), no registration exists at all, and refreshes of the
+ * needed set respect the pause instead of re-registering sensors whose
+ * samples would only be dropped.
+ */
+internal class SensorFeed(private val registrar: SensorRegistrar) : SensorEventListener {
+
+    /** Where samples go: the recognizer-shaped surface both adapters share. */
+    interface Sink {
+        fun onLinearAcceleration(values: FloatArray, nowMs: Long)
+        fun onAccelerometer(values: FloatArray, nowMs: Long, hasLinearSensor: Boolean)
+        fun onGyroscope(values: FloatArray, nowMs: Long)
+    }
+
+    private var primarySink: Sink? = null
+    private var primaryNeeds = SensorNeeds.NONE
+    private var primaryPaused = false
+    private var overrideSink: Sink? = null
+    private var overrideNeeds = SensorNeeds.ALL
+    private var linearRegistered = false
+    private var registered = false
+
+    fun claimPrimary(sink: Sink, needs: SensorNeeds, paused: Boolean = false) {
+        primarySink = sink
+        primaryNeeds = needs
+        primaryPaused = paused
+        apply()
+    }
+
+    fun refreshPrimary(needs: SensorNeeds) {
+        primaryNeeds = needs
+        apply()
+    }
+
+    fun setPrimaryPaused(paused: Boolean) {
+        primaryPaused = paused
+        apply()
+    }
+
+    fun releasePrimary(sink: Sink) {
+        if (primarySink === sink) {
+            primarySink = null
+            apply()
+        }
+    }
+
+    fun claimOverride(sink: Sink, needs: SensorNeeds = SensorNeeds.ALL) {
+        overrideSink = sink
+        overrideNeeds = needs
+        apply()
+    }
+
+    fun releaseOverride(sink: Sink) {
+        if (overrideSink === sink) {
+            overrideSink = null
+            apply()
+        }
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        // Sensor timestamps (not delivery time): correct under batching.
+        dispatch(event.sensor.type, event.values, event.timestamp / 1_000_000)
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    /** Forwards one sample to the effective sink; internal so tests drive it without SensorEvent. */
+    internal fun dispatch(sensorType: Int, values: FloatArray, nowMs: Long) {
+        val sink = overrideSink ?: primarySink ?: return
+        if (overrideSink == null && primaryPaused) return
+        when (sensorType) {
+            Sensor.TYPE_LINEAR_ACCELERATION -> sink.onLinearAcceleration(values, nowMs)
+            Sensor.TYPE_ACCELEROMETER -> sink.onAccelerometer(values, nowMs, linearRegistered)
+            Sensor.TYPE_GYROSCOPE -> sink.onGyroscope(values, nowMs)
+        }
+    }
+
+    private fun apply() {
+        val sink = overrideSink ?: primarySink
+        val active = sink != null && (overrideSink != null || !primaryPaused)
+        if (!active) {
+            if (registered) registrar.unregisterAll(this)
+            registered = false
+            linearRegistered = false
+            return
+        }
+        val needs = if (overrideSink != null) overrideNeeds else primaryNeeds
+        registrar.unregisterAll(this)
+        linearRegistered = false
+        val hasLinear = registrar.hasSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+        for (registration in sensorRegistrations(needs, hasLinear)) {
+            val ok = registrar.register(
+                this,
+                registration.sensorType,
+                registration.delayUs,
+                registration.maxReportLatencyUs,
+            )
+            if (registration.sensorType == Sensor.TYPE_LINEAR_ACCELERATION) {
+                linearRegistered = ok
+            }
+        }
+        registered = true
+    }
+}
+
+/** The process-wide feed shared by the live adapter and the practice adapter. */
+internal object SensorFeeds {
+
+    @Volatile
+    private var sharedFeed: SensorFeed? = null
+
+    fun shared(context: Context): SensorFeed {
+        sharedFeed?.let { return it }
+        return synchronized(this) {
+            sharedFeed ?: SensorFeed(
+                SensorManagerRegistrar(
+                    context.applicationContext.getSystemService(SensorManager::class.java)
+                        ?: error("SensorManager unavailable"),
+                ),
+            ).also { sharedFeed = it }
+        }
+    }
+}

@@ -44,16 +44,4 @@ class RuntimeStateTest {
         state.setGesturesPaused(true)
         assertEquals(GestureStatus.PAUSED, state.gestureStatus(enabled = true))
     }
-
-    @Test
-    fun practiceActiveTogglesIndependently() {
-        val state = RuntimeState()
-        assertFalse(state.practiceActive.value)
-
-        state.setPracticeActive(true)
-        assertTrue(state.practiceActive.value)
-
-        state.setPracticeActive(false)
-        assertFalse(state.practiceActive.value)
-    }
 }

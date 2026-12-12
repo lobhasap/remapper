@@ -281,5 +281,5 @@ class FlipDetector {
     }
 }
 
-private fun magnitudeOf(values: FloatArray): Float =
+internal fun magnitudeOf(values: FloatArray): Float =
     sqrt(values[0] * values[0] + values[1] * values[1] + values[2] * values[2])

@@ -11,10 +11,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -32,13 +28,26 @@ import dev.lobha.remapper.gesture.GestureRecognizer
  * Foreground sensor listener for the Moto-style motion gestures. Runs separately from
  * the accessibility service so gestures work even if the key is left to Nothing OS.
  */
-class GestureService : Service(), SensorEventListener {
+class GestureService : Service() {
 
-    private lateinit var sensorManager: SensorManager
     private lateinit var config: Config
     private lateinit var runtime: TriggerRuntime
+    private lateinit var feed: SensorFeed
 
-    private var linearAcceleration: Sensor? = null
+    /** Live sink: forwards samples to the recognizer and fires what it detects. */
+    private val sink = object : SensorFeed.Sink {
+        override fun onLinearAcceleration(values: FloatArray, nowMs: Long) {
+            recognizer.onLinearAcceleration(values, nowMs)?.let { fire(it) }
+        }
+
+        override fun onAccelerometer(values: FloatArray, nowMs: Long, hasLinearSensor: Boolean) {
+            recognizer.onAccelerometer(values, nowMs, hasLinearSensor)?.let { fire(it) }
+        }
+
+        override fun onGyroscope(values: FloatArray, nowMs: Long) {
+            recognizer.onGyroscope(values, nowMs)?.let { fire(it) }
+        }
+    }
 
     /** null until the first battery read, so onCreate always applies the state. */
     private var batteryPaused: Boolean? = null
@@ -59,7 +68,9 @@ class GestureService : Service(), SensorEventListener {
         GestureRunState.setRunning(true)
         config = Config(this)
         runtime = TriggerRuntime.forGesture(this)
-        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        feed = SensorFeeds.shared(this)
+        feed.claimPrimary(sink, neededSensors())
+        applySensorConfig()
 
         createChannel()
         startForegroundInternal()
@@ -76,7 +87,7 @@ class GestureService : Service(), SensorEventListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        sensorManager.unregisterListener(this)
+        feed.releasePrimary(sink)
         if (receiverRegistered) {
             unregisterReceiver(batteryReceiver)
             receiverRegistered = false
@@ -87,73 +98,34 @@ class GestureService : Service(), SensorEventListener {
         super.onDestroy()
     }
 
-    override fun onSensorChanged(event: SensorEvent) {
-        if (batteryPaused == true) return
-        // The practice view owns detection while open; never fire actions here.
-        if (Events.practiceActive.value) return
-        // Sensor timestamps (not delivery time): correct under sensor batching.
-        val now = event.timestamp / 1_000_000
-        val trigger = when (event.sensor.type) {
-            Sensor.TYPE_LINEAR_ACCELERATION ->
-                recognizer.onLinearAcceleration(event.values, now)
-
-            Sensor.TYPE_ACCELEROMETER ->
-                recognizer.onAccelerometer(event.values, now, linearAcceleration != null)
-
-            Sensor.TYPE_GYROSCOPE ->
-                recognizer.onGyroscope(event.values, now)
-
-            else -> null
-        }
-        if (trigger != null) fire(trigger)
-    }
-
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-
-    private fun registerSensors() {
-        sensorManager.unregisterListener(this)
-        recognizer.chopSensitivity = config.chopSensitivity
-        recognizer.twistSensitivity = config.twistSensitivity
-        recognizer.reset()
-
-        // Register only the sensors the currently-mapped gestures (or custom
-        // sequences using them) can actually fire on. Anything mapped to
-        // "Do nothing" and unused by a sequence costs no sensor power.
+    // Register only the sensors the currently-mapped gestures (or custom
+    // sequences using them) can actually fire on. Anything mapped to
+    // "Do nothing" and unused by a sequence costs no sensor power.
+    private fun neededSensors(): SensorNeeds {
         val sequences = config.customSequences()
         fun needed(trigger: Trigger): Boolean =
             config.actionFor(trigger).type != ActionType.NONE ||
                 sequences.any { trigger in it.steps }
-        val chopNeeded = needed(Trigger.GESTURE_CHOP)
-        val twistNeeded = needed(Trigger.GESTURE_TWIST)
-        val flipNeeded = needed(Trigger.GESTURE_FLIP)
+        return SensorNeeds(
+            chop = needed(Trigger.GESTURE_CHOP),
+            twist = needed(Trigger.GESTURE_TWIST),
+            flip = needed(Trigger.GESTURE_FLIP),
+        )
+    }
 
-        linearAcceleration = if (chopNeeded) {
-            sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
-                ?.also { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-        } else {
-            null
-        }
+    private fun applySensorConfig() {
+        recognizer.chopSensitivity = config.chopSensitivity
+        recognizer.twistSensitivity = config.twistSensitivity
+        recognizer.reset()
+    }
 
-        val accelNeeded = flipNeeded || (chopNeeded && linearAcceleration == null)
-        if (accelNeeded) {
-            val accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            if (accel != null) {
-                val flipOnly = flipNeeded && !chopNeeded && !twistNeeded
-                if (flipOnly) {
-                    // Slow, batched accelerometer is plenty for a 1 s hold.
-                    sensorManager.registerListener(
-                        this, accel, SensorManager.SENSOR_DELAY_NORMAL, 200_000,
-                    )
-                } else {
-                    sensorManager.registerListener(this, accel, SensorManager.SENSOR_DELAY_GAME)
-                }
-            }
-        }
-
-        if (twistNeeded) {
-            sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-                ?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-        }
+    /** Re-applies sensitivities and the needed-sensor set after mappings changed. */
+    private fun applySensors() {
+        applySensorConfig()
+        // The feed owns the pause invariant: while paused this refresh
+        // registers nothing instead of draining sensors whose samples
+        // would only be dropped.
+        feed.refreshPrimary(neededSensors())
     }
 
     private fun registerBatteryReceiver() {
@@ -191,11 +163,7 @@ class GestureService : Service(), SensorEventListener {
         val paused = batteryPausedNow || lockedBlocked
         if (paused == batteryPaused) return
         batteryPaused = paused
-        if (paused) {
-            sensorManager.unregisterListener(this)
-        } else {
-            registerSensors()
-        }
+        feed.setPrimaryPaused(paused)
         Events.setGesturesPaused(paused)
         startForegroundInternal()
     }
@@ -278,7 +246,7 @@ class GestureService : Service(), SensorEventListener {
 
         /** Re-registers sensors after trigger mappings/sequences changed. */
         fun reregisterSensors() {
-            instance?.registerSensors()
+            instance?.applySensors()
         }
 
         fun start(context: Context) {
