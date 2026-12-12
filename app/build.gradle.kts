@@ -2,7 +2,8 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // Kotlin compiles via AGP 9's built-in Kotlin support; the compose
+    // compiler plugin (declared 2.3.21 in the root build) aligns KGP.
     id("org.jetbrains.kotlin.plugin.compose")
     id("androidx.baselineprofile")
 }
@@ -15,7 +16,7 @@ val hasGlyphSdk = glyphAar.exists()
 
 android {
     namespace = "dev.lobha.remapper"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "dev.lobha.remapper"
@@ -33,10 +34,13 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDirs(
-                "src/main/java",
-                if (hasGlyphSdk) "src/glyph/java" else "src/noglyph/java",
-            )
+            java.directories.clear()
+            java.directories += "src/main/java"
+            // Built-in Kotlin only honors the kotlin source set for Kotlin
+            // directories (no java/kotlin sync), so list all of them there.
+            kotlin.directories.clear()
+            kotlin.directories += "src/main/java"
+            kotlin.directories += if (hasGlyphSdk) "src/glyph/java" else "src/noglyph/java"
         }
     }
 

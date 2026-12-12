@@ -2,10 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Glyph SDK AAR declares minSdk 33; the rear panel only exists on newer Nothing OS anyway. -->
-    <uses-sdk
-        android:minSdkVersion="30"
-        tools:overrideLibrary="com.nothing.thirdparty" />
+    <!-- Glyph SDK AAR declares minSdk 33; the rear panel only exists on newer Nothing OS anyway.
+         AGP 9 forbids minSdkVersion here (it lives in build.gradle.kts); the
+         tag remains solely for the overrideLibrary allowance. -->
+    <uses-sdk tools:overrideLibrary="com.nothing.thirdparty" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
