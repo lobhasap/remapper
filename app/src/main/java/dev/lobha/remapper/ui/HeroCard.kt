@@ -1,41 +1,14 @@
 package dev.lobha.remapper.ui
 
-import android.Manifest
-import android.app.NotificationManager
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.compose.runtime.setValue
 import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,34 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ripple
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,43 +30,26 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import dev.lobha.remapper.ActionParams
-import dev.lobha.remapper.ActionSpec
-import dev.lobha.remapper.ActionType
-import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lobha.remapper.TriggerEvent
 import dev.lobha.remapper.service.GestureStatus
 import dev.lobha.remapper.service.gestureStatus
-import dev.lobha.remapper.Picker
-import dev.lobha.remapper.Trigger
-import dev.lobha.remapper.service.AccessibilityKeeper
-import dev.lobha.remapper.service.BatteryPolicy
-import dev.lobha.remapper.service.ForegroundPackage
-import dev.lobha.remapper.service.KeyAccessibilityService
-import dev.lobha.remapper.service.PaymentAppDetector
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /** 5-row dot-matrix glyph for one character (3 cols wide, m is 5). Unknown chars are blank. */
 internal fun dotGlyphFor(ch: Char): List<String> = when (ch) {
@@ -310,10 +245,12 @@ internal fun HeroCard(
     gesturesRunning: Boolean,
     gesturesPaused: Boolean,
     gesturesEnabled: Boolean,
-    latestEvent: TriggerEvent?,
-    recentTriggers: List<TriggerEvent> = emptyList(),
     scanCode: Int,
 ) {
+    // Collected here, not by the screen root, so a key event recomposes only
+    // this card instead of the whole screen.
+    val recentTriggers by Events.recentTriggers.collectAsStateWithLifecycle()
+    val latestEvent = recentTriggers.firstOrNull()
     val context = LocalContext.current
     val versionName = remember {
         runCatching {
@@ -332,21 +269,35 @@ internal fun HeroCard(
             .border(1.dp, hairlineBorder(), RoundedCornerShape(24.dp)),
     ) {
         // A faint blueprint grid behind the hero content, like graph
-        // paper on a technical drawing (both themes).
-        Canvas(Modifier.matchParentSize()) {
-            val step = 26.dp.toPx()
-            val gridColor = ink.copy(alpha = 0.05f)
-            var x = step
-            while (x < size.width) {
-                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                x += step
-            }
-            var y = step
-            while (y < size.height) {
-                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                y += step
-            }
-        }
+        // paper on a technical drawing (both themes). The path is built
+        // once per size in drawWithCache and replayed as a single draw,
+        // instead of re-running dozens of drawLine calls per recomposition.
+        Canvas(
+            Modifier
+                .matchParentSize()
+                .drawWithCache {
+                    val step = 26.dp.toPx()
+                    val strokeWidth = 1.dp.toPx()
+                    val gridPath = Path().apply {
+                        var x = step
+                        while (x < size.width) {
+                            moveTo(x, 0f)
+                            lineTo(x, size.height)
+                            x += step
+                        }
+                        var y = step
+                        while (y < size.height) {
+                            moveTo(0f, y)
+                            lineTo(size.width, y)
+                            y += step
+                        }
+                    }
+                    val gridColor = ink.copy(alpha = 0.05f)
+                    onDrawBehind {
+                        drawPath(gridPath, gridColor, style = Stroke(width = strokeWidth))
+                    }
+                },
+        ) {}
 
         // Brand mark in the empty top-right corner (T2: white bar, red presses).
         BrandMark(

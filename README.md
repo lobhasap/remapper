@@ -711,7 +711,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-224 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, and gesture practice sessions.
+229 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, and gesture practice sessions.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 
@@ -725,9 +725,10 @@ See [docs/RESEARCH.md](docs/RESEARCH.md): Button Mapper, Key Mapper, Essential K
 - The stock camera does not handle the Essential Key itself, so forcing the shutter requires the accessibility tap.
 - If **Capture the press** is off, Nothing OS also receives the key.
 - Gesture detection costs a little battery; sensors run at `SENSOR_DELAY_GAME` (~50 Hz).
+- The gesture listener holds no wakelock, by design (battery): with the screen off in deep sleep, some devices batch or delay motion samples, so chop/twist can respond a little late. Detection uses sensor timestamps, so delayed delivery does not distort the gesture windows.
 - The interface is portrait-only by design (`screenOrientation` lock on the main activity); rotating the phone does not change service behavior.
 - Nothing OS is not a documented target for third-party key filtering. If Nothing changes key handling, **Learn this key** is the first thing to try.
-- The rear Glyph Matrix uses Nothing's Glyph Matrix SDK (proprietary EULA, non-commercial use; the `.aar` in `app/libs` is Nothing's binary, not redistributable on its own). On devices without the panel it silently does nothing.
+- The rear Glyph Matrix uses Nothing's Glyph Matrix SDK (proprietary EULA, non-commercial use; the `.aar` in `app/libs` is Nothing's binary, not redistributable on its own). On devices without the panel it silently does nothing. The manifest carries the SDK's sample `NothingKey` value (`test`); on the Nothing Phone (3) this works in release builds without Glyph debug mode (device-verified), but a production key from Nothing's developer program would replace it if Nothing ever tightens enforcement.
 
 ## License
 

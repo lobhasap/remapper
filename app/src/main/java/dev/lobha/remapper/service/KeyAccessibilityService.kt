@@ -14,17 +14,13 @@ import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
-import dev.lobha.remapper.ActionParams
-import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.KeyInfo
 import dev.lobha.remapper.Trigger
-import dev.lobha.remapper.action.ActionRunner
 import dev.lobha.remapper.action.CameraKey
 import dev.lobha.remapper.action.CameraShutter
 import dev.lobha.remapper.action.GlobalAction
-import dev.lobha.remapper.action.Haptics
 import dev.lobha.remapper.action.KeyActions
 import dev.lobha.remapper.action.ScreenshotSaver
 import dev.lobha.remapper.action.discoverCameraPackages
@@ -181,7 +177,11 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             // Payment guard: a watched banking/UPI app is in front, so take this
             // service off the accessibility list before it can be flagged. The
             // gesture listener (or the tile/notification) puts it back afterwards.
-            if (PaymentGuard.shouldPause(config.settings(), pkg, packageName)) {
+            // Cheap single-key check first: window changes are frequent, and a
+            // full settings snapshot only matters when the guard is on.
+            if (config.paymentGuard &&
+                PaymentGuard.shouldPause(config.settings(), pkg, packageName)
+            ) {
                 Log.i(TAG, "payment app in front ($pkg); pausing key service")
                 AccessibilityKeeper.pause(this)
             }

@@ -113,4 +113,50 @@ class TriggerRuntimeTest {
         )
         assertTrue(recFail.published.isEmpty())
     }
+
+    // ------------------------------------------------- sequence-output guards
+
+    private fun guardedSettings(
+        batteryGuard: Boolean = false,
+        ignoreCameraWhenLocked: Boolean = false,
+    ) = Settings.defaults().copy(
+        batteryGuard = batteryGuard,
+        batteryGuardPercent = 20,
+        ignoreCameraWhenLocked = ignoreCameraWhenLocked,
+    )
+
+    private fun outputBlocked(
+        spec: ActionSpec,
+        settings: Settings = guardedSettings(),
+        locked: Boolean = false,
+        level: Int = 80,
+        saver: Boolean = false,
+    ) = TriggerRuntime.sequenceOutputBlocked(settings, spec, locked, level, saver)
+
+    @Test
+    fun noneOutputNeverRuns() {
+        assertTrue(outputBlocked(ActionSpec(ActionType.NONE)))
+    }
+
+    @Test
+    fun cameraOutputObeysLockGuardLikeNormalActions() {
+        val guarded = guardedSettings(ignoreCameraWhenLocked = true)
+        assertTrue(outputBlocked(ActionSpec(ActionType.CAMERA), guarded, locked = true))
+        assertFalse(outputBlocked(ActionSpec(ActionType.CAMERA), guarded, locked = false))
+        assertFalse(outputBlocked(ActionSpec(ActionType.CAMERA), guardedSettings(), locked = true))
+    }
+
+    @Test
+    fun nonCameraOutputPassesLockGuard() {
+        val guarded = guardedSettings(ignoreCameraWhenLocked = true)
+        assertFalse(outputBlocked(ActionSpec(ActionType.TORCH), guarded, locked = true))
+        assertFalse(outputBlocked(ActionSpec(ActionType.OPEN_APP), guarded, locked = true))
+    }
+
+    @Test
+    fun batteryGuardBlocksOutput() {
+        val guarded = guardedSettings(batteryGuard = true)
+        assertTrue(outputBlocked(ActionSpec(ActionType.TORCH), guarded, level = 10))
+        assertFalse(outputBlocked(ActionSpec(ActionType.TORCH), guarded, level = 80))
+    }
 }

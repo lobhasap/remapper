@@ -1,11 +1,13 @@
 package dev.lobha.remapper.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.Manifest
-import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings as AndroidSettings
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.lobha.remapper.Events
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -44,16 +46,12 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,7 +62,6 @@ import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.CustomSequence
-import dev.lobha.remapper.KeyInfo
 import dev.lobha.remapper.Picker
 import dev.lobha.remapper.RearTextStyle
 import dev.lobha.remapper.Settings
@@ -658,10 +655,20 @@ internal fun PaymentsSection(
 @Composable
 internal fun KeyTestSection(
     learning: Boolean,
-    lastKey: KeyInfo?,
-    lastTrigger: String,
     onStartLearning: () -> Unit,
+    onKeyLearned: (Int) -> Unit,
 ) {
+    // Collected here, not by the screen root, so key events recompose only
+    // this section instead of the whole screen.
+    val lastKey by Events.lastKey.collectAsStateWithLifecycle()
+    val lastTrigger by Events.lastTrigger.collectAsStateWithLifecycle()
+
+    // While learning, the service persists the captured key directly; mirror
+    // it live so the panel stops saying "Listening..." without a resume.
+    LaunchedEffect(lastKey) {
+        val k = lastKey
+        if (learning && k != null) onKeyLearned(k.scanCode)
+    }
 
     val key = lastKey
     SectionCard(

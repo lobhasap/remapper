@@ -39,10 +39,12 @@ fun discoverCameraPackages(packageManager: PackageManager): Set<String> {
         "com.google.android.GoogleCamera",
         "com.sec.android.app.camera",
     )
+    // Only dedicated camera intents: ACTION_IMAGE_CAPTURE also matches
+    // document scanners and note apps, where the Essential Key must stay a
+    // normal mapped press instead of becoming a shutter.
     listOf(
         MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA,
         MediaStore.INTENT_ACTION_VIDEO_CAMERA,
-        MediaStore.ACTION_IMAGE_CAPTURE,
     ).forEach { action ->
         packageManager.queryIntentActivities(Intent(action), 0).forEach {
             found += it.activityInfo.packageName

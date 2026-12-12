@@ -125,19 +125,35 @@ internal class TriggerRuntime(
          * step's own action has already run (dispatcher order).
          */
         private fun runSequenceOutput(context: Context, actions: KeyActions?, spec: ActionSpec) {
-            if (spec.type == ActionType.NONE) return
             val settings = Config(context).settings()
             val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
-            if (LockGuard.blocksAction(settings, spec.type, locked)) {
-                Log.i(TAG, "sequence output blocked by lock guard: ${spec.type}")
-                return
-            }
-            if (BatteryPolicy.paused(settings, BatteryStatus.levelPercent(context), BatteryStatus.saverOn(context))) {
-                Log.i(TAG, "sequence output blocked by battery guard: ${spec.type}")
+            val blocked = sequenceOutputBlocked(
+                settings, spec, locked,
+                BatteryStatus.levelPercent(context),
+                BatteryStatus.saverOn(context),
+            )
+            if (blocked) {
+                Log.i(TAG, "sequence output blocked by guard: ${spec.type}")
                 return
             }
             ActionRunner.run(context, actions, spec)
         }
+
+        /**
+         * Pure guard decision for a sequence output: the same none-action,
+         * lock-camera and battery guards a normal trigger action faces
+         * (item 4 parity), extracted so the parity itself is unit-tested.
+         */
+        internal fun sequenceOutputBlocked(
+            settings: Settings,
+            spec: ActionSpec,
+            locked: Boolean,
+            levelPercent: Int,
+            saverOn: Boolean,
+        ): Boolean =
+            spec.type == ActionType.NONE ||
+                LockGuard.blocksAction(settings, spec.type, locked) ||
+                BatteryPolicy.paused(settings, levelPercent, saverOn)
 
         private fun readEnvironment(
             context: Context,

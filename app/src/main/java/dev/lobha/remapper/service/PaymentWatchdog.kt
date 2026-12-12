@@ -3,8 +3,6 @@ package dev.lobha.remapper.service
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
-import dev.lobha.remapper.Config
 
 /**
  * The payment-resume watchdog, extracted from GestureService: it polls usage

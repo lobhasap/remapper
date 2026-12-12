@@ -60,7 +60,11 @@ internal class RearPanelPlayer(
                 return
             }
             try {
-                panel.showFrame(frames[frameIndex % frames.size])
+                // Clamp at the final frame: patterns complete within the
+                // show window and then hold their end state instead of
+                // restarting partway through (frame ticks continue so the
+                // gate is still re-checked every frame).
+                panel.showFrame(frames[minOf(frameIndex, frames.size - 1)])
                 frameIndex++
             } catch (t: Throwable) {
                 log("frame failed: ${t.message}")

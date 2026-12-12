@@ -1,11 +1,9 @@
 package dev.lobha.remapper.ui
 
 import dev.lobha.remapper.ActionSpec
-import dev.lobha.remapper.Config
 import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
-import dev.lobha.remapper.service.BatteryPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

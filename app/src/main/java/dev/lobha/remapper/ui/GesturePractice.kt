@@ -1,5 +1,7 @@
 package dev.lobha.remapper.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.app.Activity
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -29,14 +31,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -66,7 +66,6 @@ import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.gesture.GestureRecognizer
 import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.sqrt
 
 /**

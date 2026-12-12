@@ -131,6 +131,27 @@ class RearPanelPlayerTest {
     }
 
     @Test
+    fun finalFrameIsHeldInsteadOfRestarting() {
+        val panel = FakePanel()
+        val scheduler = FakeScheduler()
+        val player = player(panel, scheduler, { gate() })
+
+        player.show(frames, RearPlayMode.AUTOMATIC)
+        panel.fireConnected()
+        scheduler.runNext()
+        // Keep the frame tick ahead of the close tick (the fake scheduler
+        // is FIFO, not timed) and advance well past the pattern's end.
+        repeat(5) {
+            scheduler.queue.reverse()
+            scheduler.runNext()
+        }
+        assertEquals(
+            listOf(frames[0], frames[1], frames[2], frames[2], frames[2], frames[2], frames[2]),
+            panel.shown,
+        )
+    }
+
+    @Test
     fun scheduleBlockMidPlaybackClears() {
         val panel = FakePanel()
         val scheduler = FakeScheduler()

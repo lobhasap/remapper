@@ -18,7 +18,6 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -27,8 +26,6 @@ import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.MainActivity
 import dev.lobha.remapper.Trigger
-import dev.lobha.remapper.action.ActionRunner
-import dev.lobha.remapper.action.Haptics
 import dev.lobha.remapper.gesture.GestureRecognizer
 
 /**
