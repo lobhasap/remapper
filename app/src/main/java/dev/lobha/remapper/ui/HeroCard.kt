@@ -42,11 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.lobha.remapper.Events
+import dev.lobha.remapper.service.AppRuntime
+import dev.lobha.remapper.service.GestureStatus
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lobha.remapper.TriggerEvent
-import dev.lobha.remapper.service.GestureStatus
-import dev.lobha.remapper.service.gestureStatus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -242,14 +241,12 @@ internal fun tickerRows(
 @Composable
 internal fun HeroCard(
     accessibilityOn: Boolean,
-    gesturesRunning: Boolean,
-    gesturesPaused: Boolean,
-    gesturesEnabled: Boolean,
+    gestureStatus: GestureStatus,
     scanCode: Int,
 ) {
     // Collected here, not by the screen root, so a key event recomposes only
     // this card instead of the whole screen.
-    val recentTriggers by Events.recentTriggers.collectAsStateWithLifecycle()
+    val recentTriggers by AppRuntime.instance.recentTriggers.collectAsStateWithLifecycle()
     val latestEvent = recentTriggers.firstOrNull()
     val context = LocalContext.current
     val versionName = remember {
@@ -365,8 +362,8 @@ internal fun HeroCard(
                 )
                 StatusPill(
                     label = "Motion gestures",
-                    on = gesturesRunning && !gesturesPaused,
-                    state = when (gestureStatus(gesturesRunning, gesturesPaused, gesturesEnabled)) {
+                    on = gestureStatus == GestureStatus.LISTENING,
+                    state = when (gestureStatus) {
                         GestureStatus.PAUSED -> "Paused"
                         GestureStatus.LISTENING -> "Listening"
                         GestureStatus.STARTING -> "Starting"

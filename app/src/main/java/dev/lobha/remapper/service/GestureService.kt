@@ -19,7 +19,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
-import dev.lobha.remapper.Events
 import dev.lobha.remapper.MainActivity
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.gesture.GestureRecognizer
@@ -65,7 +64,7 @@ class GestureService : Service() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        GestureRunState.setRunning(true)
+        AppRuntime.instance.setGesturesRunning(true)
         config = Config(this)
         runtime = TriggerRuntime.forGesture(this)
         feed = SensorFeeds.shared(this)
@@ -93,8 +92,8 @@ class GestureService : Service() {
             receiverRegistered = false
         }
         instance = null
-        Events.setGesturesPaused(false)
-        GestureRunState.setRunning(false)
+        AppRuntime.instance.setGesturesPaused(false)
+        AppRuntime.instance.setGesturesRunning(false)
         super.onDestroy()
     }
 
@@ -164,7 +163,7 @@ class GestureService : Service() {
         if (paused == batteryPaused) return
         batteryPaused = paused
         feed.setPrimaryPaused(paused)
-        Events.setGesturesPaused(paused)
+        AppRuntime.instance.setGesturesPaused(paused)
         startForegroundInternal()
     }
 

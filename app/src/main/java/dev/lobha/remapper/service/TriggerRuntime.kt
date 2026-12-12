@@ -6,7 +6,6 @@ import android.util.Log
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
-import dev.lobha.remapper.Events
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.TriggerIdentity
@@ -111,7 +110,7 @@ internal class TriggerRuntime(
             context: Context,
             sequenceActions: () -> KeyActions?,
         ): (TriggerIdentity, PublishContext) -> Unit = { identity, publishContext ->
-            Events.publishTrigger(identity)
+            AppRuntime.instance.publishTrigger(identity)
             BackMatrixDisplay.onTrigger(context, identity, publishContext)
             CustomSequenceEngine.onTrigger(context, identity, publishContext) { spec ->
                 runSequenceOutput(context, sequenceActions(), spec, publishContext)

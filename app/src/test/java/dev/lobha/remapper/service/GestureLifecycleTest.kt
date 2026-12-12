@@ -25,12 +25,12 @@ class GestureLifecycleTest {
 
     @Test
     fun runStateIsPublishedForLifecycleAndUi() {
-        GestureRunState.setRunning(true)
-        assertTrue(GestureRunState.running.value)
-        assertEquals(GestureStep.NONE, gestureStep(enabled = true, running = GestureRunState.running.value))
+        AppRuntime.instance.setGesturesRunning(true)
+        assertTrue(AppRuntime.instance.gesturesRunning.value)
+        assertEquals(GestureStep.NONE, gestureStep(enabled = true, running = AppRuntime.instance.gesturesRunning.value))
 
-        GestureRunState.setRunning(false)
-        assertFalse(GestureRunState.running.value)
-        assertEquals(GestureStep.START, gestureStep(enabled = true, running = GestureRunState.running.value))
+        AppRuntime.instance.setGesturesRunning(false)
+        assertFalse(AppRuntime.instance.gesturesRunning.value)
+        assertEquals(GestureStep.START, gestureStep(enabled = true, running = AppRuntime.instance.gesturesRunning.value))
     }
 }

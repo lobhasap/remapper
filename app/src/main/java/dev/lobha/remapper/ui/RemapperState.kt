@@ -69,6 +69,14 @@ class RemapperState(
     private val _settings = MutableStateFlow(store.load())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
+    private val _gesturesEnabled = MutableStateFlow(_settings.value.gesturesEnabled)
+    val gesturesEnabled: StateFlow<Boolean> = _gesturesEnabled.asStateFlow()
+
+    private fun setSettings(next: Settings) {
+        _settings.value = next
+        _gesturesEnabled.value = next.gesturesEnabled
+    }
+
     private val _actions = MutableStateFlow(Trigger.entries.associateWith(store::actionFor))
     val actions: StateFlow<Map<Trigger, ActionSpec>> = _actions.asStateFlow()
 
@@ -87,8 +95,6 @@ class RemapperState(
     private val _capabilities = MutableStateFlow(capabilitiesReader())
     val capabilities: StateFlow<AndroidCapabilities> = _capabilities.asStateFlow()
 
-    val gesturesRunning: StateFlow<Boolean> = gestures.running
-
     /**
      * Re-reads everything that can change while the app is in the background
      * (settings, scan code, accessibility state, Android capabilities) and
@@ -96,7 +102,7 @@ class RemapperState(
      * one refresh seam: lifecycle resume and the payments toggle both call it.
      */
     fun refresh() {
-        _settings.value = store.load()
+        setSettings(store.load())
         _scanCode.value = store.scanCode()
         _learning.value = store.learning
         _accessibilityOn.value = accessibilityEnabled()
@@ -246,7 +252,7 @@ class RemapperState(
 
     private fun update(persist: Boolean = true, change: (Settings) -> Settings) {
         val next = change(_settings.value).normalized()
-        _settings.value = next
+        setSettings(next)
         if (persist) store.save(next)
     }
 

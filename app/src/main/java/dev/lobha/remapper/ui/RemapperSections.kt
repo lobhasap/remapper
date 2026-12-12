@@ -7,7 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.lobha.remapper.Events
+import dev.lobha.remapper.service.AppRuntime
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -68,7 +68,6 @@ import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.GestureStatus
-import dev.lobha.remapper.service.gestureStatus
 import kotlin.math.roundToInt
 import java.util.UUID
 
@@ -160,8 +159,7 @@ internal fun shouldRequestNotificationPermission(
 
 @Composable
 internal fun MotionGesturesSection(
-    gesturesRunning: Boolean,
-    gesturesPaused: Boolean,
+    gestureStatus: GestureStatus,
     settings: Settings,
     setGesturesEnabled: (Boolean) -> Unit,
     setChopSensitivity: (Float) -> Unit,
@@ -179,12 +177,12 @@ internal fun MotionGesturesSection(
     SectionCard(
         index = "02",
         title = "Motion gestures",
-        meta = gestureStatus(gesturesRunning, gesturesPaused, settings.gesturesEnabled).name,
+        meta = gestureStatus.name,
         subtitle = "Moto-style, straight from the sensors",
     ) {
         SwitchRow(
             title = "Gesture listener",
-            subtitle = when (gestureStatus(gesturesRunning, gesturesPaused, settings.gesturesEnabled)) {
+            subtitle = when (gestureStatus) {
                 GestureStatus.PAUSED -> "Paused to save battery"
                 GestureStatus.LISTENING -> "Listening for chop, twist and flip"
                 GestureStatus.STARTING -> "Starting..."
@@ -660,8 +658,8 @@ internal fun KeyTestSection(
 ) {
     // Collected here, not by the screen root, so key events recompose only
     // this section instead of the whole screen.
-    val lastKey by Events.lastKey.collectAsStateWithLifecycle()
-    val lastTrigger by Events.lastTrigger.collectAsStateWithLifecycle()
+    val lastKey by AppRuntime.instance.lastKey.collectAsStateWithLifecycle()
+    val lastTrigger by AppRuntime.instance.lastTrigger.collectAsStateWithLifecycle()
 
     // While learning, the service persists the captured key directly; mirror
     // it live so the panel stops saying "Listening..." without a resume.

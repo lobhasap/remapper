@@ -15,7 +15,6 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import dev.lobha.remapper.Config
-import dev.lobha.remapper.Events
 import dev.lobha.remapper.KeyInfo
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.action.CameraKey
@@ -79,7 +78,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     override fun onKeyEvent(event: KeyEvent): Boolean {
 
         if (event.scanCode == config.scanCode || config.learning) {
-            Events.publishKey(
+            AppRuntime.instance.publishKey(
                 KeyInfo(
                     scanCode = event.scanCode,
                     keyCode = event.keyCode,

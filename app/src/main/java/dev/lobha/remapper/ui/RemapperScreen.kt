@@ -30,7 +30,10 @@ import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
-import dev.lobha.remapper.Events
+import dev.lobha.remapper.service.AppRuntime
+import dev.lobha.remapper.service.GestureStatus
+import dev.lobha.remapper.service.gestureStatus
+import kotlinx.coroutines.flow.combine
 import dev.lobha.remapper.Picker
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
@@ -62,12 +65,17 @@ fun RemapperScreen() {
     val actions by state.actions.collectAsStateWithLifecycle()
     val sequences by state.sequences.collectAsStateWithLifecycle()
     val accessibilityOn by state.accessibilityOn.collectAsStateWithLifecycle()
-    val gesturesRunning by state.gesturesRunning.collectAsStateWithLifecycle()
-    val gesturesPaused by Events.gesturesPaused.collectAsStateWithLifecycle()
     val learning by state.learning.collectAsStateWithLifecycle()
     val scanCode by state.scanCode.collectAsStateWithLifecycle()
-    // Events.lastKey / lastTrigger / recentTriggers are collected inside
+    // RuntimeState lastKey/lastTrigger/recentTriggers are collected inside
     // HeroCard and KeyTestSection, so key events don't recompose the root.
+    // Gesture status derives in one place from running/paused/enabled.
+    val gestureStatus by combine(
+        AppRuntime.instance.gesturesRunning,
+        AppRuntime.instance.gesturesPaused,
+        state.gesturesEnabled,
+    ) { running, paused, enabled -> gestureStatus(running, paused, enabled) }
+        .collectAsStateWithLifecycle(initialValue = GestureStatus.OFF)
 
     val capabilities by state.capabilities.collectAsStateWithLifecycle()
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
@@ -119,9 +127,7 @@ fun RemapperScreen() {
         ) {
             HeroCard(
                 accessibilityOn = accessibilityOn,
-                gesturesRunning = gesturesRunning,
-                gesturesPaused = gesturesPaused,
-                gesturesEnabled = settings.gesturesEnabled,
+                gestureStatus = gestureStatus,
                 scanCode = scanCode,
             )
 
@@ -137,8 +143,7 @@ fun RemapperScreen() {
                 onTriggerClick = { pendingTrigger = it },
             )
             MotionGesturesSection(
-                gesturesRunning = gesturesRunning,
-                gesturesPaused = gesturesPaused,
+                gestureStatus = gestureStatus,
                 settings = settings,
                 setGesturesEnabled = state::setGesturesEnabled,
                 setChopSensitivity = state::setChopSensitivity,

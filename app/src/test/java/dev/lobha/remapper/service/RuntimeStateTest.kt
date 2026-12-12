@@ -1,5 +1,6 @@
 package dev.lobha.remapper.service
 
+import dev.lobha.remapper.KeyInfo
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.TriggerIdentity
 import org.junit.Assert.assertEquals
@@ -43,5 +44,35 @@ class RuntimeStateTest {
 
         state.setGesturesPaused(true)
         assertEquals(GestureStatus.PAUSED, state.gestureStatus(enabled = true))
+    }
+
+    @Test
+    fun keyEventIsPublished() {
+        val state = RuntimeState()
+        val info = KeyInfo(scanCode = 250, keyCode = 0, deviceId = 2, action = 0, at = 1234L)
+        state.publishKey(info)
+        assertEquals(info, state.lastKey.value)
+    }
+
+    @Test
+    fun gesturesPausedIsPublished() {
+        val state = RuntimeState()
+        state.setGesturesPaused(true)
+        assertTrue(state.gesturesPaused.value)
+
+        state.setGesturesPaused(false)
+        assertFalse(state.gesturesPaused.value)
+    }
+
+    @Test
+    fun cameraShutterIdentityPublishesItsLabel() {
+        val state = RuntimeState()
+        state.publishTrigger(TriggerIdentity.CameraShutter)
+
+        assertEquals("Camera shutter", state.lastTrigger.value)
+        assertEquals(
+            TriggerIdentity.CameraShutter,
+            state.recentTriggers.value.first().identity,
+        )
     }
 }

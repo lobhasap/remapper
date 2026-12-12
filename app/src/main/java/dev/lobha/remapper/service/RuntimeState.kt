@@ -21,11 +21,11 @@ internal fun gestureStatus(running: Boolean, paused: Boolean, enabled: Boolean):
 
 /**
  * The one owner of live runtime state: recent triggers, last key, gesture
- * paused/running. Previously split across the Events bus and GestureRunState
- * with status recombined at every UI call site; now one module holds the
- * flows and derives gesture status from them. The process-wide instance is
- * [AppRuntime.instance]; tests construct their own instances (the second
- * adapter that makes this seam real).
+ * paused/running. The process-wide instance is [AppRuntime.instance];
+ * services publish through it and the UI collects it (directly, or the
+ * derived gesture-status flow the screen combines from it); tests
+ * construct their own instances (the second adapter that makes this seam
+ * real).
  */
 internal class RuntimeState {
 
