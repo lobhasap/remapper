@@ -35,7 +35,7 @@ internal data class TriggerEnvironment(
  */
 internal class TriggerRuntime(
     private val environment: (Trigger) -> TriggerEnvironment,
-    private val publish: (TriggerIdentity) -> Unit,
+    private val publish: (TriggerIdentity, PublishContext) -> Unit,
     private val tickHaptics: (Int) -> Unit,
     private val runAction: (ActionSpec) -> Unit,
     private val tapShutter: () -> Boolean,
@@ -110,11 +110,11 @@ internal class TriggerRuntime(
         private fun publishComposite(
             context: Context,
             sequenceActions: () -> KeyActions?,
-        ): (TriggerIdentity) -> Unit = { identity ->
+        ): (TriggerIdentity, PublishContext) -> Unit = { identity, publishContext ->
             Events.publishTrigger(identity)
             BackMatrixDisplay.onTrigger(context, identity)
             CustomSequenceEngine.onTrigger(context, identity) { spec ->
-                runSequenceOutput(context, sequenceActions(), spec)
+                runSequenceOutput(context, sequenceActions(), spec, publishContext)
             }
         }
 
@@ -124,13 +124,18 @@ internal class TriggerRuntime(
          * the battery guard. Called at publish time, i.e. after the final
          * step's own action has already run (dispatcher order).
          */
-        private fun runSequenceOutput(context: Context, actions: KeyActions?, spec: ActionSpec) {
-            val settings = Config(context).settings()
-            val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
+        private fun runSequenceOutput(
+            context: Context,
+            actions: KeyActions?,
+            spec: ActionSpec,
+            publishContext: PublishContext,
+        ) {
+            // Same per-event snapshot as the dispatch itself: no fresh
+            // settings/battery/keyguard reads at publish time.
             val blocked = sequenceOutputBlocked(
-                settings, spec, locked,
-                BatteryStatus.levelPercent(context),
-                BatteryStatus.saverOn(context),
+                publishContext.settings, spec, publishContext.locked,
+                publishContext.levelPercent,
+                publishContext.saverOn,
             )
             if (blocked) {
                 Log.i(TAG, "sequence output blocked by guard: ${spec.type}")

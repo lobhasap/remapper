@@ -21,7 +21,7 @@ class TriggerRuntimeTest {
             tapShutter: () -> Boolean = { false },
         ) = TriggerRuntime(
             environment = env,
-            publish = { identity ->
+            publish = { identity, _ ->
                 published += identity
                 events += "publish"
             },

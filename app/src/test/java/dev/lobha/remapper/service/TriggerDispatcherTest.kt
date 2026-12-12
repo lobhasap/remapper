@@ -22,7 +22,7 @@ class TriggerDispatcherTest {
         var shutterHandled = true
 
         fun dispatcher() = TriggerDispatcher(
-            publish = { published += it },
+            publish = { identity, _ -> published += identity },
             tickHaptics = { haptics += it },
             runAction = { ran += it },
             tapShutter = {
@@ -89,8 +89,12 @@ class TriggerDispatcherTest {
     fun happyPathTicksRunsThenPublishesInOrder() {
         val r = Recorder()
         val order = mutableListOf<String>()
+        var publishContext: PublishContext? = null
         val d = TriggerDispatcher(
-            publish = { order += "publish:${it.label}" },
+            publish = { identity, ctx ->
+                publishContext = ctx
+                order += "publish:${identity.label}"
+            },
             tickHaptics = { order += "tick:$it" },
             runAction = { order += "run:${it.type}" },
             tapShutter = { true },
@@ -103,6 +107,12 @@ class TriggerDispatcherTest {
             ),
         )
         assertEquals(listOf("tick:3", "run:TORCH", "publish:Chop chop"), order)
+        // Publish consumers (sequence outputs) reuse this same per-event
+        // snapshot instead of re-reading settings/battery at publish time.
+        assertEquals(
+            PublishContext(settings(hapticStrength = 3), locked = false, levelPercent = 80, saverOn = false),
+            publishContext,
+        )
     }
 
     @Test

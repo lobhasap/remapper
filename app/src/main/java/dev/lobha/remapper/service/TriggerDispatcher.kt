@@ -10,6 +10,18 @@ import dev.lobha.remapper.TriggerIdentity
 enum class TriggerInput { KEY, GESTURE }
 
 /**
+ * The dispatch's own per-event snapshot, handed to publish consumers so
+ * downstream work (custom-sequence outputs) reuses the one settings/battery
+ * read of this event instead of re-reading them at publish time.
+ */
+internal data class PublishContext(
+    val settings: Settings,
+    val locked: Boolean,
+    val levelPercent: Int,
+    val saverOn: Boolean,
+)
+
+/**
  * The one place a fired trigger becomes an action. Both input adapters (the
  * Essential Key accessibility service and the motion-gesture foreground
  * service) feed this module a trigger, a settings snapshot and live
@@ -18,8 +30,8 @@ enum class TriggerInput { KEY, GESTURE }
  * the adapters; side effects arrive as constructor lambdas so the whole
  * composition is JVM-testable.
  */
-class TriggerDispatcher(
-    private val publish: (TriggerIdentity) -> Unit,
+internal class TriggerDispatcher(
+    private val publish: (TriggerIdentity, PublishContext) -> Unit,
     private val tickHaptics: (Int) -> Unit,
     private val runAction: (ActionSpec) -> Unit,
     private val tapShutter: () -> Boolean,
@@ -77,7 +89,10 @@ class TriggerDispatcher(
         )
         tickHaptics(settings.hapticStrength)
         runAction(spec)
-        publish(TriggerIdentity.Fired(trigger))
+        publish(
+            TriggerIdentity.Fired(trigger),
+            PublishContext(settings, locked, levelPercent, saverOn),
+        )
         return true
     }
 
@@ -100,7 +115,15 @@ class TriggerDispatcher(
         if (downRepeatZero) {
             val handled = tapShutter()
             log("camera shutter handled=$handled")
-            if (handled) publish(TriggerIdentity.CameraShutter)
+            // Shutter publications are display-only (the sequence engine
+            // ignores non-Fired identities), so battery signals are inert
+            // defaults here; settings/locked are the live ones.
+            if (handled) {
+                publish(
+                    TriggerIdentity.CameraShutter,
+                    PublishContext(settings, locked, levelPercent = 100, saverOn = false),
+                )
+            }
         }
         return true
     }
