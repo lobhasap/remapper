@@ -1,5 +1,6 @@
 package dev.lobha.remapper.gesture
 
+import dev.lobha.remapper.Config
 import dev.lobha.remapper.Trigger
 import kotlin.math.abs
 
@@ -23,13 +24,13 @@ class GestureRecognizer {
     var chopSensitivity: Float
         get() = chop.sensitivity
         set(value) {
-            chop.sensitivity = value.coerceIn(MIN_SENSITIVITY, MAX_SENSITIVITY)
+            chop.sensitivity = value.coerceIn(Config.SENSITIVITY_MIN, Config.SENSITIVITY_MAX)
         }
 
     var twistSensitivity: Float
         get() = twist.sensitivity
         set(value) {
-            twist.sensitivity = value.coerceIn(MIN_SENSITIVITY, MAX_SENSITIVITY)
+            twist.sensitivity = value.coerceIn(Config.SENSITIVITY_MIN, Config.SENSITIVITY_MAX)
         }
 
     fun onLinearAcceleration(values: FloatArray, now: Long): Trigger? {
@@ -68,12 +69,18 @@ class GestureRecognizer {
         lastGestureAt = now
         chop.reset()
         twist.reset()
+        flip.reset()
         return trigger
     }
 
+    /** Clears every detector; call when sensors are (re)registered. */
+    fun reset() {
+        chop.reset()
+        twist.reset()
+        flip.reset()
+    }
+
     private companion object {
-        const val MIN_SENSITIVITY = 0.4f
-        const val MAX_SENSITIVITY = 2.5f
         const val ROTATION_GATE = 4.0f
         const val ROTATION_HOLD_MS = 220L
         const val ARBITRATION_MS = 1000L

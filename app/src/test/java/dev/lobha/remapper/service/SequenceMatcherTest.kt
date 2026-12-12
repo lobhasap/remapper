@@ -55,6 +55,18 @@ class SequenceMatcherTest {
     }
 
     @Test
+    fun repeatedPrefixFallsBackKmpStyle() {
+        val matcher = SequenceMatcher()
+        val s = seq(listOf(Trigger.GESTURE_CHOP, Trigger.GESTURE_CHOP, Trigger.GESTURE_TWIST))
+        matcher.feed(Trigger.GESTURE_CHOP, 0, listOf(s))
+        matcher.feed(Trigger.GESTURE_CHOP, 100, listOf(s))
+        // Third chop is a mismatch for step 3, but KMP fallback keeps the
+        // two-chop prefix alive instead of resetting.
+        assertTrue(matcher.feed(Trigger.GESTURE_CHOP, 200, listOf(s)).isEmpty())
+        assertEquals(listOf(s), matcher.feed(Trigger.GESTURE_TWIST, 300, listOf(s)))
+    }
+
+    @Test
     fun repeatedStepSequencesFireNonOverlapping() {
         val matcher = SequenceMatcher()
         val s = seq(listOf(Trigger.GESTURE_CHOP, Trigger.GESTURE_CHOP))

@@ -20,6 +20,7 @@ class PaymentTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        AccessibilityKeeper.reconcile(this)
         refresh()
     }
 

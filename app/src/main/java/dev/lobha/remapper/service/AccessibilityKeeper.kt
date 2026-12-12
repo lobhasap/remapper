@@ -76,6 +76,11 @@ object AccessibilityKeeper {
         guardian(context).noteServiceEnabled()
     }
 
+    /** Restarts watchdog + notification when a payment pause outlived the process. */
+    fun reconcile(context: Context) {
+        guardian(context).reconcilePausedState()
+    }
+
     @Volatile
     private var guardianInstance: AccessibilityGuardian? = null
 
@@ -100,6 +105,7 @@ object AccessibilityKeeper {
                 },
                 foreground = { ForegroundPackage.current(app) },
                 foregroundSince = { since -> ForegroundPackage.currentSince(app, since) },
+                hasForegroundAccess = { ForegroundPackage.hasUsageAccess(app) },
                 config = { Config(app) },
                 ownPackage = { app.packageName },
                 log = { Log.i(TAG, it) },

@@ -69,18 +69,27 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
                             val callbacks = pendingCallbacks.toList()
                             pendingCallbacks.clear()
                             callbacks.forEach { it() }
+                        } else {
+                            // Dead manager: allow the next connect() to init again.
+                            manager = null
+                            pendingCallbacks.clear()
                         }
                     } catch (t: Throwable) {
                         connected = false
+                        manager = null
+                        pendingCallbacks.clear()
                         Log.w(GLYPH_TAG, "rear matrix register failed", t)
                     }
                 }
 
                 override fun onServiceDisconnected(name: ComponentName?) {
                     connected = false
+                    manager = null
+                    pendingCallbacks.clear()
                 }
             })
         } catch (t: Throwable) {
+            manager = null
             Log.w(GLYPH_TAG, "rear matrix unavailable", t)
             pendingCallbacks.clear()
         }

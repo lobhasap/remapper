@@ -34,6 +34,9 @@ interface GestureControl {
     fun sync(enabled: Boolean)
 
     fun updateSensitivity(chop: Float, twist: Float)
+
+    /** Re-evaluates the battery guard in the running listener (settings changed in UI). */
+    fun refreshGestureGuard()
 }
 
 /**
@@ -52,7 +55,10 @@ class RemapperState(
             dndAccess = false,
             canWriteSettings = false,
             usageAccess = false,
-            packages = PackageStates(space = false, recorder = false),
+            packages = PackageStates(
+                space = PackageState.NOT_INSTALLED,
+                recorder = PackageState.NOT_INSTALLED,
+            ),
         )
     },
     private val togglePaymentsPort: () -> Boolean = { false },
@@ -117,11 +123,20 @@ class RemapperState(
     fun setIgnoreCameraWhenLocked(value: Boolean) =
         update { it.copy(ignoreCameraWhenLocked = value) }
 
-    fun setBatteryGuard(value: Boolean) = update { it.copy(batteryGuard = value) }
+    fun setBatteryGuard(value: Boolean) {
+        update { it.copy(batteryGuard = value) }
+        gestures.refreshGestureGuard()
+    }
 
-    fun setBatteryGuardPercent(value: Int) = update { it.copy(batteryGuardPercent = value) }
+    fun setBatteryGuardPercent(value: Int) {
+        // Transient while dragging; persistSliders() writes + refreshes on release.
+        update(persist = false) { it.copy(batteryGuardPercent = value) }
+    }
 
-    fun setBatteryGuardSaver(value: Boolean) = update { it.copy(batteryGuardSaver = value) }
+    fun setBatteryGuardSaver(value: Boolean) {
+        update { it.copy(batteryGuardSaver = value) }
+        gestures.refreshGestureGuard()
+    }
 
     fun setKeepAccessibility(value: Boolean) = update { it.copy(keepAccessibility = value) }
 
@@ -176,12 +191,12 @@ class RemapperState(
         update { it.copy(hapticStrength = value) }
 
     fun setChopSensitivity(value: Float) {
-        update { it.copy(chopSensitivity = value) }
+        update(persist = false) { it.copy(chopSensitivity = value) }
         gestures.updateSensitivity(value, _settings.value.twistSensitivity)
     }
 
     fun setTwistSensitivity(value: Float) {
-        update { it.copy(twistSensitivity = value) }
+        update(persist = false) { it.copy(twistSensitivity = value) }
         gestures.updateSensitivity(_settings.value.chopSensitivity, value)
     }
 
@@ -218,9 +233,25 @@ class RemapperState(
         _learning.value = true
     }
 
-    private fun update(change: (Settings) -> Settings) {
+    /** Service learned a key while the panel was open: reflect it immediately. */
+    fun onKeyLearned(scanCode: Int) {
+        _scanCode.value = scanCode
+        _learning.value = false
+    }
+
+    private fun update(persist: Boolean = true, change: (Settings) -> Settings) {
         val next = change(_settings.value).normalized()
         _settings.value = next
-        store.save(next)
+        if (persist) store.save(next)
+    }
+
+    /**
+     * Persists slider edits made during a drag (which update memory only) and
+     * re-evaluates the battery guard in the running listener. Called from
+     * slider onValueChangeFinished, so a drag writes once, not per frame.
+     */
+    fun persistSliders() {
+        store.save(_settings.value)
+        gestures.refreshGestureGuard()
     }
 }

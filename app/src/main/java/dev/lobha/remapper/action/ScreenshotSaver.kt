@@ -8,7 +8,9 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import android.widget.Toast
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -16,6 +18,14 @@ import java.util.Locale
 /** Saves a captured screenshot where the stock screenshot tool would. */
 object ScreenshotSaver {
 
+    private const val TAG = "Remapper"
+
+    /**
+     * Writes [bitmap] to Pictures/Screenshots on the calling thread (call off
+     * the main thread) and always recycles it. Failures are reported by toast,
+     * never thrown: callers run inside accessibility callbacks where an
+     * exception would crash the key service.
+     */
     fun save(context: Context, bitmap: Bitmap) {
         val resolver = context.contentResolver
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -34,19 +44,24 @@ object ScreenshotSaver {
         val uri: Uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
             ?: run {
                 toast(context, "Could not save screenshot")
+                if (!bitmap.isRecycled) bitmap.recycle()
                 return
             }
         try {
-            resolver.openOutputStream(uri)?.use { stream ->
+            val written = resolver.openOutputStream(uri)?.use { stream ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-            }
+            } ?: false
+            if (!written) throw IOException("screenshot compression failed")
             values.clear()
             values.put(MediaStore.Images.Media.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
             toast(context, "Screenshot saved")
         } catch (t: Throwable) {
-            resolver.delete(uri, null, null)
-            throw t
+            runCatching { resolver.delete(uri, null, null) }
+            Log.w(TAG, "screenshot save failed", t)
+            toast(context, "Could not save screenshot")
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
         }
     }
 

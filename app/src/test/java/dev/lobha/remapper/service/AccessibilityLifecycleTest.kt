@@ -56,9 +56,9 @@ class AccessibilityLifecycleTest {
                 snapshot(enabled = false, paused = false, guard = false),
             ),
         )
-        // Guard armed but service never enabled by the user: resume is the
-        // documented escape hatch, but never while already enabled.
-        assertTrue(
+        // Guard armed but Remapper never paused it (user switched the service
+        // off in Settings themselves): resume must refuse, per the README.
+        assertFalse(
             AccessibilityLifecycle.shouldAct(
                 LifecycleIntent.RESUME,
                 snapshot(enabled = false, paused = false, guard = true),
@@ -97,7 +97,7 @@ class AccessibilityLifecycleTest {
     @Test
     fun canResumeMirrorsTheResumeGate() {
         assertTrue(AccessibilityLifecycle.canResume(snapshot(paused = true)))
-        assertTrue(AccessibilityLifecycle.canResume(snapshot(guard = true)))
+        assertFalse(AccessibilityLifecycle.canResume(snapshot(guard = true)))
         assertFalse(AccessibilityLifecycle.canResume(snapshot()))
     }
 }

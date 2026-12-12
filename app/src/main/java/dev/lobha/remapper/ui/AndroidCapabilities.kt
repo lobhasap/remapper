@@ -133,7 +133,10 @@ internal fun disableUserCommands(): String =
 
 data class AppEntry(val label: String, val pkg: String)
 
-data class PackageStates(val space: Boolean, val recorder: Boolean)
+/** One handler package's state: running, disabled by the user, or not installed at all. */
+enum class PackageState { ENABLED, DISABLED, NOT_INSTALLED }
+
+data class PackageStates(val space: PackageState, val recorder: PackageState)
 
 internal fun hasDndAccess(context: Context): Boolean =
     context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
@@ -145,36 +148,50 @@ internal fun canWriteSecureSettings(context: Context): Boolean =
     ) == PackageManager.PERMISSION_GRANTED
 
 internal fun packageStates(context: Context) = PackageStates(
-    space = isEnabled(context, ESSENTIAL_SPACE),
-    recorder = isEnabled(context, ESSENTIAL_RECORDER),
+    space = packageStateOf(context, ESSENTIAL_SPACE),
+    recorder = packageStateOf(context, ESSENTIAL_RECORDER),
 )
 
-internal fun isEnabled(context: Context, pkg: String): Boolean = try {
-    context.packageManager.getApplicationInfo(pkg, 0).enabled
+/** Tri-state package lookup: enabled, installed-but-disabled, or not installed. */
+internal fun packageStateOf(context: Context, pkg: String): PackageState = try {
+    if (context.packageManager.getApplicationInfo(pkg, 0).enabled) {
+        PackageState.ENABLED
+    } else {
+        PackageState.DISABLED
+    }
 } catch (_: PackageManager.NameNotFoundException) {
-    false
+    PackageState.NOT_INSTALLED
 }
 
+internal fun isEnabled(context: Context, pkg: String): Boolean =
+    packageStateOf(context, pkg) == PackageState.ENABLED
+
 internal fun openAppInfo(context: Context, pkg: String) {
-    context.startActivity(
-        Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:$pkg"),
-        ),
-    )
+    runCatching {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$pkg"),
+            ),
+        )
+    }
 }
 
 /** Where to send the user to grant each capability this module reads. */
 internal fun openAccessibilitySettings(context: Context) {
-    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 }
 
 internal fun openNotificationPolicySettings(context: Context) {
-    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+    }
 }
 
 internal fun openUsageAccessSettings(context: Context) {
-    context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    }
 }
 
 internal fun loadApps(context: Context): List<AppEntry> {

@@ -59,6 +59,7 @@ class AccessibilityGuardianTest {
         tile: FakeTile,
         watchdog: FakeWatchdog,
         config: Config,
+        hasForegroundAccess: () -> Boolean = { true },
         foreground: () -> String?,
     ) = AccessibilityGuardian(
         listStore = list,
@@ -67,6 +68,7 @@ class AccessibilityGuardianTest {
         watchdog = watchdog,
         foreground = foreground,
         foregroundSince = { foreground() },
+        hasForegroundAccess = hasForegroundAccess,
         config = { config },
         nowMs = { 5000L },
         ownPackage = { "dev.lobha.remapper" },
@@ -170,5 +172,66 @@ class AccessibilityGuardianTest {
 
         assertFalse(guardian.tick())
         assertEquals(0, list.writes)
+    }
+
+    @Test
+    fun serviceEntryHelpersUnderstandShortComponentForm() {
+        val long = AccessibilityKeeper.SERVICE
+        val short = "dev.lobha.remapper/.service.KeyAccessibilityService"
+        val other = "com.other/.service.OtherService"
+
+        // Short-form entry is removed by the long-form service id.
+        assertEquals(other, removeServiceEntry("$short:$other", long))
+        assertEquals("", removeServiceEntry(short, long))
+        // Adding when the short form is already present does not duplicate.
+        assertEquals(short, addServiceEntry(short, long))
+        // Adding genuinely new service appends the long form once.
+        assertEquals("$other:$long", addServiceEntry(other, long))
+    }
+
+    @Test
+    fun reconcileRestartsWatchdogAndNotificationWhenPauseOutlivedProcess() {
+        val list = FakeListStore(present = false)
+        val notifier = FakeNotifier()
+        val watchdog = FakeWatchdog()
+        val config = config()
+        config.pausedForPayment = true
+        val guardian = guardian(list, notifier, FakeTile(), watchdog, config) { "com.bank" }
+
+        guardian.reconcilePausedState()
+
+        assertEquals(1, notifier.shows)
+        assertEquals(1, watchdog.starts)
+    }
+
+    @Test
+    fun reconcileDoesNothingWhenNotPausedOrServicePresent() {
+        val notifier = FakeNotifier()
+        val watchdog = FakeWatchdog()
+        val off = guardian(FakeListStore(present = false), notifier, FakeTile(), watchdog, config()) { null }
+        off.reconcilePausedState()
+
+        val config = config()
+        config.pausedForPayment = true
+        val on = guardian(FakeListStore(present = true), notifier, FakeTile(), watchdog, config) { null }
+        on.reconcilePausedState()
+
+        assertEquals(0, notifier.shows)
+        assertEquals(0, watchdog.starts)
+    }
+
+    @Test
+    fun pauseWithoutUsageAccessDoesNotStartWatchdog() {
+        val list = FakeListStore(present = true)
+        val watchdog = FakeWatchdog()
+        val guardian = guardian(
+            list, FakeNotifier(), FakeTile(), watchdog, config(),
+            foreground = { null },
+            hasForegroundAccess = { false },
+        )
+
+        assertTrue(guardian.pause())
+        assertFalse(list.present)
+        assertEquals(0, watchdog.starts)
     }
 }

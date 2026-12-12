@@ -94,6 +94,12 @@ class RemapperStateTest {
         override fun updateSensitivity(chop: Float, twist: Float) {
             sensitivity = chop to twist
         }
+
+        var guardRefreshes = 0
+
+        override fun refreshGestureGuard() {
+            guardRefreshes++
+        }
     }
 
     private fun state(
@@ -121,6 +127,32 @@ class RemapperStateTest {
         assertEquals(251, state.scanCode.value)
         assertEquals(ActionType.TORCH, state.actions.value[Trigger.KEY_DOUBLE]?.type)
         assertTrue(state.accessibilityOn.value)
+    }
+
+    @Test
+    fun batteryGuardSettersRefreshRunningService() {
+        val (state, gestures) = state()
+        // Percent drags are transient until persistSliders() on release.
+        state.setBatteryGuardPercent(25)
+        assertEquals(0, gestures.guardRefreshes)
+        state.persistSliders()
+        assertEquals(1, gestures.guardRefreshes)
+        state.setBatteryGuard(false)
+        assertEquals(2, gestures.guardRefreshes)
+        state.setBatteryGuardSaver(false)
+        assertEquals(3, gestures.guardRefreshes)
+    }
+
+    @Test
+    fun learnedKeyUpdatesScanCodeAndClearsLearning() {
+        val (state, _) = state()
+        state.startLearning()
+        assertTrue(state.learning.value)
+
+        state.onKeyLearned(250)
+
+        assertEquals(250, state.scanCode.value)
+        assertFalse(state.learning.value)
     }
 
     @Test
@@ -296,6 +328,7 @@ class RemapperStateTest {
         assertTrue(store.stored.batteryGuard)
 
         state.setBatteryGuardPercent(99)
+        state.persistSliders()
         assertEquals(50, store.stored.batteryGuardPercent)
     }
 
@@ -340,7 +373,10 @@ class RemapperStateTest {
             dndAccess = false,
             canWriteSettings = false,
             usageAccess = false,
-            packages = PackageStates(space = false, recorder = false),
+            packages = PackageStates(
+                space = PackageState.ENABLED,
+                recorder = PackageState.DISABLED,
+            ),
         )
         val store = FakeStore(settings())
         val (state, _) = RemapperState(

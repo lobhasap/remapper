@@ -116,6 +116,7 @@ class GestureService : Service(), SensorEventListener {
         sensorManager.unregisterListener(this)
         recognizer.chopSensitivity = config.chopSensitivity
         recognizer.twistSensitivity = config.twistSensitivity
+        recognizer.reset()
 
         linearAcceleration = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
             ?.also { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
@@ -228,6 +229,11 @@ class GestureService : Service(), SensorEventListener {
                 it.recognizer.chopSensitivity = chop
                 it.recognizer.twistSensitivity = twist
             }
+        }
+
+        /** Re-evaluates the battery guard now (UI changed it while running). */
+        fun refreshBatteryGuard() {
+            instance?.refreshBatteryGuard()
         }
 
         fun start(context: Context) {

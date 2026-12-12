@@ -2,12 +2,24 @@ package dev.lobha.remapper.service
 
 import dev.lobha.remapper.Trigger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PressResolverTest {
 
     private fun resolver() = PressResolver(longPressMs = 450, multiPressMs = 320)
+
+    @Test
+    fun onlyKeycodeUnknownIsLearnable() {
+        // The Essential Key reports KEYCODE_UNKNOWN (0); volume/power/etc. must
+        // never be captured by Learn (they would be swallowed and remapped).
+        assertTrue(isEssentialKeyCode(0))
+        assertFalse(isEssentialKeyCode(24)) // volume down
+        assertFalse(isEssentialKeyCode(25)) // volume up
+        assertFalse(isEssentialKeyCode(26)) // power
+    }
 
     @Test
     fun singlePressResolvesAfterTheWindow() {

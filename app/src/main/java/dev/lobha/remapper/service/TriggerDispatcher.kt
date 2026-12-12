@@ -45,8 +45,9 @@ class TriggerDispatcher(
 
     /**
      * Runs [trigger] through the guards in their one canonical order:
-     * none-action, battery, lock, camera-action lock, then publish + haptics
-     * + run. Returns true when the action ran.
+     * none-action, battery, lock, camera-action lock, then haptics + run +
+     * publish (so a completed sequence's output, fed at publish time, runs
+     * after the step's own action). Returns true when the action ran.
      */
     fun dispatch(
         input: TriggerInput,
@@ -74,9 +75,9 @@ class TriggerDispatcher(
             "trigger ${trigger.label} -> ${spec.type}" +
                 if (!target.isNullOrBlank()) " ($target)" else "",
         )
-        publish(TriggerIdentity.Fired(trigger))
         tickHaptics(settings.hapticStrength)
         runAction(spec)
+        publish(TriggerIdentity.Fired(trigger))
         return true
     }
 

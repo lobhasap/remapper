@@ -77,6 +77,7 @@ fun <T> PickerSheet(
     onDismiss: () -> Unit,
     onPick: (T) -> Unit,
     subtitle: String? = null,
+    rowKey: (T) -> Any = { searchText(it) },
     row: @Composable (T) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
@@ -138,7 +139,7 @@ fun <T> PickerSheet(
                     key = { entry ->
                         when (entry) {
                             is PickerEntry.Header -> "h:${entry.title}"
-                            is PickerEntry.Item -> "i:${searchText(entry.value)}"
+                            is PickerEntry.Item -> "i:${rowKey(entry.value)}"
                         }
                     },
                 ) { entry ->

@@ -39,6 +39,9 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
 
     private val handler = Handler(Looper.getMainLooper())
 
+    /** Screenshot copy + PNG encode run here, never on the main thread. */
+    private val screenshotExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     private lateinit var press: PressResolver
     private lateinit var cameraKey: CameraKey
     private lateinit var runtime: TriggerRuntime
@@ -57,17 +60,21 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         instance = this
         config = Config(this)
         press = PressResolver(config.longPressMs.toLong(), config.multiPressMs.toLong())
-        cameraKey = CameraKey(
-            cameraPackages = discoverCameraPackages(packageManager),
-            windowPackage = { rootInActiveWindow?.packageName?.toString() },
-            tapShutter = { CameraShutter.tap(this) },
-        )
+        cameraKey = buildCameraKey()
         runtime = TriggerRuntime.forKey(this) { cameraKey.tap() }
     }
+
+    private fun buildCameraKey() = CameraKey(
+        cameraPackages = discoverCameraPackages(packageManager),
+        windowPackage = { rootInActiveWindow?.packageName?.toString() },
+        tapShutter = { CameraShutter.tap(this) },
+    )
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        // Camera apps installed since onCreate should be recognised too.
+        cameraKey = buildCameraKey()
         // Back on the list by any path (Settings, tile, restore): no longer paused.
         AccessibilityKeeper.noteServiceEnabled(this)
     }
@@ -93,7 +100,9 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         }
 
         if (config.learning) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+                isEssentialKeyCode(event.keyCode)
+            ) {
                 config.learning = false
                 config.scanCode = event.scanCode
                 config.deviceId = event.deviceId
@@ -189,7 +198,14 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         if (config.scanCode <= 0) return false
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
         if (event.scanCode != config.scanCode) return false
-        if (config.deviceId > 0 && event.deviceId != config.deviceId) return false
+        if (config.deviceId > 0 && event.deviceId != config.deviceId) {
+            // Runtime device ids can change across reboots/updates. If the
+            // stored device no longer exists, fall back to scan code alone
+            // instead of silently never matching again.
+            val storedDeviceKnown =
+                android.view.InputDevice.getDeviceIds().contains(config.deviceId)
+            if (storedDeviceKnown) return false
+        }
         return true
     }
 
@@ -214,21 +230,28 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             object : AccessibilityService.TakeScreenshotCallback {
                 override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
                     val buffer = result.hardwareBuffer
-                    val bitmap = try {
-                        Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
-                            ?.copy(Bitmap.Config.ARGB_8888, false)
-                    } finally {
-                        buffer.close()
+                    screenshotExecutor.execute {
+                        val bitmap = try {
+                            Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                                ?.copy(Bitmap.Config.ARGB_8888, false)
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "screenshot copy failed", t)
+                            null
+                        } finally {
+                            buffer.close()
+                        }
+                        if (bitmap == null) {
+                            handler.post {
+                                Toast.makeText(
+                                    this@KeyAccessibilityService,
+                                    "Screenshot failed",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                            return@execute
+                        }
+                        ScreenshotSaver.save(this@KeyAccessibilityService, bitmap)
                     }
-                    if (bitmap == null) {
-                        Toast.makeText(
-                            this@KeyAccessibilityService,
-                            "Screenshot failed",
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                        return
-                    }
-                    ScreenshotSaver.save(this@KeyAccessibilityService, bitmap)
                 }
 
                 override fun onFailure(errorCode: Int) {

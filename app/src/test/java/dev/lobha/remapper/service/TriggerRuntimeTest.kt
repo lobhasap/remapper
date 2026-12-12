@@ -40,7 +40,7 @@ class TriggerRuntimeTest {
     ) = TriggerEnvironment(settings, action, locked, level, saver)
 
     @Test
-    fun fireAssemblesEnvironmentAndPublishesBeforeRunning() {
+    fun fireAssemblesEnvironmentAndRunsBeforePublishing() {
         val rec = Recorder()
         val runtime = rec.runtime(env = { env() })
 
@@ -48,7 +48,7 @@ class TriggerRuntimeTest {
 
         assertTrue(ran)
         assertEquals(listOf(TriggerIdentity.Fired(Trigger.KEY_SINGLE)), rec.published)
-        assertEquals(listOf("publish", "haptics:2", "run:TORCH"), rec.events)
+        assertEquals(listOf("haptics:2", "run:TORCH", "publish"), rec.events)
     }
 
     @Test
@@ -84,7 +84,7 @@ class TriggerRuntimeTest {
         next = ActionSpec(ActionType.CAMERA)
         runtime.fire(TriggerInput.KEY, Trigger.KEY_SINGLE)
 
-        assertEquals(listOf("publish", "haptics:2", "run:TORCH", "publish", "haptics:2", "run:CAMERA"), rec.events)
+        assertEquals(listOf("haptics:2", "run:TORCH", "publish", "haptics:2", "run:CAMERA", "publish"), rec.events)
     }
 
     @Test

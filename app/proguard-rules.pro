@@ -2,6 +2,10 @@
 # looks entries up with ActionType.entries. Keep the names and members.
 -keep class dev.lobha.remapper.ActionType { *; }
 
+# Trigger and RearTextStyle are likewise persisted by name (Config valueOf).
+-keep class dev.lobha.remapper.Trigger { *; }
+-keep class dev.lobha.remapper.RearTextStyle { *; }
+
 # The accessibility service, boot receiver, Quick Settings tile and resume
 # receiver are instantiated by the system by name from the manifest.
 -keep class dev.lobha.remapper.service.KeyAccessibilityService { *; }

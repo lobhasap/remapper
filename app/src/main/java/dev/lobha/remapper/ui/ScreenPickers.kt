@@ -193,6 +193,7 @@ internal fun AppSheet(
         placeholder = "> Search apps",
         groups = listOf(PickerGroup(null, apps)),
         searchText = { it.label },
+        rowKey = { it.pkg },
         onDismiss = onDismiss,
         onPick = onPick,
     ) { app ->

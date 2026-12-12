@@ -32,11 +32,13 @@ class GestureRecognizerTest {
     @Test
     fun rawAccelerometerWorksWithoutALinearSensor() {
         val r = recognizer()
-        // Gravity on z plus a strong shake.
+        // First sample seeds the gravity filter (constant gravity is not motion),
+        // then a strong shake forth and back reads as two peaks.
         assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, 29.8f), 1000, hasLinearSensor = false))
+        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, 60f), 1200, hasLinearSensor = false))
         assertEquals(
             Trigger.GESTURE_CHOP,
-            r.onAccelerometer(floatArrayOf(0f, 0f, 29.8f), 1200, hasLinearSensor = false),
+            r.onAccelerometer(floatArrayOf(0f, 0f, 5f), 1400, hasLinearSensor = false),
         )
     }
 
@@ -68,6 +70,8 @@ class GestureRecognizerTest {
     @Test
     fun flipNeedsTheHold() {
         val r = recognizer()
+        // Face up first: flip arms only after a face-up reading.
+        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true))
         assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1000, hasLinearSensor = true))
         assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1400, hasLinearSensor = true))
         assertEquals(
@@ -77,8 +81,18 @@ class GestureRecognizerTest {
     }
 
     @Test
+    fun flipDoesNotFireWhenStartingFaceDown() {
+        val r = recognizer()
+        // Sensors (re)starting while already face down must never fire.
+        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1000, hasLinearSensor = true))
+        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 2000, hasLinearSensor = true))
+        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 3000, hasLinearSensor = true))
+    }
+
+    @Test
     fun flipRearmsWhenTurnedOver() {
         val r = recognizer()
+        r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
         r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1000, hasLinearSensor = true)
         assertEquals(
             Trigger.GESTURE_FLIP,
@@ -146,23 +160,23 @@ class GestureRecognizerTest {
     fun sensitivityIsClamped() {
         val r = recognizer()
         r.chopSensitivity = 10f
-        assertEquals(2.5f, r.chopSensitivity, 0f)
+        assertEquals(1.8f, r.chopSensitivity, 0f)
         r.twistSensitivity = 0.01f
-        assertEquals(0.4f, r.twistSensitivity, 0f)
+        assertEquals(0.6f, r.twistSensitivity, 0f)
     }
 
     @Test
     fun higherSensitivityLowersTheThreshold() {
         val plain = recognizer()
-        assertNull(plain.onLinearAcceleration(floatArrayOf(6f, 0f, 0f), 1000))
-        assertNull(plain.onLinearAcceleration(floatArrayOf(6f, 0f, 0f), 1200))
+        assertNull(plain.onLinearAcceleration(floatArrayOf(10f, 0f, 0f), 1000))
+        assertNull(plain.onLinearAcceleration(floatArrayOf(10f, 0f, 0f), 1200))
 
         val sensitive = recognizer()
-        sensitive.chopSensitivity = 2.5f
-        assertNull(sensitive.onLinearAcceleration(floatArrayOf(6f, 0f, 0f), 1000))
+        sensitive.chopSensitivity = 1.8f
+        assertNull(sensitive.onLinearAcceleration(floatArrayOf(10f, 0f, 0f), 1000))
         assertEquals(
             Trigger.GESTURE_CHOP,
-            sensitive.onLinearAcceleration(floatArrayOf(6f, 0f, 0f), 1200),
+            sensitive.onLinearAcceleration(floatArrayOf(10f, 0f, 0f), 1200),
         )
     }
 }

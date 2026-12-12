@@ -41,6 +41,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -136,9 +139,8 @@ internal fun GesturePracticeScreen(
 
     BackHandler { onClose() }
 
-    DisposableEffect(session) {
-        // While practice is open the gesture service must not fire actions.
-        Events.setPracticeActive(true)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(session, lifecycleOwner) {
         val sensorManager = context.getSystemService(SensorManager::class.java)
         val hasLinear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null
         val listener = object : SensorEventListener {
@@ -181,18 +183,44 @@ internal fun GesturePracticeScreen(
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
-            ?.also { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-        sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            ?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-        sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-            ?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
         val window = (context as? Activity)?.window
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose {
+
+        // Sensors + suppression flag live only while the activity is visible:
+        // ON_PAUSE/ON_STOP stops both (real gestures work again, no background
+        // sensor drain); ON_START/ON_RESUME re-arms practice when returning.
+        var listening = false
+        fun startListening() {
+            if (listening) return
+            listening = true
+            Events.setPracticeActive(true)
+            sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+                ?.also { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                ?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+                ?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+
+        fun stopListening() {
+            if (!listening) return
+            listening = false
             Events.setPracticeActive(false)
             sensorManager.unregisterListener(listener)
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> startListening()
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> stopListening()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            stopListening()
         }
     }
 

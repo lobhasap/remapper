@@ -86,7 +86,7 @@ class TriggerDispatcherTest {
     }
 
     @Test
-    fun happyPathPublishesTicksAndRunsInOrder() {
+    fun happyPathTicksRunsThenPublishesInOrder() {
         val r = Recorder()
         val order = mutableListOf<String>()
         val d = TriggerDispatcher(
@@ -102,7 +102,7 @@ class TriggerDispatcherTest {
                 ActionSpec(ActionType.TORCH), locked = false, levelPercent = 80, saverOn = false,
             ),
         )
-        assertEquals(listOf("publish:Chop chop", "tick:3", "run:TORCH"), order)
+        assertEquals(listOf("tick:3", "run:TORCH", "publish:Chop chop"), order)
     }
 
     @Test

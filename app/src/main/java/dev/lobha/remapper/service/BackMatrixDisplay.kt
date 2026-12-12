@@ -149,12 +149,12 @@ object BackMatrixDisplay {
     private fun renderTextSource(text: String): List<List<Float>> {
         val paint = Paint().apply {
             color = Color.WHITE
-            textSize = 19f
+            textSize = 14f
             isAntiAlias = true
         }
         val width = maxOf(REAR_MATRIX_SIZE, (paint.measureText(text) + 4).roundToInt())
         val bitmap = Bitmap.createBitmap(width, REAR_MATRIX_SIZE, Bitmap.Config.ARGB_8888)
-        Canvas(bitmap).drawText(text, 2f, 19f, paint)
+        Canvas(bitmap).drawText(text, 2f, 18f, paint)
         return (0 until REAR_MATRIX_SIZE).map { y ->
             (0 until width).map { x -> Color.alpha(bitmap.getPixel(x, y)) / 255f }
         }

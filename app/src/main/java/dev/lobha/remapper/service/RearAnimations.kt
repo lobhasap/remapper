@@ -15,6 +15,9 @@ internal const val REAR_MATRIX_SIZE = 25
 
 internal const val REAR_FRAME_COUNT = 12
 
+/** Frames for a long custom-text scroll: the traversal fits one 2 s show (110 ms/frame). */
+internal const val REAR_SCROLL_FRAME_COUNT = 18
+
 /** One lit rear-panel cell with a 0..1 intensity. */
 internal data class RearCell(val x: Int, val y: Int, val intensity: Float)
 
@@ -38,13 +41,21 @@ internal object RearAnimations {
     fun customTextFrames(style: RearTextStyle, source: List<List<Float>>): List<List<RearCell>> {
         val srcW = source.maxOfOrNull { it.size } ?: 0
         if (srcW == 0) return List(REAR_FRAME_COUNT) { emptyList() }
+        // Text wider than the panel scrolls in every style: a static center
+        // window would crop it to a couple of characters.
+        val scrolling = style == RearTextStyle.SCROLL || srcW > REAR_MATRIX_SIZE
+        val frameCount = if (scrolling && srcW > REAR_MATRIX_SIZE) {
+            REAR_SCROLL_FRAME_COUNT
+        } else {
+            REAR_FRAME_COUNT
+        }
         val centerOffset = max(0, (srcW - REAR_MATRIX_SIZE) / 2)
-        return (0 until REAR_FRAME_COUNT).map { fi ->
-            val p = fi / REAR_FRAME_COUNT.toFloat()
-            val prog = fi / (REAR_FRAME_COUNT - 1).toFloat()
-            val offset = when (style) {
-                RearTextStyle.SCROLL ->
-                    if (srcW > REAR_MATRIX_SIZE) ((srcW - REAR_MATRIX_SIZE) * prog).roundToInt() else centerOffset
+        return (0 until frameCount).map { fi ->
+            val p = fi / frameCount.toFloat()
+            val prog = fi / (frameCount - 1).toFloat()
+            val offset = when {
+                scrolling && srcW > REAR_MATRIX_SIZE ->
+                    ((srcW - REAR_MATRIX_SIZE) * prog).roundToInt()
                 else -> centerOffset
             }
             val frame = mutableMapOf<Pair<Int, Int>, Float>()
@@ -53,10 +64,12 @@ internal object RearAnimations {
                     val sx = offset + x
                     var v = source.getOrNull(y)?.getOrElse(sx) { 0f } ?: 0f
                     if (v <= 0f) continue
-                    when (style) {
-                        RearTextStyle.BLINK -> v *= if (p < 0.5f) 1f else 0.12f
-                        RearTextStyle.REVEAL -> if (x > prog * (REAR_MATRIX_SIZE - 1)) continue
-                        else -> Unit
+                    if (!scrolling) {
+                        when (style) {
+                            RearTextStyle.BLINK -> v *= if (p < 0.5f) 1f else 0.12f
+                            RearTextStyle.REVEAL -> if (x > prog * (REAR_MATRIX_SIZE - 1)) continue
+                            else -> Unit
+                        }
                     }
                     put(frame, x.toFloat(), y.toFloat(), v)
                 }

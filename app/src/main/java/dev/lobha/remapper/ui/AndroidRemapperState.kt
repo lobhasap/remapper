@@ -46,4 +46,6 @@ class AndroidGestureControl(private val context: Context) : GestureControl {
 
     override fun updateSensitivity(chop: Float, twist: Float) =
         GestureService.updateSensitivity(chop, twist)
+
+    override fun refreshGestureGuard() = GestureService.refreshBatteryGuard()
 }

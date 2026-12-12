@@ -172,6 +172,7 @@ internal fun MotionGesturesSection(
     actions: Map<Trigger, ActionSpec>,
     onTriggerClick: (Trigger) -> Unit,
     onPracticeClick: () -> Unit,
+    onSliderFinished: () -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -212,6 +213,7 @@ internal fun MotionGesturesSection(
             valueText = "${(settings.chopSensitivity * 100).toInt()}%",
             range = Config.SENSITIVITY_MIN..Config.SENSITIVITY_MAX,
             onChange = setChopSensitivity,
+            onChangeFinished = onSliderFinished,
         )
         SettingSlider(
             label = "Twist sensitivity",
@@ -219,6 +221,7 @@ internal fun MotionGesturesSection(
             valueText = "${(settings.twistSensitivity * 100).toInt()}%",
             range = Config.SENSITIVITY_MIN..Config.SENSITIVITY_MAX,
             onChange = setTwistSensitivity,
+            onChangeFinished = onSliderFinished,
         )
         Text(
             "Lower a slider if chop and twist get confused.",
@@ -466,6 +469,7 @@ internal fun BatterySection(
     setBatteryGuard: (Boolean) -> Unit,
     setBatteryGuardPercent: (Int) -> Unit,
     setBatteryGuardSaver: (Boolean) -> Unit,
+    onSliderFinished: () -> Unit,
 ) {
 
     SectionCard(
@@ -492,6 +496,7 @@ internal fun BatterySection(
                     valueText = "${settings.batteryGuardPercent}%",
                     range = BatteryPolicy.MIN_PERCENT.toFloat()..BatteryPolicy.MAX_PERCENT.toFloat(),
                     onChange = { setBatteryGuardPercent(it.roundToInt()) },
+                    onChangeFinished = onSliderFinished,
                 )
                 Divider()
                 SwitchRow(
@@ -608,6 +613,8 @@ internal fun PaymentsSection(
                     )
                     Spacer(Modifier.height(6.dp))
                 }
+                Divider()
+                Spacer(Modifier.height(10.dp))
                 OutlineAction("Add an app") { onWatchPickerOpen() }
                 Spacer(Modifier.height(8.dp))
                 OutlineAction("Auto-add payment apps") {
@@ -737,6 +744,7 @@ internal fun FreeSinglePressSection(
 internal fun ResetSection(
     onResetActions: () -> Unit,
 ) {
+    var showConfirm by remember { mutableStateOf(false) }
 
     SectionCard(index = "09", title = "Reset", subtitle = null) {
         ServiceRow(
@@ -744,7 +752,28 @@ internal fun ResetSection(
             subtitle = "Every trigger back to stock",
             value = "RESET",
             valueColor = MaterialTheme.colorScheme.primary,
-            onClick = onResetActions,
+            onClick = { showConfirm = true },
+        )
+    }
+
+    if (showConfirm) {
+        AlertDialog(
+            onDismissRequest = { showConfirm = false },
+            title = { Text("Restore defaults?") },
+            text = {
+                Text("Every trigger mapping goes back to stock. Your settings and custom sequences are not changed.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirm = false
+                        onResetActions()
+                    },
+                ) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirm = false }) { Text("Cancel") }
+            },
         )
     }
 }
@@ -754,6 +783,7 @@ internal fun ResetSection(
 internal fun CustomSequencesSection(
     sequences: List<CustomSequence>,
     apps: List<AppEntry>,
+    actions: Map<Trigger, ActionSpec>,
     onSave: (CustomSequence) -> Unit,
     onDelete: (String) -> Unit,
 ) {
@@ -835,6 +865,21 @@ internal fun CustomSequencesSection(
                     ) { Text("Remove") }
                 }
             }
+            val doNothingSteps = draftSteps.mapIndexedNotNull { index, step ->
+                if ((actions[step] ?: ActionSpec()).type == ActionType.NONE) {
+                    "${index + 1} (${step.label})"
+                } else {
+                    null
+                }
+            }
+            if (doNothingSteps.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Note: step ${doNothingSteps.joinToString(", ")} is set to Do nothing — it won't advance this sequence. Map it to an action first.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Text("Tap to add a step:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
@@ -865,7 +910,7 @@ internal fun CustomSequencesSection(
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = draftText,
-                onValueChange = { if (it.length <= 16) draftText = it },
+                onValueChange = { draftText = it.take(16) },
                 label = { Text("Text to display") },
                 placeholder = { Text("e.g. HI!") },
                 singleLine = true,

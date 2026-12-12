@@ -75,3 +75,10 @@ class PressResolver(
         resolveAt = 0L
     }
 }
+
+/**
+ * The Essential Key reports KEYCODE_UNKNOWN (0). Learning captures only that
+ * code, so volume/power/other system keys can never be learned (and then
+ * swallowed) by mistake.
+ */
+internal fun isEssentialKeyCode(keyCode: Int): Boolean = keyCode == 0

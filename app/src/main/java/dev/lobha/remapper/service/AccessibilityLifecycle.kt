@@ -29,11 +29,11 @@ object AccessibilityLifecycle {
         // Pause only makes sense while the service is on the list.
         LifecycleIntent.PAUSE -> snapshot.serviceEnabled
 
-        // Resume is allowed when Remapper itself paused the service (even if
-        // the user has since toggled the payment guard off mid-pause), or
-        // while the guard is armed. A service the user switched off in
-        // Settings themselves — not paused by Remapper, guard off — is never
-        // resurrected by a tile tap or notification action.
+        // Resume is allowed only when Remapper itself paused the service
+        // (even if the user has since toggled the payment guard off
+        // mid-pause). A service the user switched off in Settings themselves
+        // is never resurrected by a tile tap or notification action, even
+        // with the guard armed -- that matches the documented promise.
         LifecycleIntent.RESUME ->
             !snapshot.serviceEnabled && canResume(snapshot)
 
@@ -46,5 +46,5 @@ object AccessibilityLifecycle {
 
     /** Whether putting the service back is permitted from this snapshot. */
     fun canResume(snapshot: LifecycleSnapshot): Boolean =
-        snapshot.pausedForPayment || snapshot.paymentGuard
+        snapshot.pausedForPayment
 }

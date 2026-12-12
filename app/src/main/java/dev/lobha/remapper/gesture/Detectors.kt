@@ -20,6 +20,7 @@ class ChopDetector {
         private set
 
     private val gravity = FloatArray(3)
+    private var gravitySeeded = false
     private var lastPeakAt = 0L
     private var firstPeakAt = 0L
     private var peaks = 0
@@ -35,6 +36,14 @@ class ChopDetector {
     }
 
     fun onRawAccel(values: FloatArray, now: Long, rotating: Boolean): Boolean {
+        if (!gravitySeeded) {
+            // Seed from the first sample so constant gravity reads as no motion,
+            // instead of ~9.8 m/s² of fake linear acceleration.
+            values.copyInto(gravity)
+            gravitySeeded = true
+            lastMagnitude = 0f
+            return evaluate(lastMagnitude, now)
+        }
         var magnitudeSquared = 0f
         for (axis in 0..2) {
             gravity[axis] = ALPHA * gravity[axis] + (1 - ALPHA) * values[axis]
@@ -166,7 +175,15 @@ class TwistDetector {
 class FlipDetector {
 
     private var faceDownSince = 0L
-    private var armed = true
+
+    // Starts disarmed: firing needs a face-up -> face-down transition, so
+    // sensors (re)starting while the phone already lies face down never fire.
+    private var armed = false
+
+    fun reset() {
+        faceDownSince = 0L
+        armed = false
+    }
 
     fun onRawAccel(values: FloatArray, now: Long): Boolean {
         val z = values[2]

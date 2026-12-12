@@ -300,6 +300,7 @@ internal fun SettingSlider(
     valueText: String,
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
+    onChangeFinished: (() -> Unit)? = null,
 ) {
     Column(Modifier.padding(top = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -342,6 +343,7 @@ internal fun SettingSlider(
         Slider(
             value = value,
             onValueChange = onChange,
+            onValueChangeFinished = { onChangeFinished?.invoke() },
             valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
@@ -545,23 +547,29 @@ internal fun TriggerCard(
 }
 
 @Composable
-internal fun PackageRow(label: String, packageName: String, enabled: Boolean) {
+internal fun PackageRow(label: String, packageName: String, state: PackageState) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StatusDot(!enabled)
+        // Lit green only when the handler is actually disabled.
+        StatusDot(state == PackageState.DISABLED)
         Spacer(Modifier.width(10.dp))
         Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text(
-            if (enabled) "INSTALLED" else "DISABLED",
+            when (state) {
+                PackageState.ENABLED -> "ENABLED"
+                PackageState.DISABLED -> "DISABLED"
+                PackageState.NOT_INSTALLED -> "NOT INSTALLED"
+            },
             fontFamily = FontFamily.Monospace,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
-            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else goodColor(),
+            color = if (state == PackageState.DISABLED) goodColor()
+            else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -569,12 +577,18 @@ internal fun PackageRow(label: String, packageName: String, enabled: Boolean) {
 @Composable
 internal fun StatusDot(on: Boolean) {
     val color = if (on) goodColor() else statusOffColor()
-    val pulse by rememberInfiniteTransition(label = "statusPulse").animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.7f,
-        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
-        label = "statusPulseAlpha",
-    )
+    // Only pay for the infinite transition when the dot is actually lit.
+    val pulse: Float = if (on) {
+        val transition = rememberInfiniteTransition(label = "statusPulse")
+        transition.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 0.7f,
+            animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+            label = "statusPulseAlpha",
+        ).value
+    } else {
+        0.7f
+    }
     Box(Modifier.size(10.dp), contentAlignment = Alignment.Center) {
         if (on) {
             Box(Modifier.size(10.dp).background(color.copy(alpha = pulse * 0.35f), CircleShape))

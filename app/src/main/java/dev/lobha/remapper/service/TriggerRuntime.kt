@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.util.Log
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.Settings
@@ -112,7 +113,30 @@ internal class TriggerRuntime(
         ): (TriggerIdentity) -> Unit = { identity ->
             Events.publishTrigger(identity)
             BackMatrixDisplay.onTrigger(context, identity)
-            CustomSequenceEngine.onTrigger(context, sequenceActions(), identity)
+            CustomSequenceEngine.onTrigger(context, identity) { spec ->
+                runSequenceOutput(context, sequenceActions(), spec)
+            }
+        }
+
+        /**
+         * Runs a completed sequence's output through the same guards as a
+         * normal trigger action: none-action, lock-screen camera guard and
+         * the battery guard. Called at publish time, i.e. after the final
+         * step's own action has already run (dispatcher order).
+         */
+        private fun runSequenceOutput(context: Context, actions: KeyActions?, spec: ActionSpec) {
+            if (spec.type == ActionType.NONE) return
+            val settings = Config(context).settings()
+            val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
+            if (LockGuard.blocksAction(settings, spec.type, locked)) {
+                Log.i(TAG, "sequence output blocked by lock guard: ${spec.type}")
+                return
+            }
+            if (BatteryPolicy.paused(settings, BatteryStatus.levelPercent(context), BatteryStatus.saverOn(context))) {
+                Log.i(TAG, "sequence output blocked by battery guard: ${spec.type}")
+                return
+            }
+            ActionRunner.run(context, actions, spec)
         }
 
         private fun readEnvironment(

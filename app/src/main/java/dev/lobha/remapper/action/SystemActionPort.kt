@@ -1,5 +1,6 @@
 package dev.lobha.remapper.action
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
@@ -55,6 +56,12 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
     @Volatile
     private var flashCameraId: String? = null
 
+    init {
+        // Register at creation (not on first toggle) so the callback's initial
+        // state delivery syncs torchOn before the first toggle ever runs.
+        runCatching { registerTorchCallback(cameraManager()) }
+    }
+
     override fun toast(message: String) {
         Handler(Looper.getMainLooper()).post {
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -73,7 +80,10 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
     }
 
     override fun openCamera() {
-        val intent = Intent(STILL_IMAGE_CAMERA)
+        // While locked, the secure variant opens the camera without first
+        // demanding an unlock; unlocked keeps the normal camera intent.
+        val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        val intent = Intent(if (locked) STILL_IMAGE_CAMERA_SECURE else STILL_IMAGE_CAMERA)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     }
@@ -128,7 +138,9 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
         manager.registerTorchCallback(
             object : CameraManager.TorchCallback() {
                 override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
-                    torchOn = enabled
+                    if (cameraId == flashCameraId || cameraId == flashId()) {
+                        torchOn = enabled
+                    }
                 }
             },
             Handler(Looper.getMainLooper()),
@@ -137,6 +149,7 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
 
     companion object {
         private const val STILL_IMAGE_CAMERA = "android.media.action.STILL_IMAGE_CAMERA"
+        private const val STILL_IMAGE_CAMERA_SECURE = "android.media.action.STILL_IMAGE_CAMERA_SECURE"
 
         @Volatile
         private var instance: AndroidSystemActionPort? = null

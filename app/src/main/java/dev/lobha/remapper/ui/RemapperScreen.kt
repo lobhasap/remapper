@@ -69,6 +69,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,7 +120,10 @@ import dev.lobha.remapper.service.PaymentAppDetector
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -152,7 +156,22 @@ fun RemapperScreen() {
     val lastKey by Events.lastKey.collectAsState()
 
     val capabilities by state.capabilities.collectAsState()
-    var apps by remember { mutableStateOf(loadApps(context)) }
+
+    // While learning, the service persists the captured key directly; mirror
+    // it live so the panel stops saying "Listening…" without a resume.
+    LaunchedEffect(lastKey) {
+        val key = lastKey
+        if (learning && key != null) state.onKeyLearned(key.scanCode)
+    }
+    var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+    val ioScope = rememberCoroutineScope()
+    fun reloadApps() {
+        ioScope.launch(Dispatchers.IO) {
+            val loaded = loadApps(context)
+            withContext(Dispatchers.Main) { apps = loaded }
+        }
+    }
+    LaunchedEffect(Unit) { reloadApps() }
     var watchPickerOpen by remember { mutableStateOf(false) }
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
@@ -163,7 +182,7 @@ fun RemapperScreen() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 state.refresh()
-                apps = loadApps(context)
+                reloadApps()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -219,6 +238,7 @@ fun RemapperScreen() {
                 actions = actions,
                 onTriggerClick = { pendingTrigger = it },
                 onPracticeClick = { practiceOpen = true },
+                onSliderFinished = state::persistSliders,
             )
             FeelSection(
                 settings = settings,
@@ -241,6 +261,7 @@ fun RemapperScreen() {
                 setBatteryGuard = state::setBatteryGuard,
                 setBatteryGuardPercent = state::setBatteryGuardPercent,
                 setBatteryGuardSaver = state::setBatteryGuardSaver,
+                onSliderFinished = state::persistSliders,
             )
 
             PaymentsSection(
@@ -270,15 +291,18 @@ fun RemapperScreen() {
             CustomSequencesSection(
                 sequences = sequences,
                 apps = apps,
+                actions = actions,
                 onSave = state::upsertSequence,
                 onDelete = state::deleteSequence,
             )
 
             SupportSection(
                 onSupportClick = {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://razorpay.me/@lobhasamitpaithankar")),
-                    )
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://razorpay.me/@lobhasamitpaithankar")),
+                        )
+                    }
                 },
             )
         }

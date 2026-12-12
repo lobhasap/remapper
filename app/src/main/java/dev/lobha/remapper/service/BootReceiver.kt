@@ -11,6 +11,7 @@ class BootReceiver : BroadcastReceiver() {
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
             AccessibilityKeeper.restore(context)
+            AccessibilityKeeper.reconcile(context)
             GestureLifecycle.apply(context)
         }
     }

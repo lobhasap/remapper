@@ -2,18 +2,38 @@ package dev.lobha.remapper.service
 
 import dev.lobha.remapper.Config
 
-/** Pure list helpers: add [service] to a colon-separated enabled-services list exactly once. */
-internal fun addServiceEntry(existing: String?, service: String): String {
-    val current = existing.orEmpty().split(':').filter { it.isNotBlank() }
-    if (service in current) return current.joinToString(":")
-    return (current + service).joinToString(":")
+/**
+ * Normalizes a colon-list entry to long form: `pkg/.service.X` (short form,
+ * common from ADB/manual edits) and `pkg/pkg.service.X` compare equal, the
+ * same way [android.content.ComponentName.unflattenFromString] treats them.
+ */
+internal fun normalizeServiceEntry(entry: String): String {
+    val slash = entry.indexOf('/')
+    if (slash < 0) return entry
+    val pkg = entry.substring(0, slash)
+    val cls = entry.substring(slash + 1)
+    return if (cls.startsWith(".")) "$pkg/$pkg$cls" else "$pkg/$cls"
 }
 
-/** Pure list helpers: remove [service] from the list, keeping every other service and the order. */
-internal fun removeServiceEntry(existing: String?, service: String): String =
-    existing.orEmpty().split(':')
-        .filter { it.isNotBlank() && it != service }
+/** Pure list helpers: add [service] to a colon-separated enabled-services list exactly once (component-aware). */
+internal fun addServiceEntry(existing: String?, service: String): String {
+    val current = existing.orEmpty().split(':').filter { it.isNotBlank() }
+    val result = mutableListOf<String>()
+    val seen = mutableSetOf<String>()
+    for (entry in current) {
+        if (seen.add(normalizeServiceEntry(entry))) result += entry
+    }
+    if (normalizeServiceEntry(service) !in seen) result += service
+    return result.joinToString(":")
+}
+
+/** Pure list helpers: remove [service] from the list (either component form), keeping every other service and the order. */
+internal fun removeServiceEntry(existing: String?, service: String): String {
+    val target = normalizeServiceEntry(service)
+    return existing.orEmpty().split(':')
+        .filter { it.isNotBlank() && normalizeServiceEntry(it) != target }
         .joinToString(":")
+}
 
 /** The enabled-accessibility-services list seam (Settings.Secure in production). */
 internal interface SecureListStore {
@@ -54,6 +74,7 @@ internal class AccessibilityGuardian(
     private val watchdog: WatchdogScheduler,
     private val foreground: () -> String?,
     private val foregroundSince: (Long) -> String?,
+    private val hasForegroundAccess: () -> Boolean = { true },
     private val config: () -> Config,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     private val ownPackage: () -> String,
@@ -93,7 +114,9 @@ internal class AccessibilityGuardian(
         cfg.pausedForPaymentAt = nowMs()
         notifier.showPaused()
         tileUpdater.refresh()
-        watchdog.start()
+        // Without Usage access every poll returns null forever; skip the loop
+        // (manual resume via tile/in-app button still works).
+        if (hasForegroundAccess()) watchdog.start()
         return true
     }
 
@@ -123,6 +146,21 @@ internal class AccessibilityGuardian(
     /** Any path that brings the service back clears the paused state. */
     fun noteServiceEnabled() {
         clearPausedState(config())
+    }
+
+    /**
+     * Process-death/reboot recovery: if Remapper itself paused the service
+     * (flag persisted) but the service is still off the list, re-post the
+     * paused notification and restart the watchdog. Called from boot, app
+     * start and tile listening -- the paths that exist when the watchdog's
+     * in-memory handler loop died with the process.
+     */
+    fun reconcilePausedState() {
+        val cfg = config()
+        if (cfg.pausedForPayment && !listStore.containsOwn()) {
+            notifier.showPaused()
+            watchdog.start()
+        }
     }
 
     private fun clearPausedState(cfg: Config) {

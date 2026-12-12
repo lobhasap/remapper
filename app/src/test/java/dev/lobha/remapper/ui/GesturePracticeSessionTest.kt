@@ -40,6 +40,7 @@ class GesturePracticeSessionTest {
     @Test
     fun flipIsDetectedAndCounted() {
         val s = session()
+        s.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
         s.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1000, hasLinearSensor = true)
         s.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1400, hasLinearSensor = true)
         assertEquals(

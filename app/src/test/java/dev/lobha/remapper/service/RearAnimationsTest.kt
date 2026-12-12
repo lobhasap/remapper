@@ -142,6 +142,15 @@ class RearAnimationsTest {
     }
 
     @Test
+    fun customTextWideStaticFallsBackToScroll() {
+        // Over-wide text in a non-scroll style scrolls instead of cropping to
+        // the center window: the right-edge marker arrives by the last frame.
+        val frames = RearAnimations.customTextFrames(RearTextStyle.STATIC, sourceWith(markerX = 29))
+        assertTrue("wide static scrolls: marker hidden at start", frames.first().none { it.y == 12 })
+        assertTrue("wide static scrolls: marker reaches right edge", frames.last().any { it.x == 24 && it.y == 12 })
+    }
+
+    @Test
     fun customTextBlinkAndReveal() {
         val blink = RearAnimations.customTextFrames(RearTextStyle.BLINK, sourceWith(markerX = 12, width = 25))
         val on = blink.first().first { it.y == 12 && it.x == 12 }

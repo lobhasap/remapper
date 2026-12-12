@@ -2,12 +2,11 @@ package dev.lobha.remapper.service
 
 import android.content.Context
 import android.util.Log
+import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.TriggerIdentity
-import dev.lobha.remapper.action.ActionRunner
-import dev.lobha.remapper.action.KeyActions
 
 /**
  * Stateful matcher for user-built trigger chains. Pure logic (time is passed
@@ -45,8 +44,15 @@ internal class SequenceMatcher {
                 st.index++
                 st.lastMs = nowMs
             } else {
-                st.index = if (trigger == seq.steps.first()) 1 else 0
-                if (st.index == 1) st.lastMs = nowMs
+                // KMP-style fallback: keep the longest pattern prefix that is
+                // a suffix of (matched prefix + this trigger), so repeated
+                // inputs like Chop,Chop,Chop,Twist still complete
+                // [Chop,Chop,Twist] instead of resetting to zero/one.
+                val window = seq.steps.subList(0, st.index) + trigger
+                var k = minOf(window.size, seq.steps.size)
+                while (k > 0 && seq.steps.subList(0, k) != window.takeLast(k)) k--
+                st.index = k
+                if (k > 0) st.lastMs = nowMs
             }
             if (st.index >= seq.steps.size) {
                 completed.add(seq)
@@ -75,7 +81,7 @@ internal object CustomSequenceEngine {
 
     private val matcher = SequenceMatcher()
 
-    fun onTrigger(context: Context, actions: KeyActions?, identity: TriggerIdentity) {
+    fun onTrigger(context: Context, identity: TriggerIdentity, runOutput: (ActionSpec) -> Unit) {
         if (identity !is TriggerIdentity.Fired) return
         val app = context.applicationContext
         val sequences = try {
@@ -89,7 +95,7 @@ internal object CustomSequenceEngine {
         for (seq in completed) {
             Log.d(TAG, "sequence complete ${seq.stepsLabel} -> ${seq.action.display}")
             try {
-                ActionRunner.run(app, actions, seq.action)
+                runOutput(seq.action)
             } catch (t: Throwable) {
                 Log.w(TAG, "sequence action failed", t)
             }
