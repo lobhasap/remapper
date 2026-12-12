@@ -59,26 +59,20 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
     private var manager: GlyphMatrixManager? = null
     private var reusableBitmap: Bitmap? = null
     private val pixelBuffer = IntArray(REAR_MATRIX_SIZE * REAR_MATRIX_SIZE)
-    private var connected = false
-    private val pendingCallbacks = mutableListOf<() -> Unit>()
+    private val connectState = GlyphConnectState()
 
     override fun connect(onConnected: () -> Unit) {
-        if (connected) {
-            onConnected()
-            return
-        }
-        pendingCallbacks += onConnected
-        if (manager != null) return
+        if (!connectState.enqueue(onConnected)) return
         try {
             if (Build.VERSION.SDK_INT < 33) {
                 Log.d(GLYPH_TAG, "rear matrix needs SDK 33+")
-                pendingCallbacks.clear()
+                connectState.onFailure()
                 return
             }
             val length = Common.getDeviceMatrixLength()
             if (length != REAR_MATRIX_SIZE) {
                 Log.d(GLYPH_TAG, "no 25x25 glyph matrix on this device (length=$length)")
-                pendingCallbacks.clear()
+                connectState.onFailure()
                 return
             }
             val mgr = GlyphMatrixManager.getInstance(appContext)
@@ -90,35 +84,30 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
                         // device id the SDK ships, for cross-device support.
                         val registered = mgr.register(Glyph.DEVICE_23112) ||
                             mgr.register(Glyph.DEVICE_25111p)
-                        connected = registered
                         Log.d(GLYPH_TAG, "glyph service connected, registered=$registered")
                         if (registered) {
-                            val callbacks = pendingCallbacks.toList()
-                            pendingCallbacks.clear()
-                            callbacks.forEach { it() }
+                            connectState.onConnectedSuccess()
                         } else {
                             // Dead manager: allow the next connect() to init again.
+                            connectState.onFailure()
                             manager = null
-                            pendingCallbacks.clear()
                         }
                     } catch (t: Throwable) {
-                        connected = false
+                        connectState.onFailure()
                         manager = null
-                        pendingCallbacks.clear()
                         Log.w(GLYPH_TAG, "rear matrix register failed", t)
                     }
                 }
 
                 override fun onServiceDisconnected(name: ComponentName?) {
-                    connected = false
+                    connectState.onFailure()
                     manager = null
-                    pendingCallbacks.clear()
                 }
             })
         } catch (t: Throwable) {
+            connectState.onFailure()
             manager = null
             Log.w(GLYPH_TAG, "rear matrix unavailable", t)
-            pendingCallbacks.clear()
         }
     }
 
@@ -163,20 +152,14 @@ internal class SegmentGlyphPanelAdapter(context: Context) : RearPanelPort {
 
     private val appContext: Context = context.applicationContext
     private var manager: GlyphManager? = null
-    private var connected = false
-    private val pendingCallbacks = mutableListOf<() -> Unit>()
+    private val connectState = GlyphConnectState()
 
     override fun connect(onConnected: () -> Unit) {
-        if (connected) {
-            onConnected()
-            return
-        }
-        pendingCallbacks += onConnected
-        if (manager != null) return
+        if (!connectState.enqueue(onConnected)) return
         try {
             if (Build.VERSION.SDK_INT < 33) {
                 Log.d(GLYPH_TAG, "glyph segments need SDK 33+")
-                pendingCallbacks.clear()
+                connectState.onFailure()
                 return
             }
             val mgr = GlyphManager.getInstance(appContext)
@@ -185,34 +168,29 @@ internal class SegmentGlyphPanelAdapter(context: Context) : RearPanelPort {
                 override fun onServiceConnected(name: ComponentName?) {
                     try {
                         val registered = mgr.register()
-                        connected = registered
                         Log.d(GLYPH_TAG, "glyph segment service connected, registered=$registered")
                         if (registered) {
-                            val callbacks = pendingCallbacks.toList()
-                            pendingCallbacks.clear()
-                            callbacks.forEach { it() }
+                            connectState.onConnectedSuccess()
                         } else {
+                            connectState.onFailure()
                             manager = null
-                            pendingCallbacks.clear()
                         }
                     } catch (t: Throwable) {
-                        connected = false
+                        connectState.onFailure()
                         manager = null
-                        pendingCallbacks.clear()
                         Log.w(GLYPH_TAG, "glyph segment register failed", t)
                     }
                 }
 
                 override fun onServiceDisconnected(name: ComponentName?) {
-                    connected = false
+                    connectState.onFailure()
                     manager = null
-                    pendingCallbacks.clear()
                 }
             })
         } catch (t: Throwable) {
+            connectState.onFailure()
             manager = null
             Log.w(GLYPH_TAG, "glyph segments unavailable", t)
-            pendingCallbacks.clear()
         }
     }
 
