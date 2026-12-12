@@ -100,6 +100,12 @@ class RemapperStateTest {
         override fun refreshGestureGuard() {
             guardRefreshes++
         }
+
+        var sensorRefreshes = 0
+
+        override fun refreshSensors() {
+            sensorRefreshes++
+        }
     }
 
     private fun state(

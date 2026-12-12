@@ -1,6 +1,8 @@
 package dev.lobha.remapper.action
 
 import android.app.KeyguardManager
+import android.app.NotificationChannel
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
@@ -10,6 +12,8 @@ import android.app.NotificationManager
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import dev.lobha.remapper.service.KeyAccessibilityService
 
 /**
  * The seam between the action dispatch table and the Android system edges it
@@ -84,8 +88,7 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
         // demanding an unlock; unlocked keeps the normal camera intent.
         val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         val intent = Intent(if (locked) STILL_IMAGE_CAMERA_SECURE else STILL_IMAGE_CAMERA)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        launchOrNotify(intent, "Camera")
     }
 
     override fun dispatchMediaKey(keyCode: Int) {
@@ -115,7 +118,55 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
     override fun startApp(packageName: String) {
         val intent = context.packageManager.getLaunchIntentForPackage(packageName)
             ?: throw IllegalStateException("no launch intent for $packageName")
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val label = try {
+            context.packageManager.getApplicationLabel(
+                context.packageManager.getApplicationInfo(packageName, 0),
+            ).toString()
+        } catch (_: Exception) {
+            packageName
+        }
+        launchOrNotify(intent, label)
+    }
+
+    /**
+     * Launches [intent] directly while the accessibility service is bound.
+     * Without it (service off, or paused for a payment), Android blocks
+     * background activity launches from the gesture service — verified on
+     * device — so surface a tappable heads-up notification instead of
+     * silently dropping the launch.
+     */
+    private fun launchOrNotify(intent: Intent, title: String) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (KeyAccessibilityService.instance != null) {
+            context.startActivity(intent)
+            return
+        }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_LAUNCHES,
+                "App launches",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Shown when a gesture opens an app while the key service is off"
+                setShowBadge(false)
+            },
+        )
+        val pending = PendingIntent.getActivity(
+            context,
+            title.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_LAUNCHES)
+            .setSmallIcon(dev.lobha.remapper.R.drawable.ic_stat_remapper)
+            .setContentTitle("Open $title")
+            .setContentText("Tap to open")
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        manager.notify(NOTIFICATION_LAUNCH_ID, notification)
     }
 
     private fun cameraManager(): CameraManager =
@@ -148,6 +199,8 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
     }
 
     companion object {
+        private const val CHANNEL_LAUNCHES = "launches"
+        private const val NOTIFICATION_LAUNCH_ID = 44
         private const val STILL_IMAGE_CAMERA = "android.media.action.STILL_IMAGE_CAMERA"
         private const val STILL_IMAGE_CAMERA_SECURE = "android.media.action.STILL_IMAGE_CAMERA_SECURE"
 

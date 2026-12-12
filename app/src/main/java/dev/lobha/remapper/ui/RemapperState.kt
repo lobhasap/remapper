@@ -37,6 +37,9 @@ interface GestureControl {
 
     /** Re-evaluates the battery guard in the running listener (settings changed in UI). */
     fun refreshGestureGuard()
+
+    /** Re-registers exactly the sensors the current mappings/sequences need. */
+    fun refreshSensors()
 }
 
 /**
@@ -203,11 +206,13 @@ class RemapperState(
     fun setAction(trigger: Trigger, spec: ActionSpec) {
         store.setAction(trigger, spec)
         _actions.value = _actions.value + (trigger to spec)
+        gestures.refreshSensors()
     }
 
     fun resetActions() {
         store.resetActions()
         _actions.value = Trigger.entries.associateWith(store::actionFor)
+        gestures.refreshSensors()
     }
 
     fun upsertSequence(seq: CustomSequence) {
@@ -220,12 +225,14 @@ class RemapperState(
         }
         _sequences.value = next
         store.saveSequences(next)
+        gestures.refreshSensors()
     }
 
     fun deleteSequence(id: String) {
         val next = _sequences.value.filter { it.id != id }
         _sequences.value = next
         store.saveSequences(next)
+        gestures.refreshSensors()
     }
 
     fun startLearning() {

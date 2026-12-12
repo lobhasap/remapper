@@ -279,6 +279,11 @@ class GestureService : Service(), SensorEventListener {
             instance?.refreshBatteryGuard()
         }
 
+        /** Re-registers sensors after trigger mappings/sequences changed. */
+        fun reregisterSensors() {
+            instance?.registerSensors()
+        }
+
         fun start(context: Context) {
             ContextCompat.startForegroundService(
                 context,

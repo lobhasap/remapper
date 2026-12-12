@@ -48,4 +48,6 @@ class AndroidGestureControl(private val context: Context) : GestureControl {
         GestureService.updateSensitivity(chop, twist)
 
     override fun refreshGestureGuard() = GestureService.refreshBatteryGuard()
+
+    override fun refreshSensors() = GestureService.reregisterSensors()
 }
