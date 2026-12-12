@@ -2,6 +2,8 @@ package dev.lobha.remapper.ui
 
 import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.Config
+import dev.lobha.remapper.FakeKeyValueStore
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
@@ -48,37 +50,46 @@ class RemapperStateTest {
         paymentGuardApps = paymentGuardApps,
     )
 
-    private class FakeStore(
-        var stored: Settings,
-        var scan: Int = 250,
-    ) : SettingsStore {
-        var saves = 0
-        val actions = mutableMapOf<Trigger, ActionSpec>(
-            Trigger.KEY_DOUBLE to ActionSpec(ActionType.TORCH),
-        )
-        override fun load(): Settings = stored
-        override fun save(settings: Settings) {
-            stored = settings
-            saves++
+    /**
+     * Test harness over a real [Config] on the shared in-memory store:
+     * seeds settings/scan/actions exactly as the old fake did (KEY_DOUBLE
+     * torched, everything else Do nothing) so state tests exercise the
+     * production persistence path instead of a parallel fake.
+     */
+    private class FakeStore(settings: Settings, scan: Int = 250) {
+        val config = Config(FakeKeyValueStore()) { 0L }.apply {
+            save(settings)
+            this.scanCode = scan
+            Trigger.entries.forEach { trigger ->
+                setAction(
+                    trigger,
+                    if (trigger == Trigger.KEY_DOUBLE) ActionSpec(ActionType.TORCH) else ActionSpec(),
+                )
+            }
         }
 
-        override fun scanCode(): Int = scan
-        override var learning: Boolean = false
-        override fun actionFor(trigger: Trigger): ActionSpec = actions[trigger] ?: ActionSpec()
-        override fun setAction(trigger: Trigger, spec: ActionSpec) {
-            actions[trigger] = spec
-        }
+        var stored: Settings
+            get() = config.settings()
+            set(value) {
+                config.save(value)
+            }
 
-        override fun resetActions() {
-            actions.clear()
-            actions[Trigger.KEY_DOUBLE] = ActionSpec(ActionType.TORCH)
-        }
+        var scan: Int
+            get() = config.scanCode
+            set(value) {
+                config.scanCode = value
+            }
 
-        var storedSequences: List<CustomSequence> = emptyList()
-        override fun sequences(): List<CustomSequence> = storedSequences
-        override fun saveSequences(sequences: List<CustomSequence>) {
-            storedSequences = sequences
-        }
+        var learning: Boolean
+            get() = config.learning
+            set(value) {
+                config.learning = value
+            }
+
+        val actions: Map<Trigger, ActionSpec>
+            get() = Trigger.entries.associateWith { config.actionFor(it) }
+
+        fun scanCode(): Int = config.scanCode
     }
 
     private class FakeGestures : GestureControl {
@@ -116,7 +127,7 @@ class RemapperStateTest {
         previewRearPort: () -> Unit = {},
         detectPaymentAppsPort: () -> Set<String> = { emptySet() },
     ) = RemapperState(
-        store,
+        store.config,
         gestures,
         accessibility,
         togglePaymentsPort = togglePaymentsPort,
@@ -386,7 +397,7 @@ class RemapperStateTest {
         )
         val store = FakeStore(settings())
         val (state, _) = RemapperState(
-            store,
+            store.config,
             FakeGestures(),
             accessibilityEnabled = { true },
             capabilitiesReader = { probeResult },

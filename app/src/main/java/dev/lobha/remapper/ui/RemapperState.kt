@@ -1,28 +1,13 @@
 package dev.lobha.remapper.ui
 
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.Config
 import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-/**
- * Where settings live. One adapter on the phone (SharedPreferences), one in
- * memory for tests. Deliberately has no Android types in its interface.
- */
-interface SettingsStore {
-    fun load(): Settings
-    fun save(settings: Settings)
-    fun scanCode(): Int
-    var learning: Boolean
-    fun actionFor(trigger: Trigger): ActionSpec
-    fun setAction(trigger: Trigger, spec: ActionSpec)
-    fun resetActions()
-    fun sequences(): List<CustomSequence>
-    fun saveSequences(sequences: List<CustomSequence>)
-}
 
 /** The sensor service behind the gesture toggle. */
 interface GestureControl {
@@ -48,7 +33,7 @@ interface GestureControl {
  * calls happen behind it, so the whole screen can run on the JVM with fakes.
  */
 class RemapperState(
-    private val store: SettingsStore,
+    private val config: Config,
     private val gestures: GestureControl,
     private val accessibilityEnabled: () -> Boolean,
     private val capabilitiesReader: () -> AndroidCapabilities = {
@@ -66,7 +51,7 @@ class RemapperState(
     private val previewRearPort: () -> Unit = {},
     private val detectPaymentAppsPort: () -> Set<String> = { emptySet() },
 ) {
-    private val _settings = MutableStateFlow(store.load())
+    private val _settings = MutableStateFlow(config.settings())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
     private val _gesturesEnabled = MutableStateFlow(_settings.value.gesturesEnabled)
@@ -77,16 +62,16 @@ class RemapperState(
         _gesturesEnabled.value = next.gesturesEnabled
     }
 
-    private val _actions = MutableStateFlow(Trigger.entries.associateWith(store::actionFor))
+    private val _actions = MutableStateFlow(Trigger.entries.associateWith(config::actionFor))
     val actions: StateFlow<Map<Trigger, ActionSpec>> = _actions.asStateFlow()
 
-    private val _sequences = MutableStateFlow(store.sequences())
+    private val _sequences = MutableStateFlow(config.customSequences())
     val sequences: StateFlow<List<CustomSequence>> = _sequences.asStateFlow()
 
-    private val _scanCode = MutableStateFlow(store.scanCode())
+    private val _scanCode = MutableStateFlow(config.scanCode)
     val scanCode: StateFlow<Int> = _scanCode.asStateFlow()
 
-    private val _learning = MutableStateFlow(store.learning)
+    private val _learning = MutableStateFlow(config.learning)
     val learning: StateFlow<Boolean> = _learning.asStateFlow()
 
     private val _accessibilityOn = MutableStateFlow(accessibilityEnabled())
@@ -102,12 +87,12 @@ class RemapperState(
      * one refresh seam: lifecycle resume and the payments toggle both call it.
      */
     fun refresh() {
-        setSettings(store.load())
-        _scanCode.value = store.scanCode()
-        _learning.value = store.learning
+        setSettings(config.settings())
+        _scanCode.value = config.scanCode
+        _learning.value = config.learning
         _accessibilityOn.value = accessibilityEnabled()
         _capabilities.value = capabilitiesReader()
-        _sequences.value = store.sequences()
+        _sequences.value = config.customSequences()
 
         val current = _settings.value
         gestures.sync(current.gesturesEnabled)
@@ -158,7 +143,7 @@ class RemapperState(
     /**
      * Auto-add outcome: unions [found] into the watch list and returns the
      * message for the section to display — the whole decision (detected set
-     * diff + wording) lives here, testable with the fake store.
+     * diff + wording) lives here, testable on the JVM.
      */
     fun autoAddPaymentApps(found: Set<String>): String {
         val added = found - _settings.value.paymentGuardApps
@@ -208,14 +193,14 @@ class RemapperState(
     }
 
     fun setAction(trigger: Trigger, spec: ActionSpec) {
-        store.setAction(trigger, spec)
+        config.setAction(trigger, spec)
         _actions.value = _actions.value + (trigger to spec)
         gestures.refreshSensors()
     }
 
     fun resetActions() {
-        store.resetActions()
-        _actions.value = Trigger.entries.associateWith(store::actionFor)
+        config.resetActions()
+        _actions.value = Trigger.entries.associateWith(config::actionFor)
         gestures.refreshSensors()
     }
 
@@ -228,19 +213,19 @@ class RemapperState(
             current + seq
         }
         _sequences.value = next
-        store.saveSequences(next)
+        config.saveCustomSequences(next)
         gestures.refreshSensors()
     }
 
     fun deleteSequence(id: String) {
         val next = _sequences.value.filter { it.id != id }
         _sequences.value = next
-        store.saveSequences(next)
+        config.saveCustomSequences(next)
         gestures.refreshSensors()
     }
 
     fun startLearning() {
-        store.learning = true
+        config.learning = true
         _learning.value = true
     }
 
@@ -253,7 +238,7 @@ class RemapperState(
     private fun update(persist: Boolean = true, change: (Settings) -> Settings) {
         val next = change(_settings.value).normalized()
         setSettings(next)
-        if (persist) store.save(next)
+        if (persist) config.save(next)
     }
 
     /**
@@ -262,7 +247,7 @@ class RemapperState(
      * slider onValueChangeFinished, so a drag writes once, not per frame.
      */
     fun persistSliders() {
-        store.save(_settings.value)
+        config.save(_settings.value)
         gestures.refreshGestureGuard()
     }
 }

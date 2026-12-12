@@ -6,47 +6,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private typealias InMemoryStore = FakeKeyValueStore
+
 class ConfigTest {
-
-    private class InMemoryStore : KeyValueStore {
-        val values = mutableMapOf<String, Any>()
-
-        override fun getBoolean(key: String, def: Boolean) = values[key] as? Boolean ?: def
-        override fun getInt(key: String, def: Int) = values[key] as? Int ?: def
-        override fun getLong(key: String, def: Long) = values[key] as? Long ?: def
-        override fun getFloat(key: String, def: Float) = values[key] as? Float ?: def
-        override fun getString(key: String, def: String?) = values[key] as? String ?: def
-        override fun put(key: String, value: Boolean) {
-            values[key] = value
-        }
-
-        override fun put(key: String, value: Int) {
-            values[key] = value
-        }
-
-        override fun put(key: String, value: Long) {
-            values[key] = value
-        }
-
-        override fun put(key: String, value: Float) {
-            values[key] = value
-        }
-
-        override fun put(key: String, value: String) {
-            values[key] = value
-        }
-
-        var putAllCalls = 0
-
-        override fun putAll(entries: Map<String, Any>) {
-            putAllCalls++
-            values.putAll(entries)
-        }
-
-        override fun remove(key: String) {
-            values.remove(key)
-        }
-    }
 
     private var now = 1_000L
     private val store = InMemoryStore()
@@ -163,6 +125,37 @@ class ConfigTest {
         assertEquals(snapshot, config.settings())
         assertFalse(config.consumeKey)
         assertTrue(config.gesturesEnabled)
+    }
+
+    @Test
+    fun everySettingsFieldRoundTrips() {
+        // Every field differs from its default, so a save()/settings()
+        // omission for any field (the rear* fields included) fails here.
+        val expected = Settings.defaults().copy(
+            consumeKey = false,
+            cameraShutter = false,
+            gesturesEnabled = true,
+            onlyWhenUnlocked = true,
+            ignoreGesturesWhenLocked = true,
+            ignoreCameraWhenLocked = true,
+            batteryGuard = true,
+            batteryGuardPercent = 33,
+            batteryGuardSaver = false,
+            hapticStrength = 1,
+            chopSensitivity = 1.7f,
+            twistSensitivity = 0.7f,
+            keepAccessibility = true,
+            paymentGuard = true,
+            paymentGuardApps = setOf("com.example.bank", "com.example.pay"),
+            rearMatrixDisplay = true,
+            rearScheduleEnabled = true,
+            rearStartMinutes = 61,
+            rearEndMinutes = 1300,
+        )
+
+        config.save(expected)
+
+        assertEquals(expected, Config(store) { now }.settings())
     }
 
     @Test

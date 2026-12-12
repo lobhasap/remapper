@@ -49,7 +49,7 @@ fun RemapperScreen() {
     val context = LocalContext.current
     val state = remember {
         RemapperState(
-            store = ConfigSettingsStore(Config(context)),
+            config = Config(context),
             gestures = AndroidGestureControl(context),
             accessibilityEnabled = { KeyAccessibilityService.isEnabled(context) },
             capabilitiesReader = { AndroidCapabilitiesProbe.read(context) },
