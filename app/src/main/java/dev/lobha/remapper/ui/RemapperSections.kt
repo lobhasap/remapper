@@ -794,10 +794,7 @@ internal fun CustomSequencesSection(
     onAppsPickerOpen: () -> Unit = {},
 ) {
     var editingId by remember { mutableStateOf<String?>(null) }
-    var draftSteps by remember { mutableStateOf(listOf<Trigger>()) }
-    var draftAction by remember { mutableStateOf(ActionSpec()) }
-    var draftText by remember { mutableStateOf("") }
-    var draftStyle by remember { mutableStateOf(RearTextStyle.STATIC) }
+    val draft = remember { SequenceDraft() }
     var actionPickerOpen by remember { mutableStateOf(false) }
     var appPickerOpen by remember { mutableStateOf(false) }
 
@@ -810,20 +807,14 @@ internal fun CustomSequencesSection(
 
     fun openNew() {
         editingId = "new"
-        draftSteps = emptyList()
-        draftAction = ActionSpec()
-        draftText = ""
-        draftStyle = RearTextStyle.STATIC
+        draft.openNew()
         actionPickerOpen = false
         appPickerOpen = false
     }
 
     fun openExisting(seq: CustomSequence) {
         editingId = seq.id
-        draftSteps = seq.steps
-        draftAction = seq.action
-        draftText = seq.rearText
-        draftStyle = seq.rearStyle
+        draft.openExisting(seq)
         actionPickerOpen = false
         appPickerOpen = false
     }
@@ -858,33 +849,25 @@ internal fun CustomSequencesSection(
         } else {
             Text("Steps (in order, within 2 seconds each)", fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
-            if (draftSteps.isEmpty()) {
+            if (draft.steps.isEmpty()) {
                 Text(
                     "No steps yet — tap inputs below to add (2 to 5).",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            draftSteps.forEachIndexed { index, trigger ->
+            draft.steps.forEachIndexed { index, trigger ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("${index + 1}. ${trigger.label}", fontSize = 14.sp, modifier = Modifier.weight(1f))
                     TextButton(
-                        onClick = {
-                            draftSteps = draftSteps.toMutableList().also { it.removeAt(index) }
-                        },
+                        onClick = { draft.removeStepAt(index) },
                     ) { Text("Remove") }
                 }
             }
-            val doNothingSteps = draftSteps.mapIndexedNotNull { index, step ->
-                if ((actions[step] ?: ActionSpec()).type == ActionType.NONE) {
-                    "${index + 1} (${step.label})"
-                } else {
-                    null
-                }
-            }
+            val doNothingSteps = draft.doNothingStepLabels(actions)
             if (doNothingSteps.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -903,8 +886,8 @@ internal fun CustomSequencesSection(
                 Trigger.entries.forEach { trigger ->
                     FilterChip(
                         selected = false,
-                        enabled = draftSteps.size < 5,
-                        onClick = { draftSteps = draftSteps + trigger },
+                        enabled = draft.canAddStep,
+                        onClick = { draft.addStep(trigger) },
                         label = { Text(trigger.label) },
                     )
                 }
@@ -912,7 +895,7 @@ internal fun CustomSequencesSection(
             Spacer(Modifier.height(14.dp))
             Text("Output", fontSize = 14.sp, fontWeight = FontWeight.Medium)
             ServiceRow(
-                title = draftAction.display,
+                title = draft.action.display,
                 subtitle = "Runs when the chain completes — tap to change",
                 value = "SET",
                 valueColor = MaterialTheme.colorScheme.primary,
@@ -922,8 +905,8 @@ internal fun CustomSequencesSection(
             Text("Rear panel text (optional)", fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
-                value = draftText,
-                onValueChange = { draftText = it.take(16) },
+                value = draft.rearText,
+                onValueChange = { draft.updateRearText(it) },
                 label = { Text("Text to display") },
                 placeholder = { Text("e.g. HI!") },
                 singleLine = true,
@@ -944,8 +927,8 @@ internal fun CustomSequencesSection(
             ) {
                 RearTextStyle.entries.forEach { style ->
                     FilterChip(
-                        selected = draftStyle == style,
-                        onClick = { draftStyle = style },
+                        selected = draft.rearStyle == style,
+                        onClick = { draft.updateRearStyle(style) },
                         label = {
                             Text(
                                 style.name.lowercase().replaceFirstChar { it.uppercase() },
@@ -970,23 +953,15 @@ internal fun CustomSequencesSection(
                 TextButton(onClick = { editingId = null }) { Text("Cancel") }
                 Spacer(Modifier.width(8.dp))
                 Button(
-                    enabled = draftSteps.size >= 2,
+                    enabled = draft.canSave,
                     onClick = {
                         val id = if (editingId == "new") UUID.randomUUID().toString() else editingId ?: return@Button
-                        onSave(
-                            CustomSequence(
-                                id = id,
-                                steps = draftSteps,
-                                action = draftAction,
-                                rearText = draftText.trim(),
-                                rearStyle = draftStyle,
-                            ),
-                        )
+                        onSave(draft.toSequence(id))
                         editingId = null
                     },
                 ) { Text("Save sequence") }
             }
-            if (draftSteps.size < 2) {
+            if (!draft.canSave) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Add at least 2 steps to save.",
@@ -1001,13 +976,13 @@ internal fun CustomSequencesSection(
         ActionSheet(
             title = "Sequence output",
             subtitle = "Runs when the chain completes",
-            current = draftAction,
+            current = draft.action,
             onDismiss = { actionPickerOpen = false },
             onPick = { type ->
                 actionPickerOpen = false
                 when (type.picker) {
                     Picker.APP -> appPickerOpen = true
-                    Picker.NONE -> draftAction = ActionSpec(type)
+                    Picker.NONE -> draft.updateAction(ActionSpec(type))
                 }
             },
         )
@@ -1018,7 +993,7 @@ internal fun CustomSequencesSection(
             apps = apps,
             onDismiss = { appPickerOpen = false },
             onPick = { app ->
-                draftAction = ActionSpec(ActionType.OPEN_APP, ActionParams.App(app.pkg, app.label))
+                draft.updateAction(ActionSpec(ActionType.OPEN_APP, ActionParams.App(app.pkg, app.label)))
                 appPickerOpen = false
             },
         )
