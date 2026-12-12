@@ -81,7 +81,12 @@ internal object CustomSequenceEngine {
 
     private val matcher = SequenceMatcher()
 
-    fun onTrigger(context: Context, identity: TriggerIdentity, runOutput: (ActionSpec) -> Unit) {
+    fun onTrigger(
+        context: Context,
+        identity: TriggerIdentity,
+        publishContext: PublishContext? = null,
+        runOutput: (ActionSpec) -> Unit,
+    ) {
         if (identity !is TriggerIdentity.Fired) return
         val app = context.applicationContext
         val sequences = try {
@@ -99,7 +104,7 @@ internal object CustomSequenceEngine {
             } catch (t: Throwable) {
                 Log.w(TAG, "sequence action failed", t)
             }
-            BackMatrixDisplay.showCustom(app, seq)
+            BackMatrixDisplay.showCustom(app, seq, publishContext)
         }
     }
 }

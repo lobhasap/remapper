@@ -131,6 +131,41 @@ class RearAnimationsTest {
         assertTrue(rearScheduleAllowed(always, 1439))
     }
 
+    @Test
+    fun rearEntryAllowedCombinesToggleBatteryAndSchedule() {
+        val base = Settings.defaults()
+        val on = base.copy(
+            rearMatrixDisplay = true,
+            batteryGuard = true,
+            batteryGuardPercent = 20,
+            batteryGuardSaver = true,
+            rearScheduleEnabled = true,
+            rearStartMinutes = 540,
+            rearEndMinutes = 1260,
+        )
+        // All gates pass inside the window above the limit.
+        assertTrue(rearEntryAllowed(on, levelPercent = 80, saverOn = false, currentMinutes = 600))
+        // Toggle off blocks even inside the window with battery to spare.
+        assertFalse(
+            rearEntryAllowed(
+                on.copy(rearMatrixDisplay = false),
+                levelPercent = 80, saverOn = false, currentMinutes = 600,
+            ),
+        )
+        // Battery paused blocks even inside the window.
+        assertFalse(rearEntryAllowed(on, levelPercent = 10, saverOn = false, currentMinutes = 600))
+        assertFalse(rearEntryAllowed(on, levelPercent = 90, saverOn = true, currentMinutes = 600))
+        // Outside the daily window blocks even with battery to spare.
+        assertFalse(rearEntryAllowed(on, levelPercent = 80, saverOn = false, currentMinutes = 480))
+        // Schedule off: time never blocks.
+        assertTrue(
+            rearEntryAllowed(
+                on.copy(rearScheduleEnabled = false),
+                levelPercent = 80, saverOn = false, currentMinutes = 480,
+            ),
+        )
+    }
+
     private fun sourceWith(markerX: Int, width: Int = 30): List<List<Float>> =
         List(REAR_MATRIX_SIZE) { y -> List(width) { x -> if (y == 12 && x == markerX) 1f else 0f } }
 

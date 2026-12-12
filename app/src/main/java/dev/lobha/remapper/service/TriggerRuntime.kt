@@ -112,8 +112,8 @@ internal class TriggerRuntime(
             sequenceActions: () -> KeyActions?,
         ): (TriggerIdentity, PublishContext) -> Unit = { identity, publishContext ->
             Events.publishTrigger(identity)
-            BackMatrixDisplay.onTrigger(context, identity)
-            CustomSequenceEngine.onTrigger(context, identity) { spec ->
+            BackMatrixDisplay.onTrigger(context, identity, publishContext)
+            CustomSequenceEngine.onTrigger(context, identity, publishContext) { spec ->
                 runSequenceOutput(context, sequenceActions(), spec, publishContext)
             }
         }
