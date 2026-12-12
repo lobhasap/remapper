@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.Events
+import dev.lobha.remapper.TriggerIdentity
+import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.gesture.GestureRecognizer
 import kotlin.math.abs
@@ -177,6 +179,9 @@ internal fun GesturePracticeScreen(
                     detected = hit
                     counts = session.counts.toMap()
                     hapticNow.performHapticFeedback(HapticFeedbackType.LongPress)
+                    // Rear flash mirrors a real fire (same gates: toggle,
+                    // battery, schedule) — practice still fires no action.
+                    BackMatrixDisplay.onTrigger(context, TriggerIdentity.Fired(hit))
                 }
             }
 

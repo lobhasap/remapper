@@ -158,23 +158,25 @@ class TwistDetector {
     }
 
     private companion object {
-        const val BASE_THRESHOLD = 3.3f
-        const val AXIS_DOMINANCE = 1.1f
-        const val MAX_LINEAR = 9.0f
+        const val BASE_THRESHOLD = 1.9f
+        const val AXIS_DOMINANCE = 0.85f
+        const val MAX_LINEAR = 14.0f
         const val REFRACTORY_MS = 110L
-        const val WINDOW_MS = 700L
+        const val WINDOW_MS = 900L
         const val REQUIRED_SWINGS = 2
         const val COOLDOWN_MS = 1200L
     }
 }
 
 /**
- * Flip the phone face down and keep it there for a moment. Fires once per flip;
- * re-arms when the phone is turned back over.
+ * Flip the phone face down and keep it there for about a second. Fires once
+ * per flip; re-arms when the phone is turned back over. A quick flip-over
+ * (under the hold time) never fires.
  */
 class FlipDetector {
 
     private var faceDownSince = 0L
+    private var lastBelowAt = 0L
 
     // Starts disarmed: firing needs a face-up -> face-down transition, so
     // sensors (re)starting while the phone already lies face down never fire.
@@ -182,19 +184,27 @@ class FlipDetector {
 
     fun reset() {
         faceDownSince = 0L
+        lastBelowAt = 0L
         armed = false
     }
 
     fun onRawAccel(values: FloatArray, now: Long): Boolean {
         val z = values[2]
         if (z < FACE_DOWN) {
-            if (faceDownSince == 0L) faceDownSince = now
+            if (faceDownSince == 0L || now - lastBelowAt > MAX_SAMPLE_GAP_MS) {
+                // First below-threshold sample, or a delivery gap (batched
+                // sensors): the hold clock restarts rather than crediting
+                // the gap as held time.
+                faceDownSince = now
+            }
+            lastBelowAt = now
             if (armed && now - faceDownSince >= HOLD_MS) {
                 armed = false
                 return true
             }
         } else if (z > FACE_UP) {
             faceDownSince = 0L
+            lastBelowAt = 0L
             armed = true
         }
         return false
@@ -203,7 +213,8 @@ class FlipDetector {
     private companion object {
         const val FACE_DOWN = -8.6f
         const val FACE_UP = -5f
-        const val HOLD_MS = 500L
+        const val HOLD_MS = 1000L
+        const val MAX_SAMPLE_GAP_MS = 250L
     }
 }
 

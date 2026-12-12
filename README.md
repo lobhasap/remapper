@@ -386,7 +386,7 @@ By default, gestures work with the screen off, and gesture detection does not de
 
 - Chop misfires as twist (or the reverse): lower the chop slider first, then the twist slider. Chop is gated by rotation around the twist axis, twist by strong linear acceleration.
 - The detector windows are tuned for a phone held in the hand. Very light shakes may not register; very aggressive wrist motion may.
-- Flip needs the screen genuinely facing down for about half a second.
+- Flip needs the screen genuinely facing down for about a second — a quick flip-over won't trigger it.
 - Not sure a gesture is registering? Tap **Practice gestures** at the bottom of the Motion gestures card: it shows each detected gesture, the action it would run, attempt counters and live strength meters — nothing fires while you practice.
 
 ### When locked

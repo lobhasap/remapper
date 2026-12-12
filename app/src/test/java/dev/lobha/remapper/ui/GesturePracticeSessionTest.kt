@@ -41,12 +41,13 @@ class GesturePracticeSessionTest {
     fun flipIsDetectedAndCounted() {
         val s = session()
         s.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
-        s.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1000, hasLinearSensor = true)
-        s.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1400, hasLinearSensor = true)
-        assertEquals(
-            Trigger.GESTURE_FLIP,
-            s.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1500, hasLinearSensor = true),
-        )
+        var t = 1000L
+        var detected: Trigger? = null
+        while (t <= 2000) {
+            detected = s.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true)
+            t += 100
+        }
+        assertEquals(Trigger.GESTURE_FLIP, detected)
         assertEquals(1, s.count(Trigger.GESTURE_FLIP))
     }
 

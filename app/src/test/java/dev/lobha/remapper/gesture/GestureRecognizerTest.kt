@@ -52,6 +52,57 @@ class GestureRecognizerTest {
     }
 
     @Test
+    fun twistSuppressedWhileFlipping() {
+        val r = recognizer()
+        // Face up, then a flip-over: yaw swings during near-face-down transit
+        // are a flip, not a twist — even two alternating swings must not fire.
+        r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
+        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))
+        r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1100, hasLinearSensor = true)
+        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1200))
+        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1300))
+
+        // Back face-up and settled: twist works again.
+        r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 1400, hasLinearSensor = true)
+        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 2000))
+        assertEquals(
+            Trigger.GESTURE_TWIST,
+            r.onGyroscope(floatArrayOf(0f, -5f, 0f), 2200),
+        )
+    }
+
+    @Test
+    fun twistSuppressedPastVertical() {
+        val r = recognizer()
+        // Face-up: first swing counts.
+        r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
+        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))
+        // Phone rotates past vertical (z <= 0, sideways flip-over ~120 deg):
+        // the return swing must not complete a twist.
+        r.onAccelerometer(floatArrayOf(0f, 0f, -2f), 1100, hasLinearSensor = true)
+        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1200))
+        // Face-up again: a fresh alternating pair works normally.
+        r.onAccelerometer(floatArrayOf(0f, 0f, 2f), 1300, hasLinearSensor = true)
+        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1400))
+        assertEquals(
+            Trigger.GESTURE_TWIST,
+            r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1600),
+        )
+    }
+
+    @Test
+    fun gentleTwistStillFires() {
+        // A smaller wrist twist (2.2 rad/s yaw with some pitch/roll mixed in)
+        // still counts as two alternating swings at default sensitivity.
+        val r = recognizer()
+        assertNull(r.onGyroscope(floatArrayOf(0.5f, 2.2f, 0.5f), 1000))
+        assertEquals(
+            Trigger.GESTURE_TWIST,
+            r.onGyroscope(floatArrayOf(-0.5f, -2.2f, 0.5f), 1300),
+        )
+    }
+
+    @Test
     fun sameDirectionSwingsDoNotCount() {
         val r = recognizer()
         assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))
@@ -70,14 +121,41 @@ class GestureRecognizerTest {
     @Test
     fun flipNeedsTheHold() {
         val r = recognizer()
-        // Face up first: flip arms only after a face-up reading.
+        // Face up first: flip arms only after a face-up reading. Then a
+        // continuous face-down stream (sensor-rate samples) fires at 1 s.
         assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true))
-        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1000, hasLinearSensor = true))
-        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1400, hasLinearSensor = true))
-        assertEquals(
-            Trigger.GESTURE_FLIP,
-            r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1500, hasLinearSensor = true),
-        )
+        var fired: Trigger? = null
+        var t = 1000L
+        while (t <= 2000) {
+            val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true)
+            if (t < 2000) assertNull(result) else fired = result
+            t += 100
+        }
+        assertEquals(Trigger.GESTURE_FLIP, fired)
+    }
+
+    @Test
+    fun quickFlipDoesNotFire() {
+        val r = recognizer()
+        // Face up (armed), a brisk flip face-down and straight back up:
+        // sub-threshold for only ~300 ms, never reaching the 1 s hold.
+        r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
+        var t = 1000L
+        repeat(15) {
+            assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true))
+            t += 20
+        }
+        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, 10f), t, hasLinearSensor = true))
+        // A later genuine hold still fires (continuous samples, 1 s hold).
+        var fired: Trigger? = null
+        var ft = t + 100
+        while (ft <= t + 1200) {
+            val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), ft, hasLinearSensor = true)
+            if (ft < t + 1100) assertNull(result)
+            if (result != null && fired == null) fired = result
+            ft += 100
+        }
+        assertEquals(Trigger.GESTURE_FLIP, fired)
     }
 
     @Test
@@ -93,18 +171,24 @@ class GestureRecognizerTest {
     fun flipRearmsWhenTurnedOver() {
         val r = recognizer()
         r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
-        r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1000, hasLinearSensor = true)
-        assertEquals(
-            Trigger.GESTURE_FLIP,
-            r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1500, hasLinearSensor = true),
-        )
+        var fired: Trigger? = null
+        var t = 1000L
+        while (t <= 2000) {
+            val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true)
+            if (t < 2000) assertNull(result) else fired = result
+            t += 100
+        }
+        assertEquals(Trigger.GESTURE_FLIP, fired)
 
-        r.onAccelerometer(floatArrayOf(0f, 0f, 5f), 1600, hasLinearSensor = true)
-        r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 2000, hasLinearSensor = true)
-        assertEquals(
-            Trigger.GESTURE_FLIP,
-            r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 2500, hasLinearSensor = true),
-        )
+        r.onAccelerometer(floatArrayOf(0f, 0f, 5f), 2100, hasLinearSensor = true)
+        fired = null
+        t = 2200
+        while (t <= 3200) {
+            val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true)
+            if (t < 3200) assertNull(result) else fired = result
+            t += 100
+        }
+        assertEquals(Trigger.GESTURE_FLIP, fired)
     }
 
     // ------------------------------------------------------------ cross-gating
