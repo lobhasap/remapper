@@ -9,17 +9,17 @@ Chop / twist / flip ──────────┘
 ```
 
 <!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
-[![Release v2.6](https://img.shields.io/badge/release-v2.6-blue)](https://github.com/lobhasap/remapper/releases/latest)
+[![Release v2.7](https://img.shields.io/badge/release-v2.7-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
-Built with Kotlin and Jetpack Compose. About 2 MB installed, no internet permission, no analytics. No root, no Magisk, no Shizuku.
+Built with Kotlin and Jetpack Compose. About 2.5 MB installed, no internet permission, no analytics. No root, no Magisk, no Shizuku.
 
 > **New to the app?** Install takes a minute: [Quick start](#quick-start). The rest of this page is the reference — feature details, optional ADB grants, how it works under the hood, and measured battery numbers.
 
 **First time here?** Follow Screenshots → Quick start → Setup on the phone. Everything from Features onwards is reference.
 
-> **v2.6 — rupee-only support messaging.** Support copy in the app and README now says even ₹1 only (dollar amounts removed). See [CHANGELOG.md](CHANGELOG.md).
+> **v2.7 — findings fixes, gesture tuning, toolchain majors.** Twist/flip/practice refinements, the full code-review backlog (watchdog reconcile, sequence ordering/guards, sensor power, caches), and Gradle 9.6 / AGP 9.5 / Kotlin 2.3 with generated baseline profiles. See [CHANGELOG.md](CHANGELOG.md).
 
 > **Support Remapper** — free forever, built by one indie developer in spare hours (no ads, no tracking, no account). If it helps you, a tip via [Razorpay](https://razorpay.me/@lobhasamitpaithankar) — even ₹1 — genuinely helps keep it growing. Thank you! Details in [Support](#support).
 
@@ -73,7 +73,7 @@ In the order you would meet them: start at home, free and map the key, add seque
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/07-motion.png" width="280"/><br/><sub><b>7. Motion gestures</b> — chop / twist / flip triggers with sensitivity sliders</sub></td>
-    <td align="center"><img src="docs/screenshots/08-practice.png" width="280"/><br/><sub><b>8. Practice gestures</b> — make a gesture and see what it would trigger, with strength meters and counters; nothing fires</sub></td>
+    <td align="center"><img src="docs/screenshots/08-practice.png" width="280"/><br/><sub><b>8. Practice gestures</b> — make a gesture and see its rear-panel animation preview plus what it would trigger, with strength meters and counters; nothing fires</sub></td>
   </tr>
 </table>
 
@@ -165,9 +165,9 @@ That's the whole install — no root, no computer needed for the basics. The ext
 
 ## Download & install
 
-Grab the latest APK (**v2.6**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+Grab the latest APK (**v2.7**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9/v2.0/v2.1/v2.2/v2.3/v2.4/v2.5 → v2.6 installs in place and keeps your settings.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9/v2.0/v2.1/v2.2/v2.3/v2.4/v2.5/v2.6 → v2.7 installs in place and keeps your settings.
 
 ### Install from a release
 
@@ -181,7 +181,7 @@ See [CHANGELOG.md](CHANGELOG.md) — one row per release, newest first.
 
 ### Build from source
 
-Requirements: JDK 17+, Android SDK platform 34.
+Requirements: JDK 17+, Android SDK platform 36.
 
 Optional — rear Glyph Matrix (Glyph Matrix devices): the Nothing Glyph SDK AAR is **not redistributed** with this repo. To build with rear-panel flashes, download `glyph-matrix-sdk-2.0.aar` from Nothing's GDK and place it in `app/libs/`. Without it the app builds and runs with rear flashes disabled (the panel adapter is stubbed out at build time).
 
@@ -341,7 +341,7 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 - **Capture the press** (on): the service swallows the key, so Nothing OS never sees it. Turn it off to let Nothing OS keep handling the key (useful if you want Essential Space on single press and only want to steal double/long).
 - **Camera shutter** (on): while a camera app is in front, any key press taps the on-screen shutter instead of running shortcuts. Works in photo and video modes, in Nothing's camera and other camera apps. Off means the key keeps its normal mapping inside the camera.
 - **Keep enabled after updates** (off): Android can drop enabled accessibility services when an app is updated, which silently kills the key. With this on, the app re-enables its own service after an update or reboot. It needs a one-time `WRITE_SECURE_SETTINGS` grant over ADB; the app shows the exact command when the toggle is on.
-- **Rear matrix** (off): on Nothing Phone (3), its locked animation flashes on the back Glyph Matrix panel for about two seconds whenever a key press or gesture fires. It follows the battery guard too: no flashes while paused (see [Battery guard](#battery-guard)). **Preview rear matrix** in **Feel** plays the double-press animation on demand. Glyph Matrix displays only (verified on Phone (3)). With **Rear schedule** on in **Feel**, flashes only happen inside your daily window (start/end times; end before start = overnight), like a scheduled always-on display; the preview button still works any time.
+- **Rear matrix** (off): on Nothing Phone (3), its locked animation flashes on the back Glyph Matrix panel for about two seconds whenever a key press or gesture fires. It follows the battery guard too: no flashes while paused (see [Battery guard](#battery-guard)). **Preview rear matrix** in **Feel** plays the double-press animation on demand. Glyph Matrix displays (verified on Phone (3)); segment models downsample best-effort. With **Rear schedule** on in **Feel**, flashes only happen inside your daily window (start/end times; end before start = overnight), like a scheduled always-on display; the preview button still works any time.
 - **When locked**: three independent guards for the lock screen — *Ignore key*, *Ignore gestures* and *Ignore camera launch*. See [When locked](#when-locked).
 
 ### Motion gestures
@@ -360,14 +360,14 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 - **Arbitration**: recent rotation around the twist axis cancels a chop, strong linear acceleration cancels a twist, and one motion episode fires at most one shortcut. That is why a chop no longer opens the camera.
 - **Sensitivity sliders** scale each detector's threshold. Lower a slider if the two gestures get confused; raise it if a gesture needs too much force.
 
-By default, gestures work with the screen off, and gesture detection does not depend on the accessibility service (actions that need it — navigation, screenshots, and gesture-launched activities like Open camera/Open app — still do; when the key service is paused for a payment, Android may block gesture-launched activities).
+By default, gestures work with the screen off, and gesture detection does not depend on the accessibility service (actions that need it — navigation, screenshots, and gesture-launched activities like Open camera/Open app — still do; when the key service is off or paused for a payment, Android blocks background activity launches, so instead of failing silently those gestures show a tappable heads-up notification that opens the target).
 
 ### Tuning gestures
 
 - Chop misfires as twist (or the reverse): lower the chop slider first, then the twist slider. Chop is gated by rotation around the twist axis, twist by strong linear acceleration.
 - The detector windows are tuned for a phone held in the hand. Very light shakes may not register; very aggressive wrist motion may.
 - Flip needs the screen genuinely facing down for about a second while held in hand — a quick flip-over won't trigger it, and neither will leaving the phone resting face-down on a table.
-- Not sure a gesture is registering? Tap **Practice gestures** at the bottom of the Motion gestures card: it previews each gesture's rear-panel animation on screen (and flashes the real panel), shows the action it would run, attempt counters and live strength meters — nothing fires while you practice.
+- Not sure a gesture is registering? Tap **Practice gestures** at the bottom of the Motion gestures card: it previews each gesture's rear-panel animation on screen (and flashes the real panel), shows the action it would run, attempt counters, live strength meters and a last-twist-attempt diagnostic (peak yaw, axis dominance, linear jolt) — nothing fires while you practice.
 
 ### When locked
 
@@ -416,7 +416,7 @@ UPI and banking apps (Google Pay, PhonePe, Paytm, BHIM, bank apps) refuse to tra
 | Auto-resume when you leave | off | A payment watchdog watches usage stats and puts the key service back once a different app is in front. Needs the Usage-access grant from Settings. |
 | Pause key for payments | — | Manual one-tap toggle in the app, and as a Quick Settings tile ("Remapper key"). Works even with auto-pause off. |
 
-**How it works.** The key service already receives window-change events to detect cameras. When a watched package comes to the front, it removes *only its own entry* from `enabled_accessibility_services` — other services such as TalkBack are untouched — and posts a low-priority "Essential Key paused for payments" notification with a **Resume key** action. The service comes back when any of these happens: the payment watchdog (its own module, independent of the gesture listener) sees a non-watched app in front, you tap **Resume key** on the notification, you tap the Quick Settings tile, or you use the in-app button. Turning the service back on in Android Settings also clears the paused state.
+**How it works.** The key service already receives window-change events to detect cameras. When a watched package comes to the front, it removes *only its own entry* from `enabled_accessibility_services` — other services such as TalkBack are untouched — and posts a low-priority "Essential Key paused for payments" notification with a **Resume key** action. The service comes back when any of these happens: the payment watchdog (its own module, independent of the gesture listener) sees a non-watched app in front, you tap **Resume key** on the notification, you tap the Quick Settings tile, or you use the in-app button. Turning the service back on in Android Settings also clears the paused state. And if the app process dies mid-pause (payment apps are heavy) or the phone reboots, opening the app, tapping the tile, or the next boot reconciles the stranded pause — restarting the watchdog and re-posting the notification instead of leaving the key silently off.
 
 The trigger is simply *which app is in front*, so it works however that app was opened — from the launcher, or from a merchant app firing a UPI intent (Zomato → chooser → GPay). The merchant app itself is never paused; Remapper only steps off while the payment app is in front, and steps back on when the merchant app (or anything else) returns.
 
@@ -435,7 +435,7 @@ Every action works the same from a key press and from a gesture.
 | --- | --- | --- |
 | Do nothing | Ignores the trigger | — |
 | Toggle flashlight | Torch on/off | `CameraManager.setTorchMode` |
-| Open camera | Opens the default camera app | `STILL_IMAGE_CAMERA` intent; blocked while locked if *Ignore camera launch* is on |
+| Open camera | Opens the default camera app | `STILL_IMAGE_CAMERA` intent (the secure variant while locked, so no unlock is demanded first); blocked while locked if *Ignore camera launch* is on |
 | Camera shutter | Takes a photo, or starts/stops video | Finds the shutter in the accessibility tree and taps it |
 | Take screenshot | Opens the system screenshot UI | `GLOBAL_ACTION_TAKE_SCREENSHOT` |
 | Play / pause, next, previous | Media transport | `AudioManager.dispatchMediaKeyEvent` |
@@ -450,24 +450,25 @@ Details worth knowing:
 - **Torch** works with the screen off, but a phone may refuse to turn the flash on while a camera is active. That is the system's limitation, not the app's.
 - **Open camera** asks the system for the default camera app rather than hardcoding Nothing's.
 - **Camera shutter** is also the automatic behavior while a camera is open (see above). It needs the accessibility service; without it, you get a toast.
-- **Screenshot** uses the system screenshot flow (the same one as volume down + power), so you get the preview with share, edit and delete. If the system refuses, the app falls back to capturing and saving the image itself into `Pictures/Screenshots` with the stock `Screenshot_yyyyMMdd-HHmmss.png` naming.
+- **Screenshot** uses the system screenshot flow (the same one as volume down + power), so you get the preview with share, edit and delete. If the system refuses, the app falls back to capturing and saving the image itself (lossless WebP, off the main thread) into `Pictures/Screenshots` with the stock `Screenshot_yyyyMMdd-HHmmss.webp` naming.
 - **Ring cycle** can only reach *silent* if you grant notification policy access (the app links you straight to the right Settings page). Without it, the cycle is ring ↔ vibrate.
 - **Navigation and lock** need the accessibility service; they are performed by the service, not injected.
 - **Open an app** remembers the app's label, so the row still shows what you picked even if the package is later uninstalled (the action then says so).
 
 ### Key test
 
-A live panel that shows the last raw hardware event (`scanCode`, `keyCode`, `deviceId`, DOWN/UP) without firing anything, plus the last action that fired. Use **Learn this key** to re-learn the key after a system update.
+A live panel that shows the last raw hardware event (`scanCode`, `keyCode`, `deviceId`, DOWN/UP) without firing anything, plus the last action that fired. Use **Learn this key** to re-learn the key after a system update — system keys (volume, power, keyboard keys) are ignored while learning, so an accidental press can't capture the wrong key.
 
 ### Custom sequences
 
 Chain two to five inputs — key presses and gestures in any order — and pick an output action for the completed chain (**Custom sequences** card at the bottom of the screen):
 
 - Steps fire in order, each within **2 seconds** of the previous one. A wrong input restarts the chain from that input.
-- **Steps still fire their own actions** — completing the chain runs its output *in addition*, it does not replace them.
+- A step mapped to **Do nothing** never advances the chain (only triggers whose action actually ran are fed to the matcher) — the builder warns about any such step.
+- **Steps still fire their own actions** — completing the chain runs its output *after* the final step's own action, through the same lock/battery guards as any other action; it does not replace them.
 - The output picker is the same action list as the triggers, including **Open an app**.
 
-Each sequence can also carry **rear panel text** (up to 16 characters, typed in the builder) shown on the Phone (3) back panel when the chain completes, in one of four styles: **Static**, **Scroll**, **Blink** or **Reveal**. Leave the text empty for the default double-press animation. Rear flashes follow the **Rear matrix** toggle, the battery guard and the rear schedule like trigger flashes.
+Each sequence can also carry **rear panel text** (up to 16 characters, typed in the builder) shown on the Phone (3) back panel when the chain completes, in one of four styles: **Static**, **Scroll**, **Blink** or **Reveal** (text wider than the 25-column panel scrolls in every style). Leave the text empty for the default double-press animation. Rear flashes follow the **Rear matrix** toggle, the battery guard and the rear schedule like trigger flashes.
 
 ## How it works
 
@@ -512,11 +513,11 @@ The Essential Key is not a normal button. On Nothing OS it arrives as:
 | `source`   | `0x101` (`SOURCE_KEYBOARD`)            |
 | `flags`    | `0x8` (`FLAG_FROM_SYSTEM`)             |
 
-Because the keycode is unknown, remappers that match on `keyCode` cannot see it. Remapper matches on **scanCode 250** (optionally scoped to the input device id, which is stable per phone). If a Nothing OS update changes the scan code, use **Learn this key** in the Key test section: press the key once and the app stores whatever it reports.
+Because the keycode is unknown, remappers that match on `keyCode` cannot see it. Remapper matches on **scanCode 250** (normally also scoped to the learned input device id; if that stored device id no longer exists after a reboot or OS update, matching falls back to scan code alone instead of silently never matching again). If a Nothing OS update changes the scan code, use **Learn this key** in the Key test section: press the key once and the app stores whatever it reports.
 
 ## Battery & performance
 
-_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity. (Later versions add only event-driven checks — the payment guard polls usage stats every five seconds only while paused, and the rear panel lights only for about two seconds per fired action — so these numbers stand.)_
+_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity. (Later versions only reduce this further — sensors now stop entirely while locked when *Ignore gestures* is on and only the sensors mapped gestures need are registered; the payment guard polls usage stats every five seconds only while paused, and the rear panel lights only for about two seconds per fired action — so these numbers stand as an upper bound.)_
 
 ![CPU and battery measurements](docs/stats-battery-performance.svg)
 
@@ -531,8 +532,8 @@ Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** 
 | --- | --- |
 | Cold start | 282 ms |
 | Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.28 MB (v2.6) |
-| Sensors while listening | accelerometer, gyroscope, linear acceleration at 50 Hz |
+| Release APK | 2.51 MB (v2.7) |
+| Sensors while listening | only what mapped gestures need, at ~50 Hz (flip-only: a slow, batched accelerometer) |
 | Processes | one app process, one foreground service |
 
 How they were measured: CPU from `/proc/<pid>/stat` deltas over 60 s with the PID verified stable; battery from the `Charge counter` before and after each 10-minute phase; the app's share from `dumpsys batterystats`; memory from `dumpsys meminfo`; cold start from `am start -W`. These are one-device numbers, not a lab benchmark.
@@ -560,7 +561,7 @@ The app never disables anything else on your phone. The one exception: with the 
 | Lock guards **off** | Key, gestures and camera launch work everywhere by default; turn on only the lock-screen guards you want |
 | Battery guard **off** | Pausing the remapper is your choice; when you do enable it, the Battery Saver link starts on because the system has already asked you to save power |
 | Payment guard **off** | Auto-pausing needs an ADB grant, so it is opt-in; the manual pause button and tile still need the grant to work without opening Settings |
-| Rear Glyph Matrix **off** | The back panel is a new surface; light it up only if you turn **Rear matrix** on in Feel (Glyph Matrix displays) |
+| Rear Glyph Matrix **off** | The back panel is a new surface; light it up only if you turn **Rear matrix** on in Feel (Glyph Matrix displays; segment models best-effort) |
 | Rear schedule **off** | Flashes run at any time until you choose a daily window (default 09:00–21:00); the preview button bypasses the window |
 | Cloud backup **off** | Settings stay local instead of going into Android's cloud backup |
 | No Google Assistant action | Android only lets the system launch the assistant surface; third-party apps cannot, so the app does not pretend |
@@ -602,12 +603,12 @@ The app cannot change these itself (they are secure settings), which is why it s
 - **Accessibility**: needed to intercept the key. It reads only the active window's package name (to know a camera is in front, and whether a watched payment app is), and, in a camera, the shutter button. It never reads or stores screen text.
 - **Foreground service (special use)**: keeps the sensor listener alive.
 - **Notifications**: the unavoidable foreground notification, plus the optional "paused for payments" reminder with its Resume action.
-- **Boot completed**: restarts the gesture listener after a reboot.
+- **Boot completed**: restarts the gesture listener after a reboot and reconciles a payment pause stranded by it.
 - **Battery**: reads the percentage and Battery Saver state locally (no permission, no network) so the optional battery guard can pause the remapper.
 - **Notification policy access** (optional): lets ring cycling reach silent mode.
 - **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*, and take it off the list while a payment app is open when you turn on the payment guard.
 - **PACKAGE_USAGE_STATS / Usage access** (optional, granted in Settings): lets the gesture listener notice you left a payment app and bring the key service back by itself. Nothing else is read.
-- **Rear Glyph Matrix** (Glyph Matrix devices): the app declares Nothing's `com.nothing.ketchum.permission.ENABLE` permission so it can talk to the Glyph service on the device. Local only, like everything else.
+- **Rear Glyph Matrix** (Nothing Glyph devices): the app declares Nothing's `com.nothing.ketchum.permission.ENABLE` permission so it can talk to the Glyph service on the device. Local only, like everything else.
 - **UPI app detection** (local only): *Auto-add payment apps* asks Android which installed apps handle `upi://pay` intents. The results stay in the app's own watch list on this phone.
 - **Cloud backup is off**: settings stay on the device and are not included in Android backup.
 - The app has **no internet permission**. Nothing leaves the phone.
@@ -651,7 +652,7 @@ app/src/main/java/dev/lobha/remapper/
     TriggerDispatcher.kt     guard ordering + dispatch for both inputs
     TriggerRuntime.kt        per-fire snapshot assembly + publish/haptics/run (both services)
     RuntimeState.kt          unified live state: recent triggers, last key, paused, running
-    RearPanelPlayer.kt       rear gating/queue/frame loop behind a panel seam (pure)
+    RearPanelPlayer.kt       rear gating/queue/playback behind a panel seam (pure)
     BackMatrixDisplay.kt     rear Glyph Matrix playback via Nothing GDK (app-mode)
     RearAnimations.kt        locked 25x25 frame animations per trigger (pure)
     SequenceMatcher.kt       custom trigger chains: matching + output/rear dispatch
@@ -667,10 +668,15 @@ app/src/main/java/dev/lobha/remapper/
     RemapperSections.kt      the eleven numbered sections
     ScreenPickers.kt         action/app picker sheets
     AndroidCapabilities.kt   Context capability probe + snapshot
+    GesturePractice.kt       gesture practice (own recognizer, glyph previews)
 app/src/main/res/xml/          accessibility service config + no-backup data rules
+app/src/main/generated/      generated baseline + startup profiles (committed)
 app/src/test/java/...        JVM unit tests
+benchmark/                   macrobenchmark module: baseline profile generation
 docs/RESEARCH.md             what already existed on the market
 docs/screenshots/            the images above
+CHANGELOG.md                 one row per release
+scripts/                     glyph-key-wizard.sh (Nothing GDK key application)
 ```
 
 ## Support
@@ -683,7 +689,7 @@ Remapper is free and stays free — the app's final card (**11 SUPPORT REMAPPER*
 
 ## Development
 
-Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/targetSdk 34, minSdk 30.
+Stack: Gradle 9.6, AGP 9.5.3, Kotlin 2.3.21 (built-in), Compose BOM 2025.09.00, compileSdk 36 / targetSdk 34, minSdk 30. Baseline and startup profiles are generated on a device with `:app:generateBaselineProfile` (the `:benchmark` module) and committed under `app/src/main/generated/`.
 
 ```bash
 ./gradlew :app:testDebugUnitTest    # JVM tests
@@ -693,7 +699,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 
 230 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, and gesture practice sessions.
 
-There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
+GitHub Actions runs the JVM tests and a debug build on every push and PR (`.github/workflows/build.yml`). Release builds are still done locally, because the signing keystore lives outside the repository — run the full forced check (`:app:check :app:assembleDebug :app:assembleRelease`, deleting `app/build/test-results` first so tests actually re-run) before tagging a release.
 
 ## Existing alternatives
 
