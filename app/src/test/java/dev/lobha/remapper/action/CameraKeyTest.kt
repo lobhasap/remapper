@@ -12,7 +12,7 @@ class CameraKeyTest {
     private var tapResult = true
 
     private fun key(packages: Set<String> = setOf("cam.app", "other.cam")) = CameraKey(
-        cameraPackages = packages,
+        discoverPackages = { packages },
         windowPackage = { window },
         tapShutter = {
             tapped++
@@ -50,6 +50,37 @@ class CameraKeyTest {
     fun unknownPackageIsNotACamera() {
         window = "com.example.notes"
         assertFalse(key().isCameraInFront())
+    }
+
+    @Test
+    fun staleCameraListRefreshesAfterInterval() {
+        var now = 0L
+        var packages = setOf("cam.app")
+        var discovers = 0
+        val k = CameraKey(
+            discoverPackages = {
+                discovers++
+                packages
+            },
+            windowPackage = { window },
+            tapShutter = { true },
+            nowMs = { now },
+        )
+        window = "new.cam"
+        assertFalse(k.isCameraInFront())
+        assertEquals(1, discovers)
+
+        // Within the refresh interval the cached list is used as-is, even
+        // though discovery would now return the new camera.
+        packages = setOf("cam.app", "new.cam")
+        now = 30_000
+        assertFalse(k.isCameraInFront())
+        assertEquals(1, discovers)
+
+        // Past the interval the list is rediscovered and recognised.
+        now = 61_000
+        assertTrue(k.isCameraInFront())
+        assertEquals(2, discovers)
     }
 
     @Test

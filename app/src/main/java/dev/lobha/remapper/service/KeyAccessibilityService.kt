@@ -62,7 +62,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     }
 
     private fun buildCameraKey() = CameraKey(
-        cameraPackages = discoverCameraPackages(packageManager),
+        discoverPackages = { discoverCameraPackages(packageManager) },
         windowPackage = { rootInActiveWindow?.packageName?.toString() },
         tapShutter = { CameraShutter.tap(this) },
     )
