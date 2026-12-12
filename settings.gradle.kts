@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Remapper"
-include(":app")
+include(":app", ":benchmark")

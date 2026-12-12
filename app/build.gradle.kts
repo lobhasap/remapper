@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("androidx.baselineprofile")
 }
 
 // Nothing Glyph Matrix SDK is optional and never redistributed with this repo:
@@ -72,8 +73,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
     }
 
     buildTypes {
@@ -108,6 +111,13 @@ android {
     }
 }
 
+// Generated baseline profile is committed in src/main (mergeIntoMain) so
+// release builds ship it without re-running the device generation.
+baselineProfile {
+    mergeIntoMain = true
+    saveInSrc = true
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.09.00"))
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")
@@ -123,6 +133,8 @@ dependencies {
     if (hasGlyphSdk) {
         implementation(files(glyphAar))
     }
+
+    baselineProfile(project(":benchmark"))
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
