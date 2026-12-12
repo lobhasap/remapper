@@ -43,6 +43,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     private val screenshotExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     private lateinit var press: PressResolver
+    private val keyLatch = KeyDecisionLatch()
     private lateinit var cameraKey: CameraKey
     private lateinit var runtime: TriggerRuntime
     private lateinit var config: Config
@@ -80,7 +81,6 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (!config.enabled) return false
 
         if (event.scanCode == config.scanCode || config.learning) {
             Events.publishKey(
@@ -113,49 +113,64 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         if (!matches(event, config)) return false
 
         val settings = config.settings()
-        if (runtime.batteryBlocks(
-                TriggerInput.KEY,
-                settings,
-                BatteryStatus.levelPercent(this),
-                BatteryStatus.saverOn(this),
-            )
-        ) {
-            // Fully disabled: leave the press to the system instead of swallowing it.
-            return false
+        val isDown = event.action == KeyEvent.ACTION_DOWN
+        val freshDown = isDown && event.repeatCount == 0
+
+        // Latch the DOWN decision: repeats and the matching UP reuse it, so
+        // battery level, lock state or camera foreground flipping mid-press
+        // cannot split one physical press into two different decisions.
+        val decision = keyLatch.decide(isDown, freshDown) {
+            when {
+                // Fully disabled: leave the press to the system instead of swallowing it.
+                runtime.batteryBlocks(
+                    TriggerInput.KEY,
+                    settings,
+                    BatteryStatus.levelPercent(this),
+                    BatteryStatus.saverOn(this),
+                ) -> KeyDownDecision.BLOCKED
+
+                // In a camera app the key becomes a shutter: tap the on-screen
+                // button for apps that ignore the hardware key entirely (the
+                // Nothing camera does). "Ignore key" wins on the lock screen,
+                // so a pocket press cannot take a photo.
+                runtime.dispatchShutter(
+                    settings,
+                    getSystemService(KeyguardManager::class.java).isKeyguardLocked,
+                    cameraKey.isCameraInFront(),
+                    freshDown,
+                ) -> KeyDownDecision.SHUTTER
+
+                else -> KeyDownDecision.NORMAL
+            }
         }
 
-        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        when (decision) {
+            KeyDownDecision.BLOCKED -> return false
 
-        // In a camera app the key becomes a shutter: tap the on-screen button for
-        // apps that ignore the hardware key entirely (the Nothing camera does).
-        // "Ignore key" wins on the lock screen, so a pocket press cannot take a photo.
-        if (runtime.dispatchShutter(
-                settings,
-                locked,
-                cameraKey.isCameraInFront(),
-                event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0,
-            )
-        ) {
-            press.reset()
-            handler.removeCallbacks(tick)
-            // Own the key completely here, so no mapped shortcut fires over the camera.
-            return true
-        }
+            KeyDownDecision.SHUTTER -> {
+                press.reset()
+                handler.removeCallbacks(tick)
+                // Own the key completely here, so no mapped shortcut fires over the camera.
+                return true
+            }
 
-        when (event.action) {
-            KeyEvent.ACTION_DOWN -> {
-                if (event.repeatCount == 0) {
-                    press.onDown(event.eventTime)
-                    scheduleNext()
+            KeyDownDecision.NORMAL -> {
+                when (event.action) {
+                    KeyEvent.ACTION_DOWN -> {
+                        if (freshDown) {
+                            press.onDown(event.eventTime)
+                            scheduleNext()
+                        }
+                    }
+
+                    KeyEvent.ACTION_UP -> {
+                        press.onUp(event.eventTime)
+                        scheduleNext()
+                    }
                 }
-            }
-
-            KeyEvent.ACTION_UP -> {
-                press.onUp(event.eventTime)
-                scheduleNext()
+                return settings.consumeKey
             }
         }
-        return settings.consumeKey
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -184,6 +199,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         instance = null
         handler.removeCallbacks(tick)
         press.reset()
+        keyLatch.reset()
         super.onDestroy()
     }
 

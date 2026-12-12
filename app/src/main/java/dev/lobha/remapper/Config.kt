@@ -304,10 +304,6 @@ class Config internal constructor(
         System::currentTimeMillis,
     )
 
-    var enabled: Boolean
-        get() = store.getBoolean("enabled", true)
-        set(value) = store.put("enabled", value)
-
     /** When true, the accessibility service swallows the key so Nothing OS never sees it. */
     var consumeKey: Boolean
         get() = store.getBoolean("consume_key", schemaDefaults.consumeKey)
@@ -518,18 +514,37 @@ class Config internal constructor(
     }
 
     fun actionFor(trigger: Trigger): ActionSpec {
-        val fallback = defaults[trigger] ?: ActionSpec()
-        val raw = store.getString(KEY_ACTIONS, null) ?: return fallback
+        val raw = store.getString(KEY_ACTIONS, null)
+        val all = synchronized(parseLock) {
+            val cached = cachedActions
+            if (cached != null && cachedActionsRaw == raw) {
+                cached
+            } else {
+                parseAllActions(raw).also {
+                    cachedActions = it
+                    cachedActionsRaw = raw
+                }
+            }
+        }
+        return all[trigger] ?: defaults[trigger] ?: ActionSpec()
+    }
+
+    private fun parseAllActions(raw: String?): Map<Trigger, ActionSpec> {
+        if (raw == null) return defaults
         return try {
-            val obj = JSONObject(raw).optJSONObject(trigger.id) ?: return fallback
-            ActionCodec.decode(
-                typeName = obj.optString("type"),
-                arg = obj.optString("arg"),
-                label = obj.optString("label"),
-                fallback = fallback,
-            )
+            val root = JSONObject(raw)
+            Trigger.entries.associateWith { trigger ->
+                val fallback = defaults[trigger] ?: ActionSpec()
+                val obj = root.optJSONObject(trigger.id) ?: return@associateWith fallback
+                ActionCodec.decode(
+                    typeName = obj.optString("type"),
+                    arg = obj.optString("arg"),
+                    label = obj.optString("label"),
+                    fallback = fallback,
+                )
+            }
         } catch (_: Exception) {
-            fallback
+            defaults
         }
     }
 
@@ -555,8 +570,15 @@ class Config internal constructor(
     }
 
     fun customSequences(): List<CustomSequence> {
-        val raw = store.getString(KEY_SEQUENCES, null) ?: return emptyList()
-        return raw.split("\n").mapNotNull { CustomSequenceCodec.decode(it) }
+        val raw = store.getString(KEY_SEQUENCES, null)
+        synchronized(parseLock) {
+            val cached = cachedSequences
+            if (cached != null && cachedSequencesRaw == raw) return cached
+            val parsed = raw?.split("\n")?.mapNotNull { CustomSequenceCodec.decode(it) } ?: emptyList()
+            cachedSequences = parsed
+            cachedSequencesRaw = raw
+            return parsed
+        }
     }
 
     fun saveCustomSequences(sequences: List<CustomSequence>) {
@@ -591,5 +613,15 @@ class Config internal constructor(
             Trigger.GESTURE_TWIST to ActionSpec(ActionType.CAMERA),
             Trigger.GESTURE_FLIP to ActionSpec(ActionType.RINGER_CYCLE),
         )
+
+        // Process-wide parse caches, keyed by the raw stored string: Config
+        // instances are created freely (services, UI store, per-trigger
+        // reads), so the cache lives on the companion and any write changes
+        // the raw string and invalidates naturally on next read.
+        private val parseLock = Any()
+        @Volatile private var cachedActions: Map<Trigger, ActionSpec>? = null
+        @Volatile private var cachedActionsRaw: String? = null
+        @Volatile private var cachedSequences: List<CustomSequence>? = null
+        @Volatile private var cachedSequencesRaw: String? = null
     }
 }

@@ -18,7 +18,6 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -52,6 +51,7 @@ class GestureService : Service(), SensorEventListener {
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            BatteryStatus.invalidate()
             refreshBatteryGuard()
         }
     }
@@ -94,7 +94,8 @@ class GestureService : Service(), SensorEventListener {
         if (batteryPaused == true) return
         // The practice view owns detection while open; never fire actions here.
         if (Events.practiceActive.value) return
-        val now = SystemClock.elapsedRealtime()
+        // Sensor timestamps (not delivery time): correct under sensor batching.
+        val now = event.timestamp / 1_000_000
         val trigger = when (event.sensor.type) {
             Sensor.TYPE_LINEAR_ACCELERATION ->
                 recognizer.onLinearAcceleration(event.values, now)
@@ -118,20 +119,55 @@ class GestureService : Service(), SensorEventListener {
         recognizer.twistSensitivity = config.twistSensitivity
         recognizer.reset()
 
-        linearAcceleration = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
-            ?.also { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        // Register only the sensors the currently-mapped gestures (or custom
+        // sequences using them) can actually fire on. Anything mapped to
+        // "Do nothing" and unused by a sequence costs no sensor power.
+        val sequences = config.customSequences()
+        fun needed(trigger: Trigger): Boolean =
+            config.actionFor(trigger).type != ActionType.NONE ||
+                sequences.any { trigger in it.steps }
+        val chopNeeded = needed(Trigger.GESTURE_CHOP)
+        val twistNeeded = needed(Trigger.GESTURE_TWIST)
+        val flipNeeded = needed(Trigger.GESTURE_FLIP)
 
-        sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            ?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        linearAcceleration = if (chopNeeded) {
+            sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+                ?.also { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        } else {
+            null
+        }
 
-        sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-            ?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        val accelNeeded = flipNeeded || (chopNeeded && linearAcceleration == null)
+        if (accelNeeded) {
+            val accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (accel != null) {
+                val flipOnly = flipNeeded && !chopNeeded && !twistNeeded
+                if (flipOnly) {
+                    // Slow, batched accelerometer is plenty for a 500 ms hold.
+                    sensorManager.registerListener(
+                        this, accel, SensorManager.SENSOR_DELAY_NORMAL, 200_000,
+                    )
+                } else {
+                    sensorManager.registerListener(this, accel, SensorManager.SENSOR_DELAY_GAME)
+                }
+            }
+        }
+
+        if (twistNeeded) {
+            sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+                ?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        }
     }
 
     private fun registerBatteryReceiver() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            // Lock-state changes gate the sensors too: while locked with
+            // "Ignore gestures" on, no sensor runs at all (the big saver).
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
         }
         ContextCompat.registerReceiver(
             this,
@@ -142,13 +178,20 @@ class GestureService : Service(), SensorEventListener {
         receiverRegistered = true
     }
 
-    /** Reads the battery and stops or resumes the sensors to match the policy. */
+    /**
+     * Re-evaluates whether sensors should run: battery policy, plus the lock
+     * guard (sensors off entirely while locked when "Ignore gestures" is on).
+     */
     private fun refreshBatteryGuard() {
-        val paused = BatteryPolicy.paused(
-            config.settings(),
+        val settings = config.settings()
+        val batteryPausedNow = BatteryPolicy.paused(
+            settings,
             BatteryStatus.levelPercent(this),
             BatteryStatus.saverOn(this),
         )
+        val lockedBlocked = settings.ignoreGesturesWhenLocked &&
+            (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true)
+        val paused = batteryPausedNow || lockedBlocked
         if (paused == batteryPaused) return
         batteryPaused = paused
         if (paused) {

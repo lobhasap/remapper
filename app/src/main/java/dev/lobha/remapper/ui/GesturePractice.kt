@@ -5,7 +5,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -145,7 +144,7 @@ internal fun GesturePracticeScreen(
         val hasLinear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                val now = SystemClock.elapsedRealtime()
+                val now = event.timestamp / 1_000_000
                 val meterDue = now - lastMeterAt.longValue >= 50
                 val hit = when (event.sensor.type) {
                     Sensor.TYPE_LINEAR_ACCELERATION -> {

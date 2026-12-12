@@ -36,17 +36,6 @@ object AccessibilityKeeper {
     const val SERVICE =
         "dev.lobha.remapper/dev.lobha.remapper.service.KeyAccessibilityService"
 
-    /**
-     * Adds [service] to a colon-separated enabled-services list exactly once,
-     * dropping empty entries. Pure, so it is tested on the JVM.
-     */
-    fun enabledServicesWith(existing: String?, service: String): String =
-        addServiceEntry(existing, service)
-
-    /** Removes [service] from the list, keeping every other service and the order. */
-    fun enabledServicesWithout(existing: String?, service: String): String =
-        removeServiceEntry(existing, service)
-
     /** Re-enables the service if the user opted in and the permission is granted. */
     fun restore(context: Context): Boolean = guardian(context).restore()
 

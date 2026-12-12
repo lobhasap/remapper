@@ -381,7 +381,11 @@ internal fun SettingSlider(
 
 @Composable
 internal fun TriggerGlyph(trigger: Trigger, color: Color) {
-    Canvas(Modifier.size(22.dp)) {
+    Canvas(
+        Modifier
+            .size(22.dp)
+            .semantics { contentDescription = trigger.label },
+    ) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val sw = 1.7.dp.toPx()

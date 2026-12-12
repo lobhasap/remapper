@@ -57,6 +57,8 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
 
     private val appContext: Context = context.applicationContext
     private var manager: GlyphMatrixManager? = null
+    private var reusableBitmap: Bitmap? = null
+    private val pixelBuffer = IntArray(REAR_MATRIX_SIZE * REAR_MATRIX_SIZE)
     private var connected = false
     private val pendingCallbacks = mutableListOf<() -> Unit>()
 
@@ -122,13 +124,18 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
 
     override fun showFrame(frame: List<RearCell>) {
         val mgr = manager ?: throw IllegalStateException("glyph manager not initialized")
-        val bitmap = Bitmap.createBitmap(REAR_MATRIX_SIZE, REAR_MATRIX_SIZE, Bitmap.Config.ARGB_8888)
+        // Reuse one bitmap + pixel buffer instead of allocating per frame.
+        val bitmap = reusableBitmap ?: Bitmap.createBitmap(
+            REAR_MATRIX_SIZE, REAR_MATRIX_SIZE, Bitmap.Config.ARGB_8888,
+        ).also { reusableBitmap = it }
+        pixelBuffer.fill(Color.BLACK)
         for (cell in frame) {
             if (cell.x in 0 until REAR_MATRIX_SIZE && cell.y in 0 until REAR_MATRIX_SIZE) {
                 val g = (cell.intensity * 255).roundToInt().coerceIn(0, 255)
-                bitmap.setPixel(cell.x, cell.y, Color.rgb(g, g, g))
+                pixelBuffer[cell.y * REAR_MATRIX_SIZE + cell.x] = Color.rgb(g, g, g)
             }
         }
+        bitmap.setPixels(pixelBuffer, 0, REAR_MATRIX_SIZE, 0, 0, REAR_MATRIX_SIZE, REAR_MATRIX_SIZE)
         val obj = GlyphMatrixObject.Builder()
             .setImageSource(bitmap)
             .setScale(100)

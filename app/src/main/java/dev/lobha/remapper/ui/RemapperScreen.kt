@@ -69,8 +69,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,19 +143,19 @@ fun RemapperScreen() {
     val lifecycleOwner = LocalLifecycleOwner.current
     val clipboard = LocalClipboardManager.current
 
-    val settings by state.settings.collectAsState()
-    val actions by state.actions.collectAsState()
-    val sequences by state.sequences.collectAsState()
-    val accessibilityOn by state.accessibilityOn.collectAsState()
-    val gesturesRunning by state.gesturesRunning.collectAsState()
-    val gesturesPaused by Events.gesturesPaused.collectAsState()
-    val learning by state.learning.collectAsState()
-    val scanCode by state.scanCode.collectAsState()
-    val lastTrigger by Events.lastTrigger.collectAsState()
-    val recentTriggers by Events.recentTriggers.collectAsState()
-    val lastKey by Events.lastKey.collectAsState()
+    val settings by state.settings.collectAsStateWithLifecycle()
+    val actions by state.actions.collectAsStateWithLifecycle()
+    val sequences by state.sequences.collectAsStateWithLifecycle()
+    val accessibilityOn by state.accessibilityOn.collectAsStateWithLifecycle()
+    val gesturesRunning by state.gesturesRunning.collectAsStateWithLifecycle()
+    val gesturesPaused by Events.gesturesPaused.collectAsStateWithLifecycle()
+    val learning by state.learning.collectAsStateWithLifecycle()
+    val scanCode by state.scanCode.collectAsStateWithLifecycle()
+    val lastTrigger by Events.lastTrigger.collectAsStateWithLifecycle()
+    val recentTriggers by Events.recentTriggers.collectAsStateWithLifecycle()
+    val lastKey by Events.lastKey.collectAsStateWithLifecycle()
 
-    val capabilities by state.capabilities.collectAsState()
+    val capabilities by state.capabilities.collectAsStateWithLifecycle()
 
     // While learning, the service persists the captured key directly; mirror
     // it live so the panel stops saying "Listening…" without a resume.

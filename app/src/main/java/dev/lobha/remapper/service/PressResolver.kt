@@ -104,3 +104,33 @@ private val SYSTEM_KEYCODES = setOf(
     223, // SLEEP
     224, // WAKEUP
 )
+
+/** What a key DOWN decided, latched so its UP/repeats can't flip mid-press. */
+internal enum class KeyDownDecision { BLOCKED, SHUTTER, NORMAL }
+
+/**
+ * Latches the decision made on a fresh key DOWN (battery guard, camera
+ * shutter ownership) and replays it for repeats and the matching UP:
+ * battery level, lock state or camera foreground changing mid-press must
+ * not split one physical press into two different decisions. An UP with
+ * no latched DOWN computes fresh and latches nothing.
+ */
+internal class KeyDecisionLatch {
+
+    private var latched: KeyDownDecision? = null
+
+    fun decide(isDown: Boolean, freshDown: Boolean, fresh: () -> KeyDownDecision): KeyDownDecision {
+        if (freshDown) {
+            val decision = fresh()
+            latched = decision
+            return decision
+        }
+        val current = latched ?: return fresh()
+        if (!isDown) latched = null
+        return current
+    }
+
+    fun reset() {
+        latched = null
+    }
+}

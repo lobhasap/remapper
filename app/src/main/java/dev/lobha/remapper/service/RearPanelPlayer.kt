@@ -45,7 +45,6 @@ internal class RearPanelPlayer(
     private val log: (String) -> Unit = {},
 ) {
 
-    private var connected = false
     private var pending: List<List<RearCell>>? = null
     private var pendingMode: RearPlayMode = RearPlayMode.AUTOMATIC
     private var frameIndex = 0
@@ -82,7 +81,6 @@ internal class RearPanelPlayer(
         pendingMode = mode
         frameIndex = 0
         panel.connect {
-            connected = true
             startPlayback()
         }
         scheduler.removeCallbacks(closeRunnable)

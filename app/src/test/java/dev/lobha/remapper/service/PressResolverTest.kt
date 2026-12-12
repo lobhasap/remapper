@@ -12,6 +12,40 @@ class PressResolverTest {
     private fun resolver() = PressResolver(longPressMs = 450, multiPressMs = 320)
 
     @Test
+    fun latchReusesDownDecisionForRepeatsAndUp() {
+        val latch = KeyDecisionLatch()
+        var calls = 0
+        val fresh = {
+            calls++
+            KeyDownDecision.BLOCKED
+        }
+
+        assertEquals(KeyDownDecision.BLOCKED, latch.decide(isDown = true, freshDown = true, fresh = fresh))
+        assertEquals(KeyDownDecision.BLOCKED, latch.decide(isDown = true, freshDown = false, fresh = fresh))
+        assertEquals(1, calls)
+        // UP consumes the latch without recomputing.
+        assertEquals(KeyDownDecision.BLOCKED, latch.decide(isDown = false, freshDown = false, fresh = fresh))
+        assertEquals(1, calls)
+        // Next UP has no latch: computes fresh.
+        assertEquals(KeyDownDecision.BLOCKED, latch.decide(isDown = false, freshDown = false, fresh = fresh))
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun latchResetDropsDecision() {
+        val latch = KeyDecisionLatch()
+        latch.decide(isDown = true, freshDown = true) { KeyDownDecision.SHUTTER }
+        latch.reset()
+        var calls = 0
+        val decision = latch.decide(isDown = false, freshDown = false) {
+            calls++
+            KeyDownDecision.NORMAL
+        }
+        assertEquals(KeyDownDecision.NORMAL, decision)
+        assertEquals(1, calls)
+    }
+
+    @Test
     fun onlyKeycodeUnknownIsLearnable() {
         // Nothing Phone (3) reports KEYCODE_UNKNOWN (0); other devices may
         // report a real code for the same key. Both learn; system keys never do.

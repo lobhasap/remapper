@@ -9,16 +9,16 @@ class AccessibilityKeeperTest {
 
     @Test
     fun addsToAnEmptyList() {
-        assertEquals(service, AccessibilityKeeper.enabledServicesWith(null, service))
-        assertEquals(service, AccessibilityKeeper.enabledServicesWith("", service))
-        assertEquals(service, AccessibilityKeeper.enabledServicesWith(":", service))
+        assertEquals(service, addServiceEntry(null, service))
+        assertEquals(service, addServiceEntry("", service))
+        assertEquals(service, addServiceEntry(":", service))
     }
 
     @Test
     fun keepsExistingServices() {
         assertEquals(
             "a/b:$service",
-            AccessibilityKeeper.enabledServicesWith("a/b", service),
+            addServiceEntry("a/b", service),
         )
     }
 
@@ -26,20 +26,20 @@ class AccessibilityKeeperTest {
     fun doesNotDuplicate() {
         assertEquals(
             "a/b:$service",
-            AccessibilityKeeper.enabledServicesWith("a/b:$service", service),
+            addServiceEntry("a/b:$service", service),
         )
-        assertEquals(service, AccessibilityKeeper.enabledServicesWith(service, service))
+        assertEquals(service, addServiceEntry(service, service))
     }
 
     @Test
     fun cleansEmptyEntries() {
         assertEquals(
             "a/b:$service",
-            AccessibilityKeeper.enabledServicesWith("a/b:", service),
+            addServiceEntry("a/b:", service),
         )
         assertEquals(
             "a/b:$service",
-            AccessibilityKeeper.enabledServicesWith(":a/b::", service),
+            addServiceEntry(":a/b::", service),
         )
     }
 
@@ -47,11 +47,11 @@ class AccessibilityKeeperTest {
     fun removesOnlyTheTargetService() {
         assertEquals(
             "a/b:c/d",
-            AccessibilityKeeper.enabledServicesWithout("a/b:$service:c/d", service),
+            removeServiceEntry("a/b:$service:c/d", service),
         )
         assertEquals(
             "",
-            AccessibilityKeeper.enabledServicesWithout(service, service),
+            removeServiceEntry(service, service),
         )
     }
 
@@ -59,10 +59,10 @@ class AccessibilityKeeperTest {
     fun removalIsANoOpWhenAbsent() {
         assertEquals(
             "a/b:c/d",
-            AccessibilityKeeper.enabledServicesWithout("a/b:c/d", service),
+            removeServiceEntry("a/b:c/d", service),
         )
-        assertEquals("", AccessibilityKeeper.enabledServicesWithout(null, service))
-        assertEquals("", AccessibilityKeeper.enabledServicesWithout("", service))
-        assertEquals("", AccessibilityKeeper.enabledServicesWithout("::", service))
+        assertEquals("", removeServiceEntry(null, service))
+        assertEquals("", removeServiceEntry("", service))
+        assertEquals("", removeServiceEntry("::", service))
     }
 }

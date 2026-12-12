@@ -155,8 +155,10 @@ object BackMatrixDisplay {
         val width = maxOf(REAR_MATRIX_SIZE, (paint.measureText(text) + 4).roundToInt())
         val bitmap = Bitmap.createBitmap(width, REAR_MATRIX_SIZE, Bitmap.Config.ARGB_8888)
         Canvas(bitmap).drawText(text, 2f, 18f, paint)
+        val pixels = IntArray(width * REAR_MATRIX_SIZE)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, REAR_MATRIX_SIZE)
         return (0 until REAR_MATRIX_SIZE).map { y ->
-            (0 until width).map { x -> Color.alpha(bitmap.getPixel(x, y)) / 255f }
+            (0 until width).map { x -> Color.alpha(pixels[y * width + x]) / 255f }
         }
     }
 }

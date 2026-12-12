@@ -41,16 +41,15 @@ class PaymentGuardTest {
 
     @Test
     fun resumesOnceAWatchedAppIsLeft() {
-        assertTrue(PaymentGuard.shouldResume(settings(), "com.example.other", ownPackage))
-        assertFalse(PaymentGuard.shouldResume(settings(), gpay, ownPackage))
-        assertFalse(PaymentGuard.shouldResume(settings(paymentGuard = false), "com.example.other", ownPackage))
+        assertTrue(PaymentGuard.hasLeftPaymentApp(settings(), "com.example.other", ownPackage))
+        assertFalse(PaymentGuard.hasLeftPaymentApp(settings(), gpay, ownPackage))
     }
 
     @Test
     fun unknownOrOwnForegroundNeverResumes() {
         // No usage access or a just-turned-on screen: stay paused, the safe side.
-        assertFalse(PaymentGuard.shouldResume(settings(), null, ownPackage))
-        assertFalse(PaymentGuard.shouldResume(settings(), ownPackage, ownPackage))
+        assertFalse(PaymentGuard.hasLeftPaymentApp(settings(), null, ownPackage))
+        assertFalse(PaymentGuard.hasLeftPaymentApp(settings(), ownPackage, ownPackage))
     }
 
     @Test
@@ -60,10 +59,10 @@ class PaymentGuardTest {
         for (pkg in PaymentGuard.SYSTEM_PACKAGES) {
             assertFalse(
                 "should not resume for $pkg",
-                PaymentGuard.shouldResume(settings(), pkg, ownPackage),
+                PaymentGuard.hasLeftPaymentApp(settings(), pkg, ownPackage),
             )
         }
-        assertTrue(PaymentGuard.shouldResume(settings(), "com.nothing.launcher", ownPackage))
+        assertTrue(PaymentGuard.hasLeftPaymentApp(settings(), "com.nothing.launcher", ownPackage))
     }
 
     @Test

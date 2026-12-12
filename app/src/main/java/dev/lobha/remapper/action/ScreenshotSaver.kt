@@ -29,10 +29,10 @@ object ScreenshotSaver {
     fun save(context: Context, bitmap: Bitmap) {
         val resolver = context.contentResolver
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val name = "Screenshot_$stamp.png"
+        val name = "Screenshot_$stamp.webp"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/webp")
             // Same folder and naming as the system screenshot tool, so it shows up
             // in the stock Screenshots collection.
             put(
@@ -49,7 +49,7 @@ object ScreenshotSaver {
             }
         try {
             val written = resolver.openOutputStream(uri)?.use { stream ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, stream)
             } ?: false
             if (!written) throw IOException("screenshot compression failed")
             values.clear()

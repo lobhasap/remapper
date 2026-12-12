@@ -53,8 +53,15 @@ internal object RearAnimations {
         return lit
     }
 
-    fun framesFor(trigger: Trigger): List<List<RearCell>> =
-        (0 until REAR_FRAME_COUNT).map { frameAt(trigger, it / REAR_FRAME_COUNT.toFloat()) }
+    // Locked animations are identical on every fire; build each trigger once.
+    private val framesCacheLock = Any()
+    private val framesCache = mutableMapOf<Trigger, List<List<RearCell>>>()
+
+    fun framesFor(trigger: Trigger): List<List<RearCell>> = synchronized(framesCacheLock) {
+        framesCache.getOrPut(trigger) {
+            (0 until REAR_FRAME_COUNT).map { frameAt(trigger, it / REAR_FRAME_COUNT.toFloat()) }
+        }
+    }
 
     /**
      * Frames for custom rear text: [source] is a 25-row intensity grid (from

@@ -55,12 +55,4 @@ object PaymentGuard {
         val pkg = foregroundPackage ?: return false
         return pkg != ownPackage && pkg !in settings.paymentGuardApps && pkg !in SYSTEM_PACKAGES
     }
-
-    /**
-     * True when the foreground app is no longer watched, so the key service can
-     * be put back. Unknown foreground (no usage access, screen just turned on)
-     * never resumes: staying paused is the safe side.
-     */
-    fun shouldResume(settings: Settings, foregroundPackage: String?, ownPackage: String): Boolean =
-        settings.paymentGuard && hasLeftPaymentApp(settings, foregroundPackage, ownPackage)
 }
