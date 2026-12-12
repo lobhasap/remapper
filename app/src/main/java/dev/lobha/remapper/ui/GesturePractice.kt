@@ -7,6 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -27,8 +28,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +39,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -46,15 +50,23 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.Events
 import dev.lobha.remapper.TriggerIdentity
 import dev.lobha.remapper.service.BackMatrixDisplay
+import dev.lobha.remapper.service.REAR_MATRIX_SIZE
+import dev.lobha.remapper.service.RearAnimations
+import dev.lobha.remapper.service.RearPanelPlayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.gesture.GestureRecognizer
+import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
@@ -76,20 +88,74 @@ internal class GesturePracticeSession(
     var lastDetected: Trigger? = null
         private set
 
+    /**
+     * Diagnostic summary of the last twist attempt (peak yaw rate, axis
+     * dominance at that peak, linear jolt, whether it fired), shown in the
+     * practice UI so tuning is based on real sensor values.
+     */
+    var attemptSummary: String? = null
+        private set
+
+    private var attemptActive = false
+    private var attemptFired = false
+    private var peakYaw = 0f
+    private var peakDominance = 0f
+    private var attemptMaxLinear = 0f
+    private var lastActiveAt = 0L
+
     private val mutableCounts = mutableMapOf<Trigger, Int>()
 
     val counts: Map<Trigger, Int> get() = mutableCounts
 
     fun count(trigger: Trigger): Int = mutableCounts[trigger] ?: 0
 
-    fun onLinearAcceleration(values: FloatArray, now: Long): Trigger? =
-        record(recognizer.onLinearAcceleration(values, now))
+    fun onLinearAcceleration(values: FloatArray, now: Long): Trigger? {
+        val mag = magnitude(values)
+        attemptMaxLinear = maxOf(attemptMaxLinear, mag)
+        return record(recognizer.onLinearAcceleration(values, now))
+    }
 
-    fun onAccelerometer(values: FloatArray, now: Long, hasLinearSensor: Boolean): Trigger? =
-        record(recognizer.onAccelerometer(values, now, hasLinearSensor))
+    fun onAccelerometer(values: FloatArray, now: Long, hasLinearSensor: Boolean): Trigger? {
+        if (!hasLinearSensor) {
+            attemptMaxLinear = maxOf(attemptMaxLinear, (magnitude(values) - 9.8f).coerceAtLeast(0f))
+        }
+        return record(recognizer.onAccelerometer(values, now, hasLinearSensor))
+    }
 
-    fun onGyroscope(values: FloatArray, now: Long): Trigger? =
-        record(recognizer.onGyroscope(values, now))
+    fun onGyroscope(values: FloatArray, now: Long): Trigger? {
+        // Finalize on quiet (below-activation) samples, not sampling gaps:
+        // the gyro streams continuously at rest, so gaps never occur.
+        if (attemptActive && now - lastActiveAt > 600) finalizeAttempt()
+        val yaw = abs(values[1])
+        if (yaw > 0.8f) {
+            lastActiveAt = now
+            if (!attemptActive) {
+                attemptActive = true
+                attemptFired = false
+                peakYaw = 0f
+                peakDominance = 0f
+                attemptMaxLinear = 0f
+                attemptSummary = null
+            }
+            if (yaw > peakYaw) {
+                peakYaw = yaw
+                peakDominance = yaw / maxOf(abs(values[0]), abs(values[2]), 0.01f)
+            }
+        }
+        val trigger = record(recognizer.onGyroscope(values, now))
+        if (trigger == Trigger.GESTURE_TWIST) attemptFired = true
+        return trigger
+    }
+
+    private fun finalizeAttempt() {
+        attemptActive = false
+        attemptSummary = "Last twist: peak yaw %.1f rad/s · dominance %.2f · linear %.0f · %s".format(
+            peakYaw,
+            peakDominance,
+            attemptMaxLinear,
+            if (attemptFired) "fired" else "no fire",
+        )
+    }
 
     private fun record(trigger: Trigger?): Trigger? {
         if (trigger != null) {
@@ -135,6 +201,7 @@ internal fun GesturePracticeScreen(
     var counts by remember { mutableStateOf<Map<Trigger, Int>>(emptyMap()) }
     var linearMag by remember { mutableFloatStateOf(0f) }
     var twistMag by remember { mutableFloatStateOf(0f) }
+    var twistSummary by remember { mutableStateOf<String?>(null) }
     val lastMeterAt = remember { mutableLongStateOf(0L) }
     val hapticNow by rememberUpdatedState(haptic)
 
@@ -170,7 +237,10 @@ internal fun GesturePracticeScreen(
                             lastMeterAt.longValue = now
                             twistMag = abs(event.values[1])
                         }
-                        session.onGyroscope(event.values, now)
+                        val result = session.onGyroscope(event.values, now)
+                        val summary = session.attemptSummary
+                        if (summary != twistSummary) twistSummary = summary
+                        result
                     }
 
                     else -> null
@@ -277,6 +347,15 @@ internal fun GesturePracticeScreen(
             valueText = "%.1f rad/s".format(twistMag),
             fraction = twistMag / 15f,
         )
+        twistSummary?.let { summary ->
+            Text(
+                summary,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
 
         Spacer(Modifier.height(24.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -286,10 +365,10 @@ internal fun GesturePracticeScreen(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    TriggerGlyph(
+                    RearAnimationPreview(
                         trigger,
-                        if (n > 0) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        size = 54.dp,
+                        alphaScale = if (n > 0) 1f else 0.3f,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -342,7 +421,7 @@ private fun PracticeResultCard(
             if (trigger == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Trigger.motionTriggers().forEach { t ->
-                        TriggerGlyph(t, MaterialTheme.colorScheme.onSurfaceVariant)
+                        RearAnimationPreview(t, size = 72.dp)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -355,20 +434,8 @@ private fun PracticeResultCard(
                     textAlign = TextAlign.Center,
                 )
             } else {
-                Box(
-                    modifier = Modifier.size(84.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = 3f
-                            scaleY = 3f
-                        },
-                    ) {
-                        TriggerGlyph(trigger, MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
+                RearAnimationPreview(trigger, size = 136.dp)
+                Spacer(Modifier.height(14.dp))
                 Text(
                     shortLabel(trigger),
                     fontFamily = FontFamily.Monospace,
@@ -423,6 +490,49 @@ private fun PracticeMeter(label: String, valueText: String, fraction: Float) {
                     .height(10.dp)
                     .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(5.dp)),
             )
+        }
+    }
+}
+
+/**
+ * On-screen preview of a trigger's rear-panel animation: the same locked
+ * frames the panel plays ([RearAnimations.framesFor]), looped at the panel's
+ * frame rate on a black matrix panel. Practice shows these instead of the
+ * static trigger icons, so what is previewed here is what flashes on the back.
+ */
+@Composable
+private fun RearAnimationPreview(
+    trigger: Trigger,
+    size: Dp,
+    alphaScale: Float = 1f,
+) {
+    val frames = remember(trigger) { RearAnimations.framesFor(trigger) }
+    var frameIndex by remember(trigger) { mutableIntStateOf(0) }
+    LaunchedEffect(trigger) {
+        while (true) {
+            delay(RearPanelPlayer.FRAME_MS)
+            frameIndex = (frameIndex + 1) % frames.size
+        }
+    }
+    val frame = frames.getOrElse(frameIndex % frames.size) { emptyList() }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .background(Color.Black, RoundedCornerShape(size * 0.18f))
+            .semantics { contentDescription = "${trigger.label} rear panel animation" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize().padding(size * 0.08f)) {
+            val cell = this.size.minDimension / REAR_MATRIX_SIZE
+            for (c in frame) {
+                drawCircle(
+                    color = Color.White.copy(
+                        alpha = (c.intensity * alphaScale).coerceIn(0f, 1f),
+                    ),
+                    radius = cell * 0.38f,
+                    center = Offset((c.x + 0.5f) * cell, (c.y + 0.5f) * cell),
+                )
+            }
         }
     }
 }

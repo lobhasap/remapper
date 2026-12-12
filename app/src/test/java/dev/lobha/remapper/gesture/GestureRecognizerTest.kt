@@ -45,60 +45,81 @@ class GestureRecognizerTest {
     // ------------------------------------------------------------------ twist
 
     @Test
-    fun twistNeedsAlternatingSwings() {
+    fun twistNeedsThreeAlternatingSwings() {
         val r = recognizer()
         assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))
-        assertEquals(Trigger.GESTURE_TWIST, r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1200))
-    }
-
-    @Test
-    fun twistSuppressedWhileFlipping() {
-        val r = recognizer()
-        // Face up, then a flip-over: yaw swings during near-face-down transit
-        // are a flip, not a twist — even two alternating swings must not fire.
-        r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
-        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))
-        r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 1100, hasLinearSensor = true)
         assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1200))
-        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1300))
-
-        // Back face-up and settled: twist works again.
-        r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 1400, hasLinearSensor = true)
-        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 2000))
-        assertEquals(
-            Trigger.GESTURE_TWIST,
-            r.onGyroscope(floatArrayOf(0f, -5f, 0f), 2200),
-        )
+        assertEquals(Trigger.GESTURE_TWIST, r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1400))
     }
 
     @Test
-    fun twistSuppressedPastVertical() {
+    fun flipPairDoesNotFireTwist() {
+        val r = recognizer()
+        // Flip-over-and-back: exactly two alternating swings, never a twist.
+        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))
+        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1300))
+        // A deliberate rapid triple twist fires on the third swing.
+        assertEquals(Trigger.GESTURE_TWIST, r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1600))
+    }
+
+    @Test
+    fun slowThirdSwingOutsideWindowDoesNotFire() {
+        val r = recognizer()
+        // Two swings, then a pause longer than the swing window: the partial
+        // count expires (a flip over-and-back plus a late settle wobble must
+        // not chain into a twist).
+        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))
+        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1250))
+        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1700))
+        // A fresh rapid triple still fires.
+        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1900))
+        assertEquals(Trigger.GESTURE_TWIST, r.onGyroscope(floatArrayOf(0f, 5f, 0f), 2100))
+    }
+
+    @Test
+    fun pairAcrossFlipTransitDoesNotFire() {
         val r = recognizer()
         // Face-up: first swing counts.
         r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
         assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))
-        // Phone rotates past vertical (z <= 0, sideways flip-over ~120 deg):
-        // the return swing must not complete a twist.
-        r.onAccelerometer(floatArrayOf(0f, 0f, -2f), 1100, hasLinearSensor = true)
+        // Sideways flip-over reaches only ~120 degrees (z=-4): the return
+        // swing across the transit is only the second swing, never a twist.
+        r.onAccelerometer(floatArrayOf(0f, 0f, -4f), 1100, hasLinearSensor = true)
         assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1200))
-        // Face-up again: a fresh alternating pair works normally.
-        r.onAccelerometer(floatArrayOf(0f, 0f, 2f), 1300, hasLinearSensor = true)
-        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1400))
+        // Back face-up and settled: a fresh rapid triple works normally.
+        r.onAccelerometer(floatArrayOf(0f, 0f, 2f), 2300, hasLinearSensor = true)
+        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 2400))
+        assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 2600))
         assertEquals(
             Trigger.GESTURE_TWIST,
-            r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1600),
+            r.onGyroscope(floatArrayOf(0f, -5f, 0f), 2800),
         )
     }
 
     @Test
     fun gentleTwistStillFires() {
-        // A smaller wrist twist (2.2 rad/s yaw with some pitch/roll mixed in)
-        // still counts as two alternating swings at default sensitivity.
+        // A smaller wrist twist (1.3 rad/s yaw with some pitch/roll mixed in)
+        // still counts as rapid alternating swings at default sensitivity.
         val r = recognizer()
-        assertNull(r.onGyroscope(floatArrayOf(0.5f, 2.2f, 0.5f), 1000))
+        assertNull(r.onGyroscope(floatArrayOf(0.5f, 1.3f, 0.5f), 1000))
+        assertNull(r.onGyroscope(floatArrayOf(-0.5f, -1.3f, 0.5f), 1300))
         assertEquals(
             Trigger.GESTURE_TWIST,
-            r.onGyroscope(floatArrayOf(-0.5f, -2.2f, 0.5f), 1300),
+            r.onGyroscope(floatArrayOf(0.5f, 1.3f, 0.5f), 1600),
+        )
+    }
+
+    @Test
+    fun twistToleratesMixedAxesAndLinearJolt() {
+        val r = recognizer()
+        // Wrist-twist reality: yaw with pitch/roll mixed in, plus a linear
+        // jolt under the chop threshold. Still counts as a twist.
+        r.onLinearAcceleration(floatArrayOf(16f, 0f, 0f), 900)
+        assertNull(r.onGyroscope(floatArrayOf(2.5f, 2f, 1f), 1000))
+        assertNull(r.onGyroscope(floatArrayOf(-2.5f, -2f, 1f), 1300))
+        assertEquals(
+            Trigger.GESTURE_TWIST,
+            r.onGyroscope(floatArrayOf(2.5f, 2f, 1f), 1600),
         )
     }
 
@@ -122,14 +143,46 @@ class GestureRecognizerTest {
     fun flipNeedsTheHold() {
         val r = recognizer()
         // Face up first: flip arms only after a face-up reading. Then a
-        // continuous face-down stream (sensor-rate samples) fires at 1 s.
+        // continuous face-down stream (sensor-rate samples) with slight hand
+        // movement fires at 1 s.
         assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true))
         var fired: Trigger? = null
         var t = 1000L
         while (t <= 2000) {
+            r.onGyroscope(floatArrayOf(0.2f, 0f, 0f), t)
             val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true)
             if (t < 2000) assertNull(result) else fired = result
             t += 100
+        }
+        assertEquals(Trigger.GESTURE_FLIP, fired)
+    }
+
+    @Test
+    fun stillFaceDownOnSurfaceNeverFiresEvenWhenTapped() {
+        val r = recognizer()
+        // Armed face-up, then laid face-down and left perfectly still
+        // (constant accel, no gyro): the placement movement ages out of the
+        // movement window, so no fire — however long it stays there.
+        r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
+        var t = 1000L
+        while (t <= 6000) {
+            assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true))
+            t += 100
+        }
+        // Tapping the resting phone after 5 s starts a fresh bout of
+        // movement that has not been sustained: still no fire.
+        r.onGyroscope(floatArrayOf(3f, 0f, 0f), 6050)
+        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 6100, hasLinearSensor = true))
+        assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, -10f), 6500, hasLinearSensor = true))
+        // Picking it up and holding it with sustained slight movement fires
+        // once the handling bout itself has been sustained.
+        var fired: Trigger? = null
+        var tf = 6600L
+        while (tf <= 7600) {
+            r.onGyroscope(floatArrayOf(0.2f, 0f, 0f), tf)
+            val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), tf, hasLinearSensor = true)
+            if (result != null && fired == null) fired = result
+            tf += 100
         }
         assertEquals(Trigger.GESTURE_FLIP, fired)
     }
@@ -146,10 +199,12 @@ class GestureRecognizerTest {
             t += 20
         }
         assertNull(r.onAccelerometer(floatArrayOf(0f, 0f, 10f), t, hasLinearSensor = true))
-        // A later genuine hold still fires (continuous samples, 1 s hold).
+        // A later genuine in-hand hold still fires (continuous samples with
+        // slight hand movement, 1 s hold).
         var fired: Trigger? = null
         var ft = t + 100
         while (ft <= t + 1200) {
+            r.onGyroscope(floatArrayOf(0.2f, 0f, 0f), ft)
             val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), ft, hasLinearSensor = true)
             if (ft < t + 1100) assertNull(result)
             if (result != null && fired == null) fired = result
@@ -174,6 +229,7 @@ class GestureRecognizerTest {
         var fired: Trigger? = null
         var t = 1000L
         while (t <= 2000) {
+            r.onGyroscope(floatArrayOf(0.2f, 0f, 0f), t)
             val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true)
             if (t < 2000) assertNull(result) else fired = result
             t += 100
@@ -184,6 +240,7 @@ class GestureRecognizerTest {
         fired = null
         t = 2200
         while (t <= 3200) {
+            r.onGyroscope(floatArrayOf(0.2f, 0f, 0f), t)
             val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true)
             if (t < 3200) assertNull(result) else fired = result
             t += 100
@@ -206,7 +263,7 @@ class GestureRecognizerTest {
     @Test
     fun linearAccelerationSuppressesTwist() {
         val r = recognizer()
-        r.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 1000)
+        r.onLinearAcceleration(floatArrayOf(50f, 0f, 0f), 1000)
 
         assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1100))
         assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1300))
@@ -214,7 +271,8 @@ class GestureRecognizerTest {
         // Once the phone is still again, a twist counts.
         r.onLinearAcceleration(floatArrayOf(1f, 0f, 0f), 1400)
         assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1500))
-        assertEquals(Trigger.GESTURE_TWIST, r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1700))
+        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 1700))
+        assertEquals(Trigger.GESTURE_TWIST, r.onGyroscope(floatArrayOf(0f, 5f, 0f), 1900))
     }
 
     // ------------------------------------------------------------- arbitration
@@ -235,7 +293,8 @@ class GestureRecognizerTest {
         // Once the phone is still and the episode is over, a fresh twist fires.
         r.onLinearAcceleration(floatArrayOf(1f, 0f, 0f), 2600)
         assertNull(r.onGyroscope(floatArrayOf(0f, 5f, 0f), 2700))
-        assertEquals(Trigger.GESTURE_TWIST, r.onGyroscope(floatArrayOf(0f, -5f, 0f), 2900))
+        assertNull(r.onGyroscope(floatArrayOf(0f, -5f, 0f), 2900))
+        assertEquals(Trigger.GESTURE_TWIST, r.onGyroscope(floatArrayOf(0f, 5f, 0f), 3100))
     }
 
     // ------------------------------------------------------------- sensitivity

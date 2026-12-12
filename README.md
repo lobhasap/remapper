@@ -369,14 +369,14 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 | Gesture | Detection | Default |
 | --- | --- | --- |
 | Chop chop | Two sharp acceleration peaks in quick succession | Toggle flashlight |
-| Twist | Two alternating swings around the phone's long axis | Open camera |
-| Flip face down | Screen down and held for half a second | Cycle ring / vibrate / silent |
+| Twist | Three rapid alternating swings around the phone's long axis | Open camera |
+| Flip face down | Screen down and held in hand for about a second | Cycle ring / vibrate / silent |
 
 **How it works.** The gesture listener is a foreground service reading the accelerometer and gyroscope at `SENSOR_DELAY_GAME` (~50 Hz):
 
 - **Chop** removes gravity with a low-pass filter, then counts two acceleration peaks inside a short window. Two strokes of the same direction are one long movement, not a chop.
-- **Twist** counts two peaks of alternating sign around the phone's long axis (gyroscope Y), and only accepts rotation clearly dominated by that axis.
-- **Flip** watches the gravity vector: it fires once the screen has genuinely faced down for 500 ms, and re-arms when the phone turns back over.
+- **Twist** counts three rapid peaks of alternating sign around the phone's long axis (gyroscope Y), and only accepts rotation clearly dominated by that axis. A flip-over-and-back is only two swings, so it cannot complete a twist.
+- **Flip** watches the gravity vector: it fires once the screen has genuinely faced down for about a second *in hand* (slight hand movement must be recent and sustained), and re-arms when the phone turns back over. A phone resting still face-down on a surface does not fire — not even when tapped.
 - **Arbitration**: recent rotation around the twist axis cancels a chop, strong linear acceleration cancels a twist, and one motion episode fires at most one shortcut. That is why a chop no longer opens the camera.
 - **Sensitivity sliders** scale each detector's threshold. Lower a slider if the two gestures get confused; raise it if a gesture needs too much force.
 
@@ -386,8 +386,8 @@ By default, gestures work with the screen off, and gesture detection does not de
 
 - Chop misfires as twist (or the reverse): lower the chop slider first, then the twist slider. Chop is gated by rotation around the twist axis, twist by strong linear acceleration.
 - The detector windows are tuned for a phone held in the hand. Very light shakes may not register; very aggressive wrist motion may.
-- Flip needs the screen genuinely facing down for about a second — a quick flip-over won't trigger it.
-- Not sure a gesture is registering? Tap **Practice gestures** at the bottom of the Motion gestures card: it shows each detected gesture, the action it would run, attempt counters and live strength meters — nothing fires while you practice.
+- Flip needs the screen genuinely facing down for about a second while held in hand — a quick flip-over won't trigger it, and neither will leaving the phone resting face-down on a table.
+- Not sure a gesture is registering? Tap **Practice gestures** at the bottom of the Motion gestures card: it previews each gesture's rear-panel animation on screen (and flashes the real panel), shows the action it would run, attempt counters and live strength meters — nothing fires while you practice.
 
 ### When locked
 
@@ -711,7 +711,7 @@ Stack: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.09.03, compileSdk/
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-216 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, and gesture practice sessions.
+224 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, and gesture practice sessions.
 
 There is no CI workflow in the repository; run the tests and the debug/release builds locally before tagging a release.
 

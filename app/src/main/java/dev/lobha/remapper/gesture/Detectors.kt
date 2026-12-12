@@ -93,7 +93,8 @@ class ChopDetector {
 }
 
 /**
- * Motorola-style "twist to camera": two alternating yaw swings. Gyroscope Y is the
+ * Motorola-style "twist to camera": three rapid alternating yaw swings.
+ * A flip-over-and-back is only two swings and can never complete three.
  * long axis of the phone, which is what a wrist twist rotates around.
  *
  * Twisting moves the wrist without throwing the phone through the air, so a high
@@ -155,23 +156,32 @@ class TwistDetector {
         swings = 0
         lastSign = 0
         lastPeakAt = 0L
+        cooldownUntil = 0L
     }
 
     private companion object {
-        const val BASE_THRESHOLD = 1.9f
-        const val AXIS_DOMINANCE = 0.85f
-        const val MAX_LINEAR = 14.0f
+        const val BASE_THRESHOLD = 1.25f
+        const val AXIS_DOMINANCE = 0.6f
+        const val MAX_LINEAR = 40.0f
         const val REFRACTORY_MS = 110L
-        const val WINDOW_MS = 900L
-        const val REQUIRED_SWINGS = 2
+        const val WINDOW_MS = 320L
+        const val REQUIRED_SWINGS = 3
         const val COOLDOWN_MS = 1200L
     }
 }
 
 /**
- * Flip the phone face down and keep it there for about a second. Fires once
- * per flip; re-arms when the phone is turned back over. A quick flip-over
- * (under the hold time) never fires.
+ * Flip the phone face down and keep it there for about a second — in hand.
+ * Fires once per flip; re-arms when the phone is turned back over. A quick
+ * flip-over (under the hold time) never fires, and neither does a phone
+ * resting perfectly still face-down on a surface: the hold only completes
+ * while slight hand movement (gyro / linear / gravity drift) is recent
+ * *and sustained*. A phone laid down goes still within moments, so its
+ * last movement (the placement itself) ages out long before the hold
+ * completes; and a single tap on a resting phone starts a new bout of
+ * movement that has not been sustained, so it cannot fire either. A
+ * deliberate flip's bout starts during the rotation and is already
+ * sustained by the time the hold completes.
  */
 class FlipDetector {
 
@@ -182,13 +192,57 @@ class FlipDetector {
     // sensors (re)starting while the phone already lies face down never fire.
     private var armed = false
 
+    private var lastMovementAt = 0L
+
+    // Start of the current bout of activity: movements recurring with gaps
+    // under BOUT_GAP_MS keep the bout alive; a longer stillness ends it and
+    // the next movement starts a fresh bout at that moment.
+    private var handlingSince = 0L
+
+    // Gravity anchor: hand-held phones continuously re-settle, drifting the
+    // accel vector from the anchor; a resting phone's vector stays constant.
+    private val accelAnchor = FloatArray(3)
+    private var accelAnchored = false
+
     fun reset() {
         faceDownSince = 0L
         lastBelowAt = 0L
         armed = false
+        lastMovementAt = 0L
+        handlingSince = 0L
+        accelAnchored = false
+    }
+
+    private fun markMovement(now: Long) {
+        if (handlingSince == 0L || now - lastMovementAt > BOUT_GAP_MS) {
+            handlingSince = now
+        }
+        lastMovementAt = now
+    }
+
+    fun onGyro(values: FloatArray, now: Long) {
+        if (magnitudeOf(values) > GYRO_MOVEMENT) markMovement(now)
+    }
+
+    fun onLinear(values: FloatArray, now: Long) {
+        if (magnitudeOf(values) > LINEAR_MOVEMENT) markMovement(now)
     }
 
     fun onRawAccel(values: FloatArray, now: Long): Boolean {
+        if (!accelAnchored) {
+            values.copyInto(accelAnchor)
+            accelAnchored = true
+        } else {
+            var driftSquared = 0f
+            for (axis in 0..2) {
+                val d = values[axis] - accelAnchor[axis]
+                driftSquared += d * d
+            }
+            if (driftSquared > ACCEL_DRIFT * ACCEL_DRIFT) {
+                markMovement(now)
+                values.copyInto(accelAnchor)
+            }
+        }
         val z = values[2]
         if (z < FACE_DOWN) {
             if (faceDownSince == 0L || now - lastBelowAt > MAX_SAMPLE_GAP_MS) {
@@ -198,7 +252,10 @@ class FlipDetector {
                 faceDownSince = now
             }
             lastBelowAt = now
-            if (armed && now - faceDownSince >= HOLD_MS) {
+            if (armed && now - faceDownSince >= HOLD_MS &&
+                now - lastMovementAt <= MOVEMENT_WINDOW_MS &&
+                handlingSince != 0L && now - handlingSince >= HANDLING_MS
+            ) {
                 armed = false
                 return true
             }
@@ -215,6 +272,12 @@ class FlipDetector {
         const val FACE_UP = -5f
         const val HOLD_MS = 1000L
         const val MAX_SAMPLE_GAP_MS = 250L
+        const val MOVEMENT_WINDOW_MS = 500L
+        const val BOUT_GAP_MS = 700L
+        const val HANDLING_MS = 900L
+        const val GYRO_MOVEMENT = 0.15f
+        const val LINEAR_MOVEMENT = 0.6f
+        const val ACCEL_DRIFT = 0.45f
     }
 }
 

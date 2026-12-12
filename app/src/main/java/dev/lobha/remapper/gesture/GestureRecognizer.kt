@@ -20,7 +20,6 @@ class GestureRecognizer {
     private var lastLinearMagnitude = 0f
     private var lastHighRotationAt = 0L
     private var lastGestureAt: Long? = null
-    private var lastAccelZ = 1f
 
     var chopSensitivity: Float
         get() = chop.sensitivity
@@ -35,13 +34,13 @@ class GestureRecognizer {
         }
 
     fun onLinearAcceleration(values: FloatArray, now: Long): Trigger? {
+        flip.onLinear(values, now)
         val fired = chop.onLinear(values, now, recentlyRotating(now))
         lastLinearMagnitude = chop.lastMagnitude
         return if (fired) emit(Trigger.GESTURE_CHOP, now) else null
     }
 
     fun onAccelerometer(values: FloatArray, now: Long, hasLinearSensor: Boolean): Trigger? {
-        lastAccelZ = values[2]
         if (flip.onRawAccel(values, now)) return emit(Trigger.GESTURE_FLIP, now)
         if (!hasLinearSensor) {
             val fired = chop.onRawAccel(values, now, recentlyRotating(now))
@@ -52,19 +51,12 @@ class GestureRecognizer {
     }
 
     fun onGyroscope(values: FloatArray, now: Long): Trigger? {
+        flip.onGyro(values, now)
         // Only rotation around the phone's long axis means "twist"; pitch and
         // roll are how a chop moves, so they must not suppress chop detection.
         if (abs(values[1]) > ROTATION_GATE) lastHighRotationAt = now
-        // Twist is bidirectional oscillation while face-up-ish. A flip-over
-        // is one-way rotation into face-down: swings counted there, or the
-        // return swing through face-down transit, must never complete a
-        // twist — crossing past vertical (z <= 0) voids the partial count.
-        // Gating on past-vertical (not just near-flat) also catches sideways
-        // flip-overs that only reach ~120 degrees.
-        if (lastAccelZ <= TWIST_FACE_UP_MIN_Z) {
-            twist.reset()
-            return null
-        }
+        // Twist is three rapid alternating yaw swings (detector window);
+        // a flip-over-and-back is only two, so it can never complete one.
         return if (twist.onGyro(values, now, lastLinearMagnitude)) {
             emit(Trigger.GESTURE_TWIST, now)
         } else {
@@ -90,13 +82,11 @@ class GestureRecognizer {
         chop.reset()
         twist.reset()
         flip.reset()
-        lastAccelZ = 1f
     }
 
     private companion object {
         const val ROTATION_GATE = 4.0f
         const val ROTATION_HOLD_MS = 220L
         const val ARBITRATION_MS = 1000L
-        const val TWIST_FACE_UP_MIN_Z = 0f
     }
 }

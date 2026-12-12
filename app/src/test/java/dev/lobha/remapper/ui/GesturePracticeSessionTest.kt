@@ -30,9 +30,10 @@ class GesturePracticeSessionTest {
     fun twistIsDetectedAndCounted() {
         val s = session()
         assertNull(s.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))
+        assertNull(s.onGyroscope(floatArrayOf(0f, -5f, 0f), 1200))
         assertEquals(
             Trigger.GESTURE_TWIST,
-            s.onGyroscope(floatArrayOf(0f, -5f, 0f), 1200),
+            s.onGyroscope(floatArrayOf(0f, 5f, 0f), 1400),
         )
         assertEquals(1, s.count(Trigger.GESTURE_TWIST))
     }
@@ -44,11 +45,29 @@ class GesturePracticeSessionTest {
         var t = 1000L
         var detected: Trigger? = null
         while (t <= 2000) {
+            s.onGyroscope(floatArrayOf(0.2f, 0f, 0f), t)
             detected = s.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true)
             t += 100
         }
         assertEquals(Trigger.GESTURE_FLIP, detected)
         assertEquals(1, s.count(Trigger.GESTURE_FLIP))
+    }
+
+    @Test
+    fun attemptSummaryReportsPeakYawAndOutcome() {
+        val s = session()
+        // Small twist with mixed axes fires at default sensitivity (3 swings).
+        s.onGyroscope(floatArrayOf(0.5f, 2.2f, 0.5f), 1000)
+        s.onGyroscope(floatArrayOf(-0.5f, -2.2f, 0.5f), 1300)
+        assertEquals(
+            Trigger.GESTURE_TWIST,
+            s.onGyroscope(floatArrayOf(0.5f, 2.2f, 0.5f), 1600),
+        )
+        // Quiet sample after the attempt finalizes the summary.
+        s.onGyroscope(floatArrayOf(0f, 0.1f, 0f), 2300)
+        val summary = s.attemptSummary
+        assertTrue(summary != null && summary.contains("peak yaw 2.2 rad/s"))
+        assertTrue(summary!!.contains("fired"))
     }
 
     @Test

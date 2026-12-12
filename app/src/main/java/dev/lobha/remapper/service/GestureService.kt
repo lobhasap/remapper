@@ -143,7 +143,7 @@ class GestureService : Service(), SensorEventListener {
             if (accel != null) {
                 val flipOnly = flipNeeded && !chopNeeded && !twistNeeded
                 if (flipOnly) {
-                    // Slow, batched accelerometer is plenty for a 500 ms hold.
+                    // Slow, batched accelerometer is plenty for a 1 s hold.
                     sensorManager.registerListener(
                         this, accel, SensorManager.SENSOR_DELAY_NORMAL, 200_000,
                     )
