@@ -321,8 +321,20 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
 | Ring cycle never goes silent | Grant notification policy access from the Feel section |
 | Torch doesn't turn on | Some devices disable the flash while the camera is active |
+| Install blocked ("Blocked by Play Protect" / "may be harmful") | Sideloaded accessibility apps always trigger this — see [Install warnings](#install-warnings-play-protect--oem-blockers) below |
+| Service or gestures die in the background (Samsung/OnePlus/Xiaomi) | Set Remapper battery usage to **Unrestricted** and allow autostart where offered (see Install warnings below) |
 
 Still stuck? The **Key test** card shows the last raw hardware event — if your press shows up there but no action fires, the problem is mapping or a guard (locked/battery/payment pause); if it never shows up, the service is not enabled.
+
+### Install warnings (Play Protect & OEM blockers)
+
+Remapper is distributed as a signed APK from GitHub Releases, not the Play Store. Because it is an accessibility service that filters key events — and optionally holds the ADB-granted `WRITE_SECURE_SETTINGS` permission — Google Play Protect and several OEM installers warn about it or block installation outright. There is no code switch that removes these warnings for a sideloaded build; they are expected for this kind of app. To install and keep it running:
+
+- **Google Play Protect (all brands):** if Android blocks the install with "Blocked by Play Protect", tap **Install anyway** when offered. If installation is fully blocked: Play Store → profile icon → **Play Protect** → ⚙️ → turn off **Scan apps with Play Protect**, install Remapper, then turn scanning back on.
+- **Samsung:** Auto Blocker (Settings → Security and privacy → Auto Blocker) blocks sideloaded and USB-debugging installs — allow the install (or temporarily turn Auto Blocker off). Afterwards set Remapper's battery usage to **Unrestricted**, or Samsung kills the listener in the background.
+- **OnePlus / OxygenOS:** allow installs for whichever app you open the APK with ("Install via unknown apps"), dismiss any "Verify apps" prompt via the Play Protect steps above, and in App info set battery to **Don't optimize** and allow **Autostart** — OxygenOS otherwise kills the service.
+- **Xiaomi / MIUI:** proceed past the installer's own risk warning with **Install anyway**; turn **Autostart** on and set Battery saver to **No restrictions** for Remapper, or MIUI kills the accessibility service and gesture listener.
+- **Android 13+ "restricted settings":** sideloaded apps start restricted, which greys out accessibility toggles. Fix: App info (ⓘ) → ⋮ → **Allow restricted settings** (see Setup step 1).
 
 ## Features
 
