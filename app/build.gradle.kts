@@ -22,6 +22,12 @@ android {
         targetSdk = 34
         versionCode = 17
         versionName = "2.6"
+        // Nothing Glyph API key: inject a production key (Nothing developer
+        // programme) with -PnothingKey=... at release time; the shipped
+        // default is the SDK sample's "test" value, which needs no key on
+        // Phone (3) / Android 16+ targets.
+        manifestPlaceholders["nothingKey"] =
+            project.findProperty("nothingKey")?.toString() ?: "test"
     }
 
     sourceSets {

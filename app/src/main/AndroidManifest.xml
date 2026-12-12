@@ -57,10 +57,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Remapper">
 
-        <!-- Required-looking key meta-data shipped by Nothing's own example ("test"). -->
+        <!-- Glyph API key meta-data (Nothing's own examples ship "test";
+             a production key is injected with -PnothingKey=... at build time). -->
         <meta-data
             android:name="NothingKey"
-            android:value="test" />
+            android:value="${nothingKey}" />
 
         <activity
             android:name=".MainActivity"
