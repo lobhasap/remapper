@@ -13,12 +13,15 @@ class PressResolverTest {
 
     @Test
     fun onlyKeycodeUnknownIsLearnable() {
-        // The Essential Key reports KEYCODE_UNKNOWN (0); volume/power/etc. must
-        // never be captured by Learn (they would be swallowed and remapped).
-        assertTrue(isEssentialKeyCode(0))
-        assertFalse(isEssentialKeyCode(24)) // volume down
-        assertFalse(isEssentialKeyCode(25)) // volume up
-        assertFalse(isEssentialKeyCode(26)) // power
+        // Nothing Phone (3) reports KEYCODE_UNKNOWN (0); other devices may
+        // report a real code for the same key. Both learn; system keys never do.
+        assertTrue(isLearnableKeyCode(0))
+        assertTrue(isLearnableKeyCode(9999))
+        assertFalse(isLearnableKeyCode(24)) // volume down
+        assertFalse(isLearnableKeyCode(25)) // volume up
+        assertFalse(isLearnableKeyCode(26)) // power
+        assertFalse(isLearnableKeyCode(27)) // camera
+        assertFalse(isLearnableKeyCode(3)) // home
     }
 
     @Test

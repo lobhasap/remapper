@@ -101,7 +101,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
 
         if (config.learning) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
-                isEssentialKeyCode(event.keyCode)
+                isLearnableKeyCode(event.keyCode)
             ) {
                 config.learning = false
                 config.scanCode = event.scanCode

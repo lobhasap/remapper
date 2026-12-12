@@ -162,4 +162,17 @@ class RearAnimationsTest {
         assertTrue("reveal hides late columns early", reveal.first().none { it.x == 20 })
         assertTrue("reveal shows late columns at end", reveal.last().any { it.x == 20 && it.y == 12 })
     }
+
+    @Test
+    fun segmentChannelsMapMatrixBands() {
+        // Bands are vertical fifths of the 25px grid; dim cells stay dark.
+        assertEquals(setOf(0), RearAnimations.segmentChannelsForFrame(listOf(RearCell(2, 12, 1f))))
+        assertEquals(setOf(4), RearAnimations.segmentChannelsForFrame(listOf(RearCell(22, 3, 0.9f))))
+        assertEquals(
+            setOf(0, 4),
+            RearAnimations.segmentChannelsForFrame(listOf(RearCell(0, 0, 0.8f), RearCell(24, 24, 1f))),
+        )
+        assertTrue(RearAnimations.segmentChannelsForFrame(listOf(RearCell(7, 7, 0.2f))).isEmpty())
+        assertTrue(RearAnimations.segmentChannelsForFrame(emptyList()).isEmpty())
+    }
 }

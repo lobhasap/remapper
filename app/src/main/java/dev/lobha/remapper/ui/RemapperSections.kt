@@ -613,21 +613,6 @@ internal fun PaymentsSection(
                     )
                     Spacer(Modifier.height(6.dp))
                 }
-                Divider()
-                Spacer(Modifier.height(10.dp))
-                OutlineAction("Add an app") { onWatchPickerOpen() }
-                Spacer(Modifier.height(8.dp))
-                OutlineAction("Auto-add payment apps") {
-                    autoAddMessage = onAutoAddDetected()
-                }
-                autoAddMessage?.let { message ->
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        message,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
         }
         Divider()
@@ -652,6 +637,21 @@ internal fun PaymentsSection(
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Divider()
+        Spacer(Modifier.height(10.dp))
+        OutlineAction("Add an app") { onWatchPickerOpen() }
+        Spacer(Modifier.height(8.dp))
+        OutlineAction("Auto-add payment apps") {
+            autoAddMessage = onAutoAddDetected()
+        }
+        autoAddMessage?.let { message ->
+            Spacer(Modifier.height(6.dp))
+            Text(
+                message,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

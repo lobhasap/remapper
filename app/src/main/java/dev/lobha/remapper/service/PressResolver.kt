@@ -77,8 +77,30 @@ class PressResolver(
 }
 
 /**
- * The Essential Key reports KEYCODE_UNKNOWN (0). Learning captures only that
- * code, so volume/power/other system keys can never be learned (and then
- * swallowed) by mistake.
+ * Learning captures any key except known system keys (volume, power, home…).
+ * Devices report the Essential Key under different codes — Nothing Phone (3)
+ * uses KEYCODE_UNKNOWN (0), others may differ — so exclusion, not a single
+ * expected code, is what makes Learn work across devices without ever
+ * swallowing a system key by mistake. Matched by scan code afterwards.
  */
-internal fun isEssentialKeyCode(keyCode: Int): Boolean = keyCode == 0
+internal fun isLearnableKeyCode(keyCode: Int): Boolean = keyCode !in SYSTEM_KEYCODES
+
+private val SYSTEM_KEYCODES = setOf(
+    3, // HOME
+    4, // BACK
+    5, // CALL
+    6, // ENDCALL
+    24, // VOLUME_DOWN
+    25, // VOLUME_UP
+    26, // POWER
+    27, // CAMERA
+    66, // ENTER
+    67, // DEL
+    79, // HEADSETHOOK
+    82, // MENU
+    84, // SEARCH
+    187, // APP_SWITCH
+    219, // ASSIST
+    223, // SLEEP
+    224, // WAKEUP
+)

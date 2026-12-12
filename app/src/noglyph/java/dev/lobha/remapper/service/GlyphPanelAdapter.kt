@@ -15,6 +15,10 @@ internal fun glyphMatrixSupported(): Boolean {
     return false
 }
 
+internal fun glyphSegmentSupported(): Boolean = false
+
+internal fun createRearPanel(context: Context): RearPanelPort = GlyphPanelAdapter(context)
+
 /** No-op [RearPanelPort] stand-in; see [glyphMatrixSupported]. */
 internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
 

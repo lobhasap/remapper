@@ -8,6 +8,7 @@ import android.os.Build
 import android.util.Log
 import com.nothing.ketchum.Common
 import com.nothing.ketchum.Glyph
+import com.nothing.ketchum.GlyphManager
 import com.nothing.ketchum.GlyphMatrixFrame
 import com.nothing.ketchum.GlyphMatrixManager
 import com.nothing.ketchum.GlyphMatrixObject
@@ -16,15 +17,36 @@ import kotlin.math.roundToInt
 private const val GLYPH_TAG = "BackMatrix"
 
 /** True on SDK 33+ devices with a 25x25 Glyph Matrix. Drives [BackMatrixDisplay]'s supported gate. */
-internal fun glyphMatrixSupported(): Boolean {
+internal fun glyphMatrixSupported(): Boolean = runCatching {
     if (Build.VERSION.SDK_INT < 33) return false
     val length = Common.getDeviceMatrixLength()
     if (length != REAR_MATRIX_SIZE) {
         Log.d(GLYPH_TAG, "no 25x25 glyph matrix on this device (length=$length)")
         return false
     }
-    return true
+    true
+}.getOrElse {
+    Log.w(GLYPH_TAG, "glyph matrix check failed", it)
+    false
 }
+
+/**
+ * True on segment-Glyph devices (Phone (1)/(2) series, (3a) and (4a) series):
+ * no matrix, but the legacy channel lights exist. Detection is pure device
+ * identity checks in the SDK — safe on any phone.
+ */
+internal fun glyphSegmentSupported(): Boolean = runCatching {
+    Build.VERSION.SDK_INT >= 33 &&
+        (Common.is20111() || Common.is22111() || Common.is23111() || Common.is23113() ||
+            Common.is24111() || Common.is25111())
+}.getOrElse {
+    Log.w(GLYPH_TAG, "glyph segment check failed", it)
+    false
+}
+
+/** Picks the panel implementation for this device: matrix where present, segments otherwise. */
+internal fun createRearPanel(context: Context): RearPanelPort =
+    if (glyphMatrixSupported()) GlyphPanelAdapter(context) else SegmentGlyphPanelAdapter(context)
 
 /**
  * Production [RearPanelPort]: Nothing GDK app-mode over the Glyph service
@@ -62,7 +84,10 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
             mgr.init(object : GlyphMatrixManager.Callback {
                 override fun onServiceConnected(name: ComponentName?) {
                     try {
-                        val registered = mgr.register(Glyph.DEVICE_23112)
+                        // Phone (3) matrix first, then the other Glyph Matrix
+                        // device id the SDK ships, for cross-device support.
+                        val registered = mgr.register(Glyph.DEVICE_23112) ||
+                            mgr.register(Glyph.DEVICE_25111p)
                         connected = registered
                         Log.d(GLYPH_TAG, "glyph service connected, registered=$registered")
                         if (registered) {
@@ -117,5 +142,102 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
 
     override fun close() {
         manager?.closeAppMatrix()
+    }
+}
+
+/**
+ * [RearPanelPort] for non-matrix Glyph devices (Phone (1)/(2)/(2a), (3a) and
+ * (4a) series): each matrix frame is downsampled to the five light segments
+ * (channels A–E) via [RearAnimations.segmentChannelsForFrame] and flashed
+ * through the legacy [GlyphManager] API. Best-effort by design — every SDK
+ * call is guarded, failures just leave the lights dark.
+ */
+internal class SegmentGlyphPanelAdapter(context: Context) : RearPanelPort {
+
+    private val appContext: Context = context.applicationContext
+    private var manager: GlyphManager? = null
+    private var connected = false
+    private val pendingCallbacks = mutableListOf<() -> Unit>()
+
+    override fun connect(onConnected: () -> Unit) {
+        if (connected) {
+            onConnected()
+            return
+        }
+        pendingCallbacks += onConnected
+        if (manager != null) return
+        try {
+            if (Build.VERSION.SDK_INT < 33) {
+                Log.d(GLYPH_TAG, "glyph segments need SDK 33+")
+                pendingCallbacks.clear()
+                return
+            }
+            val mgr = GlyphManager.getInstance(appContext)
+            manager = mgr
+            mgr.init(object : GlyphManager.Callback {
+                override fun onServiceConnected(name: ComponentName?) {
+                    try {
+                        val registered = mgr.register()
+                        connected = registered
+                        Log.d(GLYPH_TAG, "glyph segment service connected, registered=$registered")
+                        if (registered) {
+                            val callbacks = pendingCallbacks.toList()
+                            pendingCallbacks.clear()
+                            callbacks.forEach { it() }
+                        } else {
+                            manager = null
+                            pendingCallbacks.clear()
+                        }
+                    } catch (t: Throwable) {
+                        connected = false
+                        manager = null
+                        pendingCallbacks.clear()
+                        Log.w(GLYPH_TAG, "glyph segment register failed", t)
+                    }
+                }
+
+                override fun onServiceDisconnected(name: ComponentName?) {
+                    connected = false
+                    manager = null
+                    pendingCallbacks.clear()
+                }
+            })
+        } catch (t: Throwable) {
+            manager = null
+            Log.w(GLYPH_TAG, "glyph segments unavailable", t)
+            pendingCallbacks.clear()
+        }
+    }
+
+    override fun showFrame(frame: List<RearCell>) {
+        val mgr = manager ?: return
+        try {
+            val channels = RearAnimations.segmentChannelsForFrame(frame)
+            if (channels.isEmpty()) {
+                mgr.turnOff()
+                return
+            }
+            val builder = mgr.getGlyphFrameBuilder()
+            for (channel in channels) {
+                when (channel) {
+                    0 -> builder.buildChannelA()
+                    1 -> builder.buildChannelB()
+                    2 -> builder.buildChannelC()
+                    3 -> builder.buildChannelD()
+                    else -> builder.buildChannelE()
+                }
+            }
+            mgr.toggle(builder.build())
+        } catch (t: Throwable) {
+            Log.w(GLYPH_TAG, "glyph segment frame failed", t)
+        }
+    }
+
+    override fun close() {
+        try {
+            manager?.turnOff()
+        } catch (_: Throwable) {
+            // Lights already dark (or never registered): nothing to clean up.
+        }
     }
 }

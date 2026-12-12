@@ -18,6 +18,12 @@ internal const val REAR_FRAME_COUNT = 12
 /** Frames for a long custom-text scroll: the traversal fits one 2 s show (110 ms/frame). */
 internal const val REAR_SCROLL_FRAME_COUNT = 18
 
+/** Light-segment count on non-matrix Glyph devices (channels A–E). */
+internal const val SEGMENT_COUNT = 5
+
+/** Minimum cell intensity for a segment band to count as lit. */
+internal const val SEGMENT_INTENSITY_THRESHOLD = 0.35f
+
 /** One lit rear-panel cell with a 0..1 intensity. */
 internal data class RearCell(val x: Int, val y: Int, val intensity: Float)
 
@@ -29,6 +35,23 @@ private typealias Frame = MutableMap<Pair<Int, Int>, Float>
  * types) so the shapes are JVM-testable.
  */
 internal object RearAnimations {
+
+    /**
+     * Downsamples a 25x25 matrix frame onto the 5 light segments (channels
+     * A–E) of non-matrix Glyph devices: a band is lit when any cell in its
+     * vertical fifth reaches [SEGMENT_INTENSITY_THRESHOLD].
+     */
+    fun segmentChannelsForFrame(frame: List<RearCell>): Set<Int> {
+        val lit = mutableSetOf<Int>()
+        for (cell in frame) {
+            if (cell.intensity >= SEGMENT_INTENSITY_THRESHOLD) {
+                val band = (cell.x * SEGMENT_COUNT / REAR_MATRIX_SIZE)
+                    .coerceIn(0, SEGMENT_COUNT - 1)
+                lit += band
+            }
+        }
+        return lit
+    }
 
     fun framesFor(trigger: Trigger): List<List<RearCell>> =
         (0 until REAR_FRAME_COUNT).map { frameAt(trigger, it / REAR_FRAME_COUNT.toFloat()) }

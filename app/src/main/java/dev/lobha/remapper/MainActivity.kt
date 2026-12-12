@@ -12,6 +12,11 @@ import dev.lobha.remapper.ui.RemapperTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Portrait lock (manifest) stays on phones; tablets/foldables get the
+        // system default so the UI uses the larger canvas sensibly.
+        if (resources.configuration.smallestScreenWidthDp >= 600) {
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
         // Recovering from a crash, a reinstall or a low-memory kill: the preference
         // says gestures should be on, so make that true again.
         GestureLifecycle.apply(this)

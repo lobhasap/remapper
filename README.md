@@ -108,7 +108,7 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 ## Rear Glyph Matrix animations
 
-On Nothing Phone (3), every Essential Key press and motion gesture can also flash its animation on the rear Glyph Matrix panel. Off by default — turn on **Rear matrix** in **Feel** (and tap **Preview rear matrix** there to test the panel). Only key presses and gestures are shown; camera shutter events are not. Each animation plays for about two seconds and clears. With **Rear schedule** on in **Feel**, flashes are limited to your daily window, like a scheduled always-on display. Custom sequences can show your own text there too (see [Custom sequences](#custom-sequences)). Phone (3) only — on other devices the feature quietly does nothing.
+On Nothing Phone (3), every Essential Key press and motion gesture can also flash its animation on the rear Glyph Matrix panel. Off by default — turn on **Rear matrix** in **Feel** (and tap **Preview rear matrix** there to test the panel). Only key presses and gestures are shown; camera shutter events are not. Each animation plays for about two seconds and clears. With **Rear schedule** on in **Feel**, flashes are limited to your daily window, like a scheduled always-on display. Custom sequences can show your own text there too (see [Custom sequences](#custom-sequences)). Works on Glyph Matrix displays (Phone (3), verified) and downsamples to the light segments on (3a)/(4a)-series devices (best-effort); on devices without Glyph lights it quietly does nothing.
 
 <table>
   <tr>
@@ -143,12 +143,12 @@ Nothing OS gives the Essential Key exactly one job (Essential Space) and gives y
 | | |
 | --- | --- |
 | Tested on | Nothing Phone (3) (`A024`), Android 17, Nothing OS 4.x |
-| Expected to work | Nothing Phone (3a) and other Nothing phones with the Essential Key |
+| Expected to work | Nothing Phone (3a)/(3a) Pro and other Nothing phones with the Essential Key; motion gestures work on any Android phone with standard accelerometer/gyroscope sensors (twist needs a gyroscope) |
 | Min SDK | 30 (Android 11) |
 | Target SDK | 34 |
-| Rear Glyph Matrix | Nothing Phone (3) only (off by default) |
+| Rear Glyph | Matrix on Phone (3) (verified); light segments on Phone (1)/(2)/(2a), (3a) and (4a) series (best-effort — needs device verification); off by default |
 
-The app matches the key by **scan code**, not key code, so it keeps working even if Nothing OS changes the key code it reports (see [Why scanCode 250](#why-scancode-250)).
+The app matches the key by **scan code**, not key code, so it keeps working even if Nothing OS changes the key code it reports (see [Why scanCode 250](#why-scancode-250)). **Learn this key** captures the first press that isn't a system key, so it works whatever code a device reports.
 
 ## Quick start
 
@@ -203,7 +203,7 @@ Every version from v1.1 onward is published as a GitHub release with the matchin
 
 Requirements: JDK 17+, Android SDK platform 34.
 
-Optional — rear Glyph Matrix (Nothing Phone (3) only): the Nothing Glyph SDK AAR is **not redistributed** with this repo. To build with rear-panel flashes, download `glyph-matrix-sdk-2.0.aar` from Nothing's GDK and place it in `app/libs/`. Without it the app builds and runs with rear flashes disabled (the panel adapter is stubbed out at build time).
+Optional — rear Glyph Matrix (Glyph Matrix devices): the Nothing Glyph SDK AAR is **not redistributed** with this repo. To build with rear-panel flashes, download `glyph-matrix-sdk-2.0.aar` from Nothing's GDK and place it in `app/libs/`. Without it the app builds and runs with rear flashes disabled (the panel adapter is stubbed out at build time).
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -315,7 +315,7 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 | Key and gestures do nothing on low battery | Turn off *Pause on low battery*, raise *Pause below*, or turn off *Pause in Battery Saver* |
 | UPI/banking app says to turn off Remapper | Turn on *Auto-pause for payment apps* in **Payments** (needs the ADB grant), add the app to the watch list, or pause with the Quick Settings tile before opening it |
 | Hero ticker does not react | It populates on the first real Essential Key press or gesture — press or chop once and watch the hero |
-| Rear panel does not light up | Turn on **Rear matrix** in **Feel** and tap **Preview rear matrix**; only Nothing Phone (3) has the panel, and camera shutter events are never shown there; if **Rear schedule** is on, flashes only happen inside its window |
+| Rear panel does not light up | Turn on **Rear matrix** in **Feel** and tap **Preview rear matrix**; only Glyph Matrix devices (like Phone (3)) have the panel, and camera shutter events are never shown there; if **Rear schedule** is on, flashes only happen inside its window |
 | Key stays off after a payment | Tap **Resume key** (notification, Quick Settings tile, or the Payments card). Auto-resume needs the gesture listener running plus Usage access |
 | Auto-add payment apps found nothing | No installed app handles `upi://pay` intents yet; add apps manually with **Add an app** |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
@@ -349,7 +349,7 @@ The defaults are just a starting point: single and triple are left as **Do nothi
 - **Capture the press** (on): the service swallows the key, so Nothing OS never sees it. Turn it off to let Nothing OS keep handling the key (useful if you want Essential Space on single press and only want to steal double/long).
 - **Camera shutter** (on): while a camera app is in front, any key press taps the on-screen shutter instead of running shortcuts. Works in photo and video modes, in Nothing's camera and other camera apps. Off means the key keeps its normal mapping inside the camera.
 - **Keep enabled after updates** (off): Android can drop enabled accessibility services when an app is updated, which silently kills the key. With this on, the app re-enables its own service after an update or reboot. It needs a one-time `WRITE_SECURE_SETTINGS` grant over ADB; the app shows the exact command when the toggle is on.
-- **Rear matrix** (off): on Nothing Phone (3), its locked animation flashes on the back Glyph Matrix panel for about two seconds whenever a key press or gesture fires. It follows the battery guard too: no flashes while paused (see [Battery guard](#battery-guard)). **Preview rear matrix** in **Feel** plays the double-press animation on demand. Phone (3) only. With **Rear schedule** on in **Feel**, flashes only happen inside your daily window (start/end times; end before start = overnight), like a scheduled always-on display; the preview button still works any time.
+- **Rear matrix** (off): on Nothing Phone (3), its locked animation flashes on the back Glyph Matrix panel for about two seconds whenever a key press or gesture fires. It follows the battery guard too: no flashes while paused (see [Battery guard](#battery-guard)). **Preview rear matrix** in **Feel** plays the double-press animation on demand. Glyph Matrix displays only (verified on Phone (3)). With **Rear schedule** on in **Feel**, flashes only happen inside your daily window (start/end times; end before start = overnight), like a scheduled always-on display; the preview button still works any time.
 - **When locked**: three independent guards for the lock screen — *Ignore key*, *Ignore gestures* and *Ignore camera launch*. See [When locked](#when-locked).
 
 ### Motion gestures
@@ -568,7 +568,7 @@ The app never disables anything else on your phone. The one exception: with the 
 | Lock guards **off** | Key, gestures and camera launch work everywhere by default; turn on only the lock-screen guards you want |
 | Battery guard **off** | Pausing the remapper is your choice; when you do enable it, the Battery Saver link starts on because the system has already asked you to save power |
 | Payment guard **off** | Auto-pausing needs an ADB grant, so it is opt-in; the manual pause button and tile still need the grant to work without opening Settings |
-| Rear Glyph Matrix **off** | The back panel is a new surface; light it up only if you turn **Rear matrix** on in Feel (Phone (3) only) |
+| Rear Glyph Matrix **off** | The back panel is a new surface; light it up only if you turn **Rear matrix** on in Feel (Glyph Matrix displays) |
 | Rear schedule **off** | Flashes run at any time until you choose a daily window (default 09:00–21:00); the preview button bypasses the window |
 | Cloud backup **off** | Settings stay local instead of going into Android's cloud backup |
 | No Google Assistant action | Android only lets the system launch the assistant surface; third-party apps cannot, so the app does not pretend |
@@ -615,7 +615,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 - **Notification policy access** (optional): lets ring cycling reach silent mode.
 - **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*, and take it off the list while a payment app is open when you turn on the payment guard.
 - **PACKAGE_USAGE_STATS / Usage access** (optional, granted in Settings): lets the gesture listener notice you left a payment app and bring the key service back by itself. Nothing else is read.
-- **Rear Glyph Matrix** (Phone (3) only): the app declares Nothing's `com.nothing.ketchum.permission.ENABLE` permission so it can talk to the Glyph service on the device. Local only, like everything else.
+- **Rear Glyph Matrix** (Glyph Matrix devices): the app declares Nothing's `com.nothing.ketchum.permission.ENABLE` permission so it can talk to the Glyph service on the device. Local only, like everything else.
 - **UPI app detection** (local only): *Auto-add payment apps* asks Android which installed apps handle `upi://pay` intents. The results stay in the app's own watch list on this phone.
 - **Cloud backup is off**: settings stay on the device and are not included in Android backup.
 - The app has **no internet permission**. Nothing leaves the phone.

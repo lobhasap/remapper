@@ -60,7 +60,7 @@ object BackMatrixDisplay {
         synchronized(this) {
             playerInstance?.let { return it }
             val created = RearPanelPlayer(
-                panel = GlyphPanelAdapter(app),
+                panel = createRearPanel(app),
                 scheduler = HandlerRearScheduler,
                 gate = { gateSnapshot(app) },
                 log = { Log.d(TAG, it) },
@@ -70,7 +70,7 @@ object BackMatrixDisplay {
         }
     }
 
-    private fun supported(): Boolean = glyphMatrixSupported()
+    private fun supported(): Boolean = glyphMatrixSupported() || glyphSegmentSupported()
 
     private fun gateSnapshot(app: Context): RearGateSnapshot {
         val settings = Config(app).settings()
