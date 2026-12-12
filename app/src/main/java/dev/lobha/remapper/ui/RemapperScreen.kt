@@ -82,6 +82,10 @@ fun RemapperScreen() {
     var watchPickerOpen by remember { mutableStateOf(false) }
     var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
     var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
+    // App list refreshes when a picker that shows it opens, not on every
+    // resume (the load itself runs on Dispatchers.IO either way).
+    LaunchedEffect(appPickerFor) { if (appPickerFor != null) reloadApps() }
+    LaunchedEffect(watchPickerOpen) { if (watchPickerOpen) reloadApps() }
     var practiceOpen by remember { mutableStateOf(false) }
     val mainScrollState = rememberScrollState()
 
@@ -89,7 +93,6 @@ fun RemapperScreen() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 state.refresh()
-                reloadApps()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -198,6 +201,7 @@ fun RemapperScreen() {
                 actions = actions,
                 onSave = state::upsertSequence,
                 onDelete = state::deleteSequence,
+                onAppsPickerOpen = { reloadApps() },
             )
 
             SupportSection(

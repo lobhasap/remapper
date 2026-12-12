@@ -793,6 +793,7 @@ internal fun CustomSequencesSection(
     actions: Map<Trigger, ActionSpec>,
     onSave: (CustomSequence) -> Unit,
     onDelete: (String) -> Unit,
+    onAppsPickerOpen: () -> Unit = {},
 ) {
     var editingId by remember { mutableStateOf<String?>(null) }
     var draftSteps by remember { mutableStateOf(listOf<Trigger>()) }
@@ -801,6 +802,13 @@ internal fun CustomSequencesSection(
     var draftStyle by remember { mutableStateOf(RearTextStyle.STATIC) }
     var actionPickerOpen by remember { mutableStateOf(false) }
     var appPickerOpen by remember { mutableStateOf(false) }
+
+    // The app list is loaded once at startup; refresh it when this builder's
+    // app picker opens so newly installed apps show up without a per-resume
+    // reload of the whole list.
+    LaunchedEffect(appPickerOpen) {
+        if (appPickerOpen) onAppsPickerOpen()
+    }
 
     fun openNew() {
         editingId = "new"
