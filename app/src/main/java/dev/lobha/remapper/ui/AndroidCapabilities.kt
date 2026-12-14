@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.os.PowerManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -117,6 +118,8 @@ data class AndroidCapabilities(
     val packages: PackageStates,
     val panelKind: GlyphPanelKind = GlyphPanelKind.NONE,
     val hasGyroscope: Boolean = true,
+    /** True when battery optimization cannot kill us (Unrestricted). Default true = don't nag. */
+    val ignoringBatteryOptimizations: Boolean = true,
 ) {
     /** True when any rear Glyph panel (matrix or segments) can flash on this device. */
     val rearPanelPresent: Boolean get() = panelKind != GlyphPanelKind.NONE
@@ -142,5 +145,7 @@ internal object AndroidCapabilitiesProbe {
         panelKind = glyphPanelKind(),
         hasGyroscope = context.getSystemService(SensorManager::class.java)
             ?.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null,
+        ignoringBatteryOptimizations = context.getSystemService(PowerManager::class.java)
+            ?.isIgnoringBatteryOptimizations(context.packageName) ?: true,
     )
 }

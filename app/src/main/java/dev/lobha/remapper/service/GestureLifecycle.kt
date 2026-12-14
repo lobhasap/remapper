@@ -13,17 +13,31 @@ fun gestureStep(enabled: Boolean, running: Boolean): GestureStep = when {
 }
 
 /**
+ * Keep-alive guidance visibility: gestures are wanted on, but battery
+ * optimization can still kill the listener (the classic OEM silent-death
+ * case). Pure so the verdict matrix is unit-tested.
+ */
+fun livenessGuidanceVisible(gesturesEnabled: Boolean, ignoringBatteryOptimizations: Boolean): Boolean =
+    gesturesEnabled && !ignoringBatteryOptimizations
+
+/**
  * The one owner of the motion-listener lifecycle. Boot, app start, package
- * replacement and the settings screen all reconcile through here.
+ * replacement and the settings screen all reconcile through here. Starts
+ * are guarded: a refused start (background-start restrictions, OEM kills
+ * racing the start) is reported via the return value and logged instead
+ * of crashing the caller — true means the listener now matches the
+ * preference (running, stopped as wanted, or already matched).
  */
 object GestureLifecycle {
 
     /** Starts or stops the listener so it matches [enabled] (default: the preference). */
-    fun apply(context: Context, enabled: Boolean = Config(context).settings().gesturesEnabled) {
+    fun apply(context: Context, enabled: Boolean = Config(context).settings().gesturesEnabled): Boolean =
         when (gestureStep(enabled, AppRuntime.instance.gesturesRunning.value)) {
             GestureStep.START -> GestureService.start(context)
-            GestureStep.STOP -> GestureService.stop(context)
-            GestureStep.NONE -> Unit
+            GestureStep.STOP -> {
+                GestureService.stop(context)
+                true
+            }
+            GestureStep.NONE -> true
         }
-    }
 }

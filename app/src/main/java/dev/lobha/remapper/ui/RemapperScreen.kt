@@ -38,6 +38,7 @@ import dev.lobha.remapper.service.GestureService
 import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.service.BoundKeyResolvers
 import dev.lobha.remapper.service.PaymentAppDetector
+import dev.lobha.remapper.service.livenessGuidanceVisible
 
 @Composable
 fun RemapperScreen() {
@@ -149,6 +150,11 @@ fun RemapperScreen() {
                 onPracticeClick = { practiceOpen = true },
                 onSliderFinished = state::persistSliders,
                 hasGyroscope = capabilities.hasGyroscope,
+                showBatteryGuidance = livenessGuidanceVisible(
+                    settings.gesturesEnabled,
+                    capabilities.ignoringBatteryOptimizations,
+                ),
+                onBatteryGuidanceClick = { openAppInfo(context, context.packageName) },
             )
             FeelSection(
                 settings = settings,

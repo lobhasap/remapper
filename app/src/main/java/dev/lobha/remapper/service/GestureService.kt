@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -217,11 +218,16 @@ class GestureService : Service() {
             instance?.applySensors()
         }
 
-        fun start(context: Context) {
+        /** Guarded start: false (logged) instead of throwing when the platform refuses. */
+        fun start(context: Context): Boolean = try {
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, GestureService::class.java),
             )
+            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "gesture listener start refused", t)
+            false
         }
 
         fun stop(context: Context) {

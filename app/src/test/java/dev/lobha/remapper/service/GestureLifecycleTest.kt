@@ -24,6 +24,14 @@ class GestureLifecycleTest {
     }
 
     @Test
+    fun guidanceShowsOnlyWhenEnabledAndOptimizable() {
+        assertTrue(livenessGuidanceVisible(gesturesEnabled = true, ignoringBatteryOptimizations = false))
+        assertFalse(livenessGuidanceVisible(gesturesEnabled = true, ignoringBatteryOptimizations = true))
+        assertFalse(livenessGuidanceVisible(gesturesEnabled = false, ignoringBatteryOptimizations = false))
+        assertFalse(livenessGuidanceVisible(gesturesEnabled = false, ignoringBatteryOptimizations = true))
+    }
+
+    @Test
     fun runStateIsPublishedForLifecycleAndUi() {
         AppRuntime.instance.setGesturesRunning(true)
         assertTrue(AppRuntime.instance.gesturesRunning.value)

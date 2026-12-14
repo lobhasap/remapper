@@ -168,6 +168,8 @@ internal fun MotionGesturesSection(
     onPracticeClick: () -> Unit,
     onSliderFinished: () -> Unit,
     hasGyroscope: Boolean = true,
+    showBatteryGuidance: Boolean = false,
+    onBatteryGuidanceClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -193,6 +195,17 @@ internal fun MotionGesturesSection(
                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             setGesturesEnabled(checked)
+        }
+
+        if (showBatteryGuidance) {
+            Spacer(Modifier.height(8.dp))
+            ServiceRow(
+                title = "Keep gestures alive",
+                subtitle = "Battery optimization can kill the listener — allow unrestricted battery use",
+                value = "OPEN",
+                valueColor = MaterialTheme.colorScheme.primary,
+                onClick = onBatteryGuidanceClick,
+            )
         }
 
         Spacer(Modifier.height(8.dp))
