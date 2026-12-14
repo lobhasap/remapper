@@ -296,7 +296,7 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 | UPI/banking app says to turn off Remapper | Turn on *Auto-pause for payment apps* in **Payments** (needs the ADB grant), add the app to the watch list, or pause with the Quick Settings tile before opening it |
 | Hero ticker does not react | It populates on the first real Essential Key press or gesture — press or chop once and watch the hero |
 | Rear panel does not light up | Turn on **Rear matrix** in **Feel** and tap **Preview rear matrix**; only Glyph Matrix devices (like Phone (3)) have the panel, and camera shutter events are never shown there; if **Rear schedule** is on, flashes only happen inside its window |
-| Key stays off after a payment | Tap **Resume key** (notification, Quick Settings tile, or the Payments card). Auto-resume needs the gesture listener running plus Usage access |
+| Key stays off after a payment | Tap **Resume key** (notification, Quick Settings tile, or the Payments card). Auto-resume needs Usage access granted; it works even with the gesture listener off |
 | Auto-add payment apps found nothing | No installed app handles `upi://pay` intents yet; add apps manually with **Add an app** |
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
 | Ring cycle never goes silent | Grant notification policy access from the Feel section |
@@ -479,7 +479,7 @@ For the curious — the app is two independent halves feeding one action runner:
 ┌─────────────────────────────┐        ┌──────────────────────────────┐
 │ KeyAccessibilityService     │        │ GestureService               │
 │  filters the Essential Key  │        │  foreground sensor listener  │
-│  PressResolver:             │        │  GestureRecognizer:          │
+│  PressSession:              │        │  GestureRecognizer:          │
 │   single/double/triple/long │        │   chop / twist / flip        │
 │  CameraKey shutter branch   │        │   cross-gating · arbitration │
 └──────────────┬──────────────┘        └──────────────┬───────────────┘
@@ -608,7 +608,7 @@ The app cannot change these itself (they are secure settings), which is why it s
 - **Battery**: reads the percentage and Battery Saver state locally (no permission, no network) so the optional battery guard can pause the remapper.
 - **Notification policy access** (optional): lets ring cycling reach silent mode.
 - **WRITE_SECURE_SETTINGS** (optional, ADB only): lets the app restore its own accessibility service after an update or reboot when you turn on *Keep enabled after updates*, and take it off the list while a payment app is open when you turn on the payment guard.
-- **PACKAGE_USAGE_STATS / Usage access** (optional, granted in Settings): lets the gesture listener notice you left a payment app and bring the key service back by itself. Nothing else is read.
+- **PACKAGE_USAGE_STATS / Usage access** (optional, granted in Settings): lets the payment watchdog notice you left a payment app and bring the key service back by itself. Nothing else is read.
 - **Rear Glyph Matrix** (Nothing Glyph devices): the app declares Nothing's `com.nothing.ketchum.permission.ENABLE` permission so it can talk to the Glyph service on the device. Local only, like everything else.
 - **UPI app detection** (local only): *Auto-add payment apps* asks Android which installed apps handle `upi://pay` intents. The results stay in the app's own watch list on this phone.
 - **Cloud backup is off**: settings stay on the device and are not included in Android backup.
@@ -707,7 +707,7 @@ Stack: Gradle 9.6, AGP 9.5.3, Kotlin 2.3.21 (built-in), Compose BOM 2025.09.00, 
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-350 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, and gesture practice sessions.
+350 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy, the lock-screen guards, the battery guard, the payment guard, trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, the recognizer host serving live + practice, press sessions, the gesture pause owner, key identity/learning expiry, guard-signal reading, rear-flash entry, payment foreground verdicts, shutter-node matching, sensor-needs derivation, and the picker flow.
 
 GitHub Actions runs the JVM tests and a debug build on every push and PR (`.github/workflows/build.yml`). Release builds are still done locally, because the signing keystore lives outside the repository — run the full forced check (`:app:check :app:assembleDebug :app:assembleRelease`, deleting `app/build/test-results` first so tests actually re-run) before tagging a release.
 
