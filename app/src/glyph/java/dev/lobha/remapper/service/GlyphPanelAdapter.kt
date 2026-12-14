@@ -32,17 +32,26 @@ internal fun glyphMatrixSupported(): Boolean = runCatching {
 
 /**
  * True on segment-Glyph devices (Phone (1)/(2) series, (3a) and (4a) series):
- * no matrix, but the legacy channel lights exist. Detection is pure device
- * identity checks in the SDK — safe on any phone.
+ * no matrix, but the legacy channel lights exist. Detection is the SDK's
+ * device-identity checks plus a Nothing-brand fallback for models newer
+ * than the SDK's hardcoded list (e.g. (4a) series, whose codename the
+ * bundled SDK predates): a Nothing-branded phone without a matrix is a
+ * segment device until proven otherwise — registration failure downstream
+ * just leaves the lights dark, never crashes. Safe on any phone: brand
+ * checks are plain Build fields and every SDK call is guarded.
  */
 internal fun glyphSegmentSupported(): Boolean = runCatching {
-    Build.VERSION.SDK_INT >= 33 &&
+    Build.VERSION.SDK_INT >= 33 && !glyphMatrixSupported() &&
         (Common.is20111() || Common.is22111() || Common.is23111() || Common.is23113() ||
-            Common.is24111() || Common.is25111())
+            Common.is24111() || Common.is25111() || isNothingBrand())
 }.getOrElse {
     Log.w(GLYPH_TAG, "glyph segment check failed", it)
     false
 }
+
+private fun isNothingBrand(): Boolean =
+    Build.MANUFACTURER.equals("Nothing", ignoreCase = true) ||
+        Build.BRAND.equals("Nothing", ignoreCase = true)
 
 /**
  * Registers the segment manager with the device-specific id where the SDK
