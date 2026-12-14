@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,15 +25,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
-import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.service.AppRuntime
 import dev.lobha.remapper.service.GestureStatus
 import dev.lobha.remapper.service.gestureStatus
 import kotlinx.coroutines.flow.combine
-import dev.lobha.remapper.Picker
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
 import dev.lobha.remapper.service.GestureLifecycle
@@ -42,9 +38,6 @@ import dev.lobha.remapper.service.GestureService
 import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.service.KeyAccessibilityService
 import dev.lobha.remapper.service.PaymentAppDetector
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun RemapperScreen() {
@@ -83,22 +76,13 @@ fun RemapperScreen() {
         .collectAsStateWithLifecycle(initialValue = GestureStatus.OFF)
 
     val capabilities by state.capabilities.collectAsStateWithLifecycle()
-    var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
-    val ioScope = rememberCoroutineScope()
-    fun reloadApps() {
-        ioScope.launch(Dispatchers.IO) {
-            val loaded = loadApps(context)
-            withContext(Dispatchers.Main) { apps = loaded }
-        }
-    }
-    LaunchedEffect(Unit) { reloadApps() }
+    // One app list + reload trigger behind all app pickers (see PickerFlow.kt).
+    val appList = rememberAppList()
     var watchPickerOpen by remember { mutableStateOf(false) }
-    var pendingTrigger by remember { mutableStateOf<Trigger?>(null) }
-    var appPickerFor by remember { mutableStateOf<Trigger?>(null) }
-    // App list refreshes when a picker that shows it opens, not on every
-    // resume (the load itself runs on Dispatchers.IO either way).
-    LaunchedEffect(appPickerFor) { if (appPickerFor != null) reloadApps() }
-    LaunchedEffect(watchPickerOpen) { if (watchPickerOpen) reloadApps() }
+    LaunchedEffect(watchPickerOpen) { if (watchPickerOpen) appList.reload() }
+    // Trigger→action mapping picker flow; commits route to the state holder.
+    val triggerFlow = remember { PickerFlow<Trigger>() }
+    triggerFlow.onCommit = { trigger, spec -> state.setAction(trigger, spec) }
     var practiceOpen by remember { mutableStateOf(false) }
     val mainScrollState = rememberScrollState()
 
@@ -145,7 +129,11 @@ fun RemapperScreen() {
                 scanCode = scanCode,
                 canWriteSettings = capabilities.canWriteSettings,
                 actions = actions,
-                onTriggerClick = { pendingTrigger = it },
+                onTriggerClick = { trigger ->
+                    triggerFlow.openAction(
+                        trigger, trigger.label, trigger.hint, actions[trigger] ?: ActionSpec(),
+                    )
+                },
             )
             MotionGesturesSection(
                 gestureStatus = gestureStatus,
@@ -154,7 +142,11 @@ fun RemapperScreen() {
                 setChopSensitivity = state::setChopSensitivity,
                 setTwistSensitivity = state::setTwistSensitivity,
                 actions = actions,
-                onTriggerClick = { pendingTrigger = it },
+                onTriggerClick = { trigger ->
+                    triggerFlow.openAction(
+                        trigger, trigger.label, trigger.hint, actions[trigger] ?: ActionSpec(),
+                    )
+                },
                 onPracticeClick = { practiceOpen = true },
                 onSliderFinished = state::persistSliders,
             )
@@ -189,7 +181,7 @@ fun RemapperScreen() {
                 removeWatchPackage = state::removeWatchPackage,
                 canWriteSettings = capabilities.canWriteSettings,
                 usageAccess = capabilities.usageAccess,
-                apps = apps,
+                apps = appList.apps,
                 accessibilityOn = accessibilityOn,
                 onWatchPickerOpen = { watchPickerOpen = true },
                 onTogglePayments = state::togglePayments,
@@ -207,11 +199,11 @@ fun RemapperScreen() {
 
             CustomSequencesSection(
                 sequences = sequences,
-                apps = apps,
+                apps = appList.apps,
                 actions = actions,
                 onSave = state::upsertSequence,
                 onDelete = state::deleteSequence,
-                onAppsPickerOpen = { reloadApps() },
+                onAppsPickerOpen = { appList.reload() },
             )
 
             SupportSection(
@@ -227,39 +219,16 @@ fun RemapperScreen() {
         }
     }
 
-    val triggerForSheet = pendingTrigger
-    if (triggerForSheet != null) {
-        ActionSheet(
-            title = triggerForSheet.label,
-            subtitle = triggerForSheet.hint,
-            current = actions[triggerForSheet] ?: ActionSpec(),
-            onDismiss = { pendingTrigger = null },
-            onPick = { type ->
-                when (type.picker) {
-                    Picker.APP -> appPickerFor = triggerForSheet
-                    Picker.NONE -> state.setAction(triggerForSheet, ActionSpec(type))
-                }
-                pendingTrigger = null
-            },
-        )
-    }
-
-    val triggerForApp = appPickerFor
-    if (triggerForApp != null) {
-        AppSheet(
-            apps = apps,
-            onDismiss = { appPickerFor = null },
-            onPick = { app ->
-                state.setAction(triggerForApp, ActionSpec(ActionType.OPEN_APP, ActionParams.App(app.pkg, app.label)))
-                appPickerFor = null
-            },
-        )
-    }
+    PickerFlowSheets(
+        flow = triggerFlow,
+        apps = appList.apps,
+        onAppSheetOpen = { appList.reload() },
+    )
 
     if (watchPickerOpen) {
         AppSheet(
             title = "Add a payment app",
-            apps = apps,
+            apps = appList.apps,
             onDismiss = { watchPickerOpen = false },
             onPick = { app ->
                 state.addWatchPackage(app.pkg)

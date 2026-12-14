@@ -795,28 +795,23 @@ internal fun CustomSequencesSection(
 ) {
     var editingId by remember { mutableStateOf<String?>(null) }
     val draft = remember { SequenceDraft() }
-    var actionPickerOpen by remember { mutableStateOf(false) }
-    var appPickerOpen by remember { mutableStateOf(false) }
-
-    // The app list is loaded once at startup; refresh it when this builder's
-    // app picker opens so newly installed apps show up without a per-resume
-    // reload of the whole list.
-    LaunchedEffect(appPickerOpen) {
-        if (appPickerOpen) onAppsPickerOpen()
-    }
+    // Sequence-output picker flow (see PickerFlow.kt); commits route to
+    // the draft. The app-list reload fires from PickerFlowSheets when
+    // its app sheet opens, so newly installed apps show up without a
+    // per-resume reload of the whole list.
+    val outputFlow = remember { PickerFlow<Unit>() }
+    outputFlow.onCommit = { _, spec -> draft.updateAction(spec) }
 
     fun openNew() {
         editingId = "new"
         draft.openNew()
-        actionPickerOpen = false
-        appPickerOpen = false
+        outputFlow.dismiss()
     }
 
     fun openExisting(seq: CustomSequence) {
         editingId = seq.id
         draft.openExisting(seq)
-        actionPickerOpen = false
-        appPickerOpen = false
+        outputFlow.dismiss()
     }
 
     SectionCard(
@@ -899,7 +894,11 @@ internal fun CustomSequencesSection(
                 subtitle = "Runs when the chain completes — tap to change",
                 value = "SET",
                 valueColor = MaterialTheme.colorScheme.primary,
-                onClick = { actionPickerOpen = true },
+                onClick = {
+                    outputFlow.openAction(
+                        Unit, "Sequence output", "Runs when the chain completes", draft.action,
+                    )
+                },
             )
             Spacer(Modifier.height(8.dp))
             Text("Rear panel text (optional)", fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -972,32 +971,11 @@ internal fun CustomSequencesSection(
         }
     }
 
-    if (actionPickerOpen) {
-        ActionSheet(
-            title = "Sequence output",
-            subtitle = "Runs when the chain completes",
-            current = draft.action,
-            onDismiss = { actionPickerOpen = false },
-            onPick = { type ->
-                actionPickerOpen = false
-                when (type.picker) {
-                    Picker.APP -> appPickerOpen = true
-                    Picker.NONE -> draft.updateAction(ActionSpec(type))
-                }
-            },
-        )
-    }
-
-    if (appPickerOpen) {
-        AppSheet(
-            apps = apps,
-            onDismiss = { appPickerOpen = false },
-            onPick = { app ->
-                draft.updateAction(ActionSpec(ActionType.OPEN_APP, ActionParams.App(app.pkg, app.label)))
-                appPickerOpen = false
-            },
-        )
-    }
+    PickerFlowSheets(
+        flow = outputFlow,
+        apps = apps,
+        onAppSheetOpen = onAppsPickerOpen,
+    )
 }
 
 @Composable
