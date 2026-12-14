@@ -33,7 +33,7 @@ import dev.lobha.remapper.service.gestureStatus
 import kotlinx.coroutines.flow.combine
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.AccessibilityKeeper
-import dev.lobha.remapper.service.GestureLifecycle
+
 import dev.lobha.remapper.service.GestureService
 import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.service.KeyAccessibilityService
@@ -45,7 +45,7 @@ fun RemapperScreen() {
     val state = remember {
         RemapperState(
             config = Config(context),
-            syncGestures = { enabled -> GestureLifecycle.apply(context, enabled) },
+            reconciler = AccessibilityKeeper.reconciler(context),
             updateSensitivityPort = { chop, twist -> GestureService.updateSensitivity(chop, twist) },
             refreshGestureGuardPort = { GestureService.refreshBatteryGuard() },
             refreshSensorsPort = { GestureService.reregisterSensors() },

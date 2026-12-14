@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import dev.lobha.remapper.service.AccessibilityKeeper
-import dev.lobha.remapper.service.GestureLifecycle
 import dev.lobha.remapper.ui.RemapperScreen
 import dev.lobha.remapper.ui.RemapperTheme
 
@@ -17,12 +16,10 @@ class MainActivity : ComponentActivity() {
         if (resources.configuration.smallestScreenWidthDp >= 600) {
             requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
-        // Recovering from a crash, a reinstall or a low-memory kill: the preference
-        // says gestures should be on, so make that true again.
-        GestureLifecycle.apply(this)
-        // A payment pause may have outlived the process (killed while paying,
-        // or rebooted): bring the watchdog + notification back.
-        AccessibilityKeeper.reconcile(this)
+        // Recovering from a crash, a reinstall or a low-memory kill: sync the
+        // gesture listener to the preference and bring back any payment
+        // watchdog/notification that outlived the process.
+        AccessibilityKeeper.reconciler(this).onActivityStart()
         enableEdgeToEdge()
         setContent {
             RemapperTheme {

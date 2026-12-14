@@ -8,6 +8,7 @@ import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
+import dev.lobha.remapper.service.ProcessReconciler
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,7 +114,12 @@ class RemapperStateTest {
         detectPaymentAppsPort: () -> Set<String> = { emptySet() },
     ) = RemapperState(
         store.config,
-        syncGestures = { gestures.syncs += it },
+        reconciler = ProcessReconciler(
+            restoreAccessibility = { false },
+            reconcilePaused = {},
+            gesturesEnabledPref = { store.config.settings().gesturesEnabled },
+            applyGestures = { gestures.syncs += it },
+        ),
         updateSensitivityPort = { chop, twist -> gestures.sensitivity = chop to twist },
         refreshGestureGuardPort = { gestures.guardRefreshes++ },
         refreshSensorsPort = { gestures.sensorRefreshes++ },
@@ -397,7 +403,7 @@ class RemapperStateTest {
         val store = FakeStore(settings())
         val (state, _) = RemapperState(
             store.config,
-            syncGestures = {},
+            reconciler = ProcessReconciler({ false }, {}, { false }, {}),
             updateSensitivityPort = { _, _ -> },
             refreshGestureGuardPort = {},
             refreshSensorsPort = {},

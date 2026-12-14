@@ -5,6 +5,7 @@ import dev.lobha.remapper.Config
 import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
+import dev.lobha.remapper.service.ProcessReconciler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,8 +19,12 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class RemapperState(
     private val config: Config,
-    /** Starts or stops the gesture listener so it matches [enabled]. */
-    private val syncGestures: (Boolean) -> Unit,
+    /**
+     * Process-reconciliation sequences: screen-resume sync goes through
+     * [ProcessReconciler.onScreenResume], explicit toggle syncs through
+     * [ProcessReconciler.syncGestures].
+     */
+    private val reconciler: ProcessReconciler,
     private val updateSensitivityPort: (Float, Float) -> Unit,
     /** Re-evaluates the battery guard in the running listener (settings changed in UI). */
     private val refreshGestureGuardPort: () -> Unit,
@@ -99,8 +104,7 @@ class RemapperState(
         _capabilities.value = capabilitiesReader()
         _sequences.value = config.customSequences()
 
-        val current = _settings.value
-        syncGestures(current.gesturesEnabled)
+        reconciler.onScreenResume()
     }
 
     fun setConsumeKey(value: Boolean) = update { it.copy(consumeKey = value) }
@@ -263,7 +267,7 @@ class RemapperState(
      */
     private fun applyGestureEffects(previous: Settings, next: Settings) {
         if (previous.gesturesEnabled != next.gesturesEnabled) {
-            syncGestures(next.gesturesEnabled)
+            reconciler.syncGestures(next.gesturesEnabled)
         }
         if (previous.batteryGuard != next.batteryGuard ||
             previous.batteryGuardSaver != next.batteryGuardSaver ||

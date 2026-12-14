@@ -36,9 +36,6 @@ object AccessibilityKeeper {
     const val SERVICE =
         "dev.lobha.remapper/dev.lobha.remapper.service.KeyAccessibilityService"
 
-    /** Re-enables the service if the user opted in and the permission is granted. */
-    fun restore(context: Context): Boolean = guardian(context).restore()
-
     /**
      * Takes the service off the list so payment apps stop flagging it, and
      * remembers that Remapper paused it (so [resume] may put it back). Posts an
@@ -65,9 +62,15 @@ object AccessibilityKeeper {
         guardian(context).noteServiceEnabled()
     }
 
-    /** Restarts watchdog + notification when a payment pause outlived the process. */
-    fun reconcile(context: Context) {
-        guardian(context).reconcilePausedState()
+    /** The process-reconciliation sequences (boot, activity start, tile listening, screen resume). */
+    internal fun reconciler(context: Context): ProcessReconciler {
+        val app = context.applicationContext
+        return ProcessReconciler(
+            restoreAccessibility = { guardian(app).restore() },
+            reconcilePaused = { guardian(app).reconcilePausedState() },
+            gesturesEnabledPref = { Config(app).settings().gesturesEnabled },
+            applyGestures = { enabled -> GestureLifecycle.apply(app, enabled) },
+        )
     }
 
     @Volatile
