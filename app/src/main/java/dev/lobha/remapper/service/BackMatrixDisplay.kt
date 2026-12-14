@@ -110,8 +110,17 @@ object BackMatrixDisplay {
         }
     }
 
+    @Volatile
+    private var sharedConfigInstance: Config? = null
+
+    /** One shared Config for the per-frame gate checks (was rebuilt per frame). */
+    private fun sharedConfig(app: Context): Config =
+        sharedConfigInstance ?: synchronized(this) {
+            sharedConfigInstance ?: Config(app).also { sharedConfigInstance = it }
+        }
+
     private fun gateSnapshot(app: Context): RearGateSnapshot {
-        val signals = GuardSignalReader.read(app, Config(app))
+        val signals = GuardSignalReader.read(app, sharedConfig(app))
         val settings = signals.settings
         return RearGateSnapshot(
             batteryPaused = BatteryPolicy.paused(

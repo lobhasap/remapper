@@ -120,8 +120,7 @@ internal class AccessibilityGuardian(
             return false
         }
         if (!listStore.putOwn(false)) return false
-        cfg.pausedForPayment = true
-        cfg.pausedForPaymentAt = nowMs()
+        cfg.setPausedForPayment(paused = true, atMs = nowMs())
         notifier.showPaused()
         tileUpdater.refresh()
         // Without Usage access every poll returns null forever; skip the loop
@@ -175,8 +174,7 @@ internal class AccessibilityGuardian(
 
     private fun clearPausedState(cfg: Config) {
         watchdog.stop()
-        cfg.pausedForPayment = false
-        cfg.pausedForPaymentAt = 0L
+        cfg.setPausedForPayment(paused = false, atMs = 0L)
         notifier.cancel()
     }
 

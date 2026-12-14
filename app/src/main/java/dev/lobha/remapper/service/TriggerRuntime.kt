@@ -216,15 +216,18 @@ internal class TriggerRuntime(
          */
         private val sharedSequenceMatcher = SequenceMatcher()
 
-        private fun sequenceEngine(context: Context) = CustomSequenceEngine(
-            matcher = sharedSequenceMatcher,
-            loadSequences = { Config(context.applicationContext).customSequences() },
-            clock = System::currentTimeMillis,
-            showRear = { seq, publishContext ->
-                BackMatrixDisplay.showCustom(context.applicationContext, seq, publishContext)
-            },
-            log = { Log.i(TAG, it) },
-        )
+        private fun sequenceEngine(context: Context): CustomSequenceEngine {
+            val config = Config(context.applicationContext)
+            return CustomSequenceEngine(
+                matcher = sharedSequenceMatcher,
+                loadSequences = { config.customSequences() },
+                clock = System::currentTimeMillis,
+                showRear = { seq, publishContext ->
+                    BackMatrixDisplay.showCustom(context.applicationContext, seq, publishContext)
+                },
+                log = { Log.i(TAG, it) },
+            )
+        }
 
         private fun publishComposite(
             context: Context,

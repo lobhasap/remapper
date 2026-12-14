@@ -239,4 +239,59 @@ class ConfigTest {
         assertEquals(1439, c.settings().rearStartMinutes)
         assertFalse(c.settings().consumeKey)
     }
+
+    @Test
+    fun saveWritesLiteralStoreKeys() {
+        // Pin the on-disk key names: a typo in the schema registry would
+        // round-trip cleanly through save+settings yet strand data
+        // written by older builds under the real keys.
+        val batchStore = InMemoryStore()
+        val c = Config(batchStore) { now }
+
+        c.save(Settings.defaults().copy(paymentGuardApps = setOf("com.bank", "com.wallet")))
+
+        assertEquals(true, batchStore.values["consume_key"])
+        assertEquals(true, batchStore.values["camera_shutter_mode"])
+        assertEquals(false, batchStore.values["gestures_enabled"])
+        assertEquals(15, batchStore.values["battery_guard_percent"])
+        assertEquals(false, batchStore.values["payment_guard"])
+        // Apps join format is part of the stored schema.
+        assertEquals(
+            setOf("com.bank", "com.wallet"),
+            (batchStore.values["payment_guard_apps"] as String).split(",").toSet(),
+        )
+        assertEquals(false, batchStore.values["rear_matrix_display"])
+        assertEquals(540, batchStore.values["rear_start_minutes"])
+    }
+
+    @Test
+    fun setPausedForPaymentWritesOneAtomicBatch() {
+        val batchStore = InMemoryStore()
+        val c = Config(batchStore) { now }
+
+        c.setPausedForPayment(paused = true, atMs = 1234L)
+
+        assertEquals(1, batchStore.putAllCalls)
+        assertTrue(c.pausedForPayment)
+        assertEquals(1234L, c.pausedForPaymentAt)
+        assertEquals(true, batchStore.values["key_paused_for_payment"])
+        assertEquals(1234L, batchStore.values["key_paused_for_payment_at"])
+
+        c.setPausedForPayment(paused = false, atMs = 0L)
+
+        assertEquals(2, batchStore.putAllCalls)
+        assertFalse(c.pausedForPayment)
+        assertEquals(0L, c.pausedForPaymentAt)
+    }
+
+    @Test
+    fun setActionRecoversFromCorruptStoredJson() {
+        store.put("actions", "{corrupt-not-json")
+
+        config.setAction(Trigger.KEY_SINGLE, ActionSpec(ActionType.CAMERA))
+
+        assertEquals(ActionType.CAMERA, config.actionFor(Trigger.KEY_SINGLE).type)
+        // Untouched triggers fall back to defaults (KEY_DOUBLE = torch).
+        assertEquals(ActionType.TORCH, config.actionFor(Trigger.KEY_DOUBLE).type)
+    }
 }
