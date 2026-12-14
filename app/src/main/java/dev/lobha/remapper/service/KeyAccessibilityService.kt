@@ -68,19 +68,27 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
                 config.scanCode = scanCode
                 config.deviceId = deviceId
             },
-            settings = { config.settings() },
-            batteryBlocked = { settings ->
-                runtime.batteryBlocks(
-                    TriggerInput.KEY,
-                    settings,
-                    BatteryStatus.levelPercent(this),
-                    BatteryStatus.saverOn(this),
+            captureSnapshot = {
+                PublishContext(
+                    settings = config.settings(),
+                    locked = getSystemService(KeyguardManager::class.java)
+                        ?.isKeyguardLocked == true,
+                    levelPercent = BatteryStatus.levelPercent(this),
+                    saverOn = BatteryStatus.saverOn(this),
                 )
             },
-            shutterOwned = { settings, freshDown ->
+            batteryBlocked = { snapshot ->
+                runtime.batteryBlocks(
+                    TriggerInput.KEY,
+                    snapshot.settings,
+                    snapshot.levelPercent,
+                    snapshot.saverOn,
+                )
+            },
+            shutterOwned = { snapshot, freshDown ->
                 runtime.dispatchShutter(
-                    settings,
-                    getSystemService(KeyguardManager::class.java).isKeyguardLocked,
+                    snapshot.settings,
+                    snapshot.locked,
                     cameraKey.isCameraInFront(),
                     freshDown,
                 )
@@ -248,7 +256,9 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     }
 
     private fun fire(trigger: Trigger) {
-        runtime.fire(TriggerInput.KEY, trigger)
+        // Fire with the press's down-time snapshot: one physical press is
+        // decided once, at DOWN, not re-read at resolution time.
+        runtime.fire(TriggerInput.KEY, trigger, snapshot = session.fireSnapshot())
     }
 
     companion object {

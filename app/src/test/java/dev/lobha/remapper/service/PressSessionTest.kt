@@ -21,6 +21,7 @@ class PressSessionTest {
         val learned = mutableListOf<Pair<Int, Int>>()
         var batteryCalls = 0
         var shutterCalls = 0
+        var captures = 0
 
         val session = PressSession(
             resolver = PressResolver(longPressMs = 450, multiPressMs = 320),
@@ -30,7 +31,15 @@ class PressSessionTest {
             deviceExists = { deviceKnown },
             learning = { learning },
             onLearned = { scan, dev -> learned += scan to dev },
-            settings = { Settings.defaults().copy(consumeKey = consumeKey) },
+            captureSnapshot = {
+                captures++
+                PublishContext(
+                    settings = Settings.defaults().copy(consumeKey = consumeKey),
+                    locked = false,
+                    levelPercent = 80,
+                    saverOn = false,
+                )
+            },
             batteryBlocked = {
                 batteryCalls++
                 batteryBlocked
@@ -177,5 +186,47 @@ class PressSessionTest {
 
         assertNull(h.session.nextDeadline())
         assertNull(h.session.onTick(5000))
+    }
+
+    @Test
+    fun snapshotCapturedOnceAtDownAndReusedForUp() {
+        val h = Harness()
+        h.down(at = 1000)
+        assertEquals(1, h.captures)
+        val atDown = h.session.fireSnapshot()
+        assertEquals(false, atDown?.locked)
+        assertEquals(80, atDown?.levelPercent)
+
+        // Environment flips mid-press: UP reuses the down snapshot
+        // (consumeKey from capture time) without recapturing.
+        h.consumeKey = false
+        assertEquals(PressOutcome.Consumed(consume = true), h.up(at = 1100))
+        assertEquals(1, h.captures)
+        assertEquals(atDown, h.session.fireSnapshot())
+    }
+
+    @Test
+    fun freshDownRecapturesSnapshot() {
+        val h = Harness()
+        h.down(at = 1000)
+        h.up(at = 1100)
+
+        h.consumeKey = false
+        h.down(at = 1200)
+
+        assertEquals(2, h.captures)
+        assertEquals(false, h.session.fireSnapshot()?.settings?.consumeKey)
+    }
+
+    @Test
+    fun resetClearsFireSnapshot() {
+        val h = Harness()
+        assertNull(h.session.fireSnapshot())
+
+        h.down(at = 1000)
+        assertTrue(h.session.fireSnapshot() != null)
+
+        h.session.reset()
+        assertNull(h.session.fireSnapshot())
     }
 }

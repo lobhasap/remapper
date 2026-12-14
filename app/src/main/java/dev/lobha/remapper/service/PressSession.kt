@@ -1,6 +1,5 @@
 package dev.lobha.remapper.service
 
-import dev.lobha.remapper.Settings
 import dev.lobha.remapper.Trigger
 
 /** One physical key event, translated by the adapter from the platform event. */
@@ -33,10 +32,14 @@ internal sealed interface PressOutcome {
  * down-decision (battery guard, then camera shutter, else normal), and
  * multi-press resolution. Previously three pure fragments composed
  * inline by the accessibility adapter — tested apart, composed nowhere
- * tested. Environment verdicts arrive as inputs (settings snapshot,
- * battery verdict, shutter verdict) read once per event from the same
- * snapshot; the adapter only translates events in and outcomes out
- * (deadline scheduling and firing stay adapter jobs).
+ * tested. One environment snapshot is captured at fresh DOWN
+ * ([captureSnapshot]) and governs the whole press: the latch decision,
+ * the consumeKey return, and — via [fireSnapshot] — the firing itself,
+ * so battery level, lock state or settings flipping between DOWN and
+ * resolution cannot split one physical press into two decisions. The
+ * adapter only translates events in and outcomes out (deadline
+ * scheduling stays an adapter job; firing goes through the runtime
+ * seam with the down-time snapshot).
  */
 internal class PressSession(
     private val resolver: PressResolver,
@@ -46,10 +49,13 @@ internal class PressSession(
     private val deviceExists: (Int) -> Boolean,
     private val learning: () -> Boolean,
     private val onLearned: (scanCode: Int, deviceId: Int) -> Unit,
-    private val settings: () -> Settings,
-    private val batteryBlocked: (Settings) -> Boolean,
-    private val shutterOwned: (Settings, Boolean) -> Boolean,
+    private val captureSnapshot: () -> PublishContext,
+    private val batteryBlocked: (PublishContext) -> Boolean,
+    private val shutterOwned: (PublishContext, Boolean) -> Boolean,
 ) {
+
+    /** Environment snapshot taken at the latest fresh DOWN; null before any press. */
+    private var downSnapshot: PublishContext? = null
 
     fun onKeyEvent(event: PressKeyEvent): PressOutcome {
         if (learning()) {
@@ -61,8 +67,13 @@ internal class PressSession(
 
         if (!matches(event)) return PressOutcome.PassThrough
 
-        val settings = settings()
         val freshDown = event.actionDown && event.repeatCount == 0
+
+        // One snapshot per physical press, taken at fresh DOWN: repeats
+        // and the matching UP reuse it, and firing (at resolution) is
+        // handed the same snapshot via fireSnapshot().
+        if (freshDown) downSnapshot = captureSnapshot()
+        val snapshot = downSnapshot ?: captureSnapshot().also { downSnapshot = it }
 
         // Latch the DOWN decision: repeats and the matching UP reuse it, so
         // battery level, lock state or camera foreground flipping mid-press
@@ -70,11 +81,11 @@ internal class PressSession(
         val decision = latch.decide(event.actionDown, freshDown) {
             when {
                 // Fully disabled: leave the press to the system instead of swallowing it.
-                batteryBlocked(settings) -> KeyDownDecision.BLOCKED
+                batteryBlocked(snapshot) -> KeyDownDecision.BLOCKED
 
                 // In a camera app the key becomes a shutter: "Ignore key"
                 // wins on the lock screen, so a pocket press cannot take a photo.
-                shutterOwned(settings, freshDown) -> KeyDownDecision.SHUTTER
+                shutterOwned(snapshot, freshDown) -> KeyDownDecision.SHUTTER
 
                 else -> KeyDownDecision.NORMAL
             }
@@ -94,7 +105,7 @@ internal class PressSession(
                 } else {
                     resolver.onUp(event.eventTimeMs)
                 }
-                PressOutcome.Consumed(consume = settings.consumeKey)
+                PressOutcome.Consumed(consume = snapshot.settings.consumeKey)
             }
         }
     }
@@ -105,9 +116,18 @@ internal class PressSession(
     /** When [onTick] should run next, or null when nothing is pending. */
     fun nextDeadline(): Long? = resolver.nextDeadline()
 
+    /**
+     * The down-time snapshot to fire with, or null when no press is in
+     * flight. The adapter passes this to the runtime's fire so guards
+     * and publishing reuse the press's own snapshot instead of
+     * re-reading the environment at resolution time.
+     */
+    fun fireSnapshot(): PublishContext? = downSnapshot
+
     fun reset() {
         resolver.reset()
         latch.reset()
+        downSnapshot = null
     }
 
     private fun matches(event: PressKeyEvent): Boolean {
