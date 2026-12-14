@@ -92,7 +92,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Listens for chop and twist motion gestures so they can trigger user-chosen shortcuts." />
+                android:value="Listens for chop, twist and flip motion gestures so they can trigger user-chosen shortcuts." />
         </service>
 
         <receiver

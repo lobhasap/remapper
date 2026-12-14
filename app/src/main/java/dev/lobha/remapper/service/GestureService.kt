@@ -148,7 +148,7 @@ class GestureService : Service() {
         val notification = buildNotification()
         ServiceCompat.startForeground(
             this,
-            NOTIFICATION_ID,
+            NotificationIds.GESTURES,
             notification,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -161,11 +161,11 @@ class GestureService : Service() {
     private fun createChannel() {
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
-            CHANNEL_ID,
+            NotificationIds.GESTURES_CHANNEL,
             "Motion gestures",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Keeps chop and twist gestures listening"
+            description = "Keeps chop, twist and flip gestures listening"
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -174,19 +174,19 @@ class GestureService : Service() {
     private fun buildNotification(): Notification {
         val open = PendingIntent.getActivity(
             this,
-            0,
+            NotificationIds.REQUEST_OPEN_APP,
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
         val paused = pauseController.isPaused
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, NotificationIds.GESTURES_CHANNEL)
             .setSmallIcon(dev.lobha.remapper.R.drawable.ic_stat_remapper)
             .setContentTitle(if (paused) "Motion gestures paused" else "Motion gestures on")
             .setContentText(
                 when (pauseController.pauseReason) {
                     PauseReason.BATTERY -> "Battery guard: not listening"
                     PauseReason.LOCK -> "Lock guard: not listening"
-                    null -> "Chop and twist are listening"
+                    null -> "Chop, twist and flip are listening"
                 },
             )
             .setContentIntent(open)
@@ -197,8 +197,6 @@ class GestureService : Service() {
 
     companion object {
         private const val TAG = "Remapper"
-        private const val CHANNEL_ID = "gestures"
-        private const val NOTIFICATION_ID = 42
 
         @Volatile
         private var instance: GestureService? = null

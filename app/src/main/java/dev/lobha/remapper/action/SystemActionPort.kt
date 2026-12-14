@@ -1,9 +1,11 @@
 package dev.lobha.remapper.action
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -12,8 +14,12 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import dev.lobha.remapper.service.BoundKeyResolver
 import dev.lobha.remapper.service.BoundKeyResolvers
+import dev.lobha.remapper.service.LaunchPresentation
+import dev.lobha.remapper.service.NotificationIds
+import dev.lobha.remapper.service.launchPresentation
 
 /**
  * The seam between the action dispatch table and the Android system edges it
@@ -144,28 +150,37 @@ class AndroidSystemActionPort private constructor(
      */
     private fun launchOrNotify(intent: Intent, title: String) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (boundKey.keyActionsAvailable()) {
-            context.startActivity(intent)
-            return
+        when (
+            launchPresentation(
+                boundKeyAvailable = boundKey.keyActionsAvailable(),
+                notificationsPermitted = notificationsPermitted(),
+            )
+        ) {
+            LaunchPresentation.DIRECT -> context.startActivity(intent)
+
+            LaunchPresentation.NOTIFIED -> notifyLaunch(intent, title)
+
+            // Android 13+ without the permission would silently drop the
+            // notification (and the launch with it) — degrade visibly.
+            LaunchPresentation.SUPPRESSED ->
+                toast("Couldn't open $title — notifications are off")
         }
+    }
+
+    private fun notificationsPermitted(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun notifyLaunch(intent: Intent, title: String) {
+        ensureLaunchesChannel()
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_LAUNCHES,
-                "App launches",
-                NotificationManager.IMPORTANCE_HIGH,
-            ).apply {
-                description = "Shown when a gesture opens an app while the key service is off"
-                setShowBadge(false)
-            },
-        )
         val pending = PendingIntent.getActivity(
             context,
             title.hashCode(),
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_LAUNCHES)
+        val notification = NotificationCompat.Builder(context, NotificationIds.LAUNCHES_CHANNEL)
             .setSmallIcon(dev.lobha.remapper.R.drawable.ic_stat_remapper)
             .setContentTitle("Open $title")
             .setContentText("Tap to open")
@@ -173,7 +188,25 @@ class AndroidSystemActionPort private constructor(
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        manager.notify(NOTIFICATION_LAUNCH_ID, notification)
+        manager.notify(NotificationIds.LAUNCHES, notification)
+    }
+
+    private var launchesChannelCreated = false
+
+    private fun ensureLaunchesChannel() {
+        if (launchesChannelCreated) return
+        launchesChannelCreated = true
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                NotificationIds.LAUNCHES_CHANNEL,
+                "App launches",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Shown when a gesture opens an app while the key service is off"
+                setShowBadge(false)
+            },
+        )
     }
 
     private fun cameraManager(): CameraManager =
@@ -206,8 +239,6 @@ class AndroidSystemActionPort private constructor(
     }
 
     companion object {
-        private const val CHANNEL_LAUNCHES = "launches"
-        private const val NOTIFICATION_LAUNCH_ID = 44
         private const val STILL_IMAGE_CAMERA = "android.media.action.STILL_IMAGE_CAMERA"
         private const val STILL_IMAGE_CAMERA_SECURE = "android.media.action.STILL_IMAGE_CAMERA_SECURE"
 

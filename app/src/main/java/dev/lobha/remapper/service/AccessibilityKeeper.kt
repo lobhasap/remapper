@@ -14,8 +14,7 @@ import dev.lobha.remapper.Config
 import dev.lobha.remapper.MainActivity
 
 private const val TAG = "Remapper"
-private const val CHANNEL_ID = "payments"
-private const val NOTIFICATION_ID = 43
+
 
 /**
  * Facade over the shared [AccessibilityGuardian]: takes the key service on and
@@ -146,7 +145,7 @@ object AccessibilityKeeper {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
                 NotificationChannel(
-                    CHANNEL_ID,
+                    NotificationIds.PAYMENTS_CHANNEL,
                     "Payments",
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
@@ -156,17 +155,17 @@ object AccessibilityKeeper {
             )
             val resume = PendingIntent.getBroadcast(
                 context,
-                7,
+                NotificationIds.REQUEST_RESUME,
                 Intent(context, PaymentResumeReceiver::class.java),
                 PendingIntent.FLAG_IMMUTABLE,
             )
             val open = PendingIntent.getActivity(
                 context,
-                8,
+                NotificationIds.REQUEST_OPEN_MAIN,
                 Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE,
             )
-            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            val notification = NotificationCompat.Builder(context, NotificationIds.PAYMENTS_CHANNEL)
                 .setSmallIcon(dev.lobha.remapper.R.drawable.ic_stat_remapper)
                 .setContentTitle("Essential Key paused for payments")
                 .setContentText("Banking apps block accessibility services. Resume Remapper when you're done.")
@@ -176,14 +175,14 @@ object AccessibilityKeeper {
                 .setSilent(true)
                 .build()
             try {
-                manager.notify(NOTIFICATION_ID, notification)
+                manager.notify(NotificationIds.PAYMENTS, notification)
             } catch (_: SecurityException) {
                 // POST_NOTIFICATIONS not granted: the tile and in-app button still work.
             }
         }
 
         override fun cancel() {
-            context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+            context.getSystemService(NotificationManager::class.java).cancel(NotificationIds.PAYMENTS)
         }
     }
 
