@@ -81,7 +81,10 @@ class PressResolver(
  * Devices report the Essential Key under different codes — Nothing Phone (3)
  * uses KEYCODE_UNKNOWN (0), others may differ — so exclusion, not a single
  * expected code, is what makes Learn work across devices without ever
- * swallowing a system key by mistake. Matched by scan code afterwards.
+ * swallowing a system key by mistake. Dedicated buttons on other brands
+ * (camera key, assist key, headset hook) are deliberately learnable —
+ * claiming exactly those is the point of a remapper. Matched by scan
+ * code afterwards.
  */
 internal fun isLearnableKeyCode(keyCode: Int): Boolean = keyCode !in SYSTEM_KEYCODES
 
@@ -95,12 +98,10 @@ private val SYSTEM_KEYCODES = setOf(
     24, // VOLUME_DOWN
     25, // VOLUME_UP
     26, // POWER
-    27, // CAMERA
     61, // TAB
     62, // SPACE
     66, // ENTER
     67, // DEL
-    79, // HEADSETHOOK
     80, // FOCUS (camera half-press)
     82, // MENU
     83, // NOTIFICATION
@@ -122,7 +123,6 @@ private val SYSTEM_KEYCODES = setOf(
     168, // ZOOM_IN
     169, // ZOOM_OUT
     187, // APP_SWITCH
-    219, // ASSIST
     223, // SLEEP
     224, // WAKEUP
 )

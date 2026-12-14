@@ -54,7 +54,11 @@ class PressResolverTest {
         assertFalse(isLearnableKeyCode(24)) // volume down
         assertFalse(isLearnableKeyCode(25)) // volume up
         assertFalse(isLearnableKeyCode(26)) // power
-        assertFalse(isLearnableKeyCode(27)) // camera
+        // Dedicated buttons on other brands stay learnable: claiming a
+        // camera/assist/headset key is exactly what Learn is for there.
+        assertTrue(isLearnableKeyCode(27)) // camera key
+        assertTrue(isLearnableKeyCode(79)) // headset hook
+        assertTrue(isLearnableKeyCode(219)) // assist
         assertFalse(isLearnableKeyCode(3)) // home
         assertFalse(isLearnableKeyCode(164)) // volume mute
         assertFalse(isLearnableKeyCode(85)) // media play/pause
