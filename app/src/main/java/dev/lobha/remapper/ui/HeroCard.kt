@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -445,6 +446,12 @@ internal fun HeroCard(
 
 @Composable
 internal fun StatusPill(label: String, on: Boolean, state: String) {
+    // Extreme-scaling protection only: weighted/ellipsized label + single-line
+    // state. Unconditional weighting shifts the state word left even at stock
+    // scaling (measured vs the pre-protection layout), so at stock the original
+    // intrinsic label + weighted spacer (state flush right) is preserved exactly.
+    val density = LocalDensity.current
+    val protect = scalingProtectionActive(density.density, density.fontScale)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -462,9 +469,9 @@ internal fun StatusPill(label: String, on: Boolean, state: String) {
             label,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            maxLines = if (protect) 1 else Int.MAX_VALUE,
+            overflow = if (protect) TextOverflow.Ellipsis else TextOverflow.Clip,
+            modifier = if (protect) Modifier.weight(1f, fill = false) else Modifier,
         )
         Spacer(Modifier.weight(1f))
         Text(
@@ -473,8 +480,8 @@ internal fun StatusPill(label: String, on: Boolean, state: String) {
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = if (protect) 1 else Int.MAX_VALUE,
+            softWrap = !protect,
             color = if (on) goodColor() else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
