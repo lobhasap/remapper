@@ -12,6 +12,7 @@ import android.media.AudioManager
 import android.app.NotificationManager
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -156,7 +157,21 @@ class AndroidSystemActionPort private constructor(
                 notificationsPermitted = notificationsPermitted(),
             )
         ) {
-            LaunchPresentation.DIRECT -> context.startActivity(intent)
+            LaunchPresentation.DIRECT -> {
+                // "Bound = allowed" is verified on the Nothing phone at
+                // targetSdk 34, but a stricter platform/OEM refusal must
+                // degrade to the notification fallback, not vanish.
+                try {
+                    context.startActivity(intent)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "direct launch refused for $title; falling back", t)
+                    if (notificationsPermitted()) {
+                        notifyLaunch(intent, title)
+                    } else {
+                        toast("Couldn't open $title — notifications are off")
+                    }
+                }
+            }
 
             LaunchPresentation.NOTIFIED -> notifyLaunch(intent, title)
 
@@ -239,6 +254,7 @@ class AndroidSystemActionPort private constructor(
     }
 
     companion object {
+        private const val TAG = "Remapper"
         private const val STILL_IMAGE_CAMERA = "android.media.action.STILL_IMAGE_CAMERA"
         private const val STILL_IMAGE_CAMERA_SECURE = "android.media.action.STILL_IMAGE_CAMERA_SECURE"
 
