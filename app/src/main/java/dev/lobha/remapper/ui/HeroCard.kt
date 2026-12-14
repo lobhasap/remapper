@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -314,26 +315,35 @@ internal fun HeroCard(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DotText(
-                        "remapper".uppercase(),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(100))
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(100))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Text(
-                            "v$versionName",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = MaterialTheme.colorScheme.primary,
+                // Shrink the dot wordmark to fit beside the version chip at
+                // extreme display scaling instead of pushing it off-card.
+                BoxWithConstraints {
+                    val pitch = ((maxWidth - 70.dp) / dotTextUnits("REMAPPER"))
+                        .coerceIn(3.5.dp, 7.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DotText(
+                            "remapper".uppercase(),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            pitchDp = pitch.value,
                         )
+                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(100))
+                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(100))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                "v$versionName",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -446,7 +456,16 @@ internal fun StatusPill(label: String, on: Boolean, state: String) {
     ) {
         StatusDot(on)
         Spacer(Modifier.width(10.dp))
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        // At extreme scaling the label yields (ellipsized, like the trigger
+        // cards) instead of squeezing the status word into a mid-word wrap.
+        Text(
+            label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         Spacer(Modifier.weight(1f))
         Text(
             state.uppercase(),
@@ -454,6 +473,8 @@ internal fun StatusPill(label: String, on: Boolean, state: String) {
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
+            maxLines = 1,
+            softWrap = false,
             color = if (on) goodColor() else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
