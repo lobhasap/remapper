@@ -19,7 +19,7 @@ Built with Kotlin and Jetpack Compose. About 2.5 MB installed, no internet permi
 
 **First time here?** Follow Screenshots → Quick start → Setup on the phone. Everything from Features onwards is reference.
 
-> **v2.9 — cross-device round.** Non-Nothing phones no longer pretend to know scan code 250 before you tap **Learn this key**; rear-panel and Free-the-press UI only appear where that hardware exists; one OEM camera-surface table (OnePlus/Xiaomi seeds, localized shutter labels, node-text matching) behind both camera detection and shutter taps, with the mapped shutter action refusing to tap non-camera apps; the rear schedule and time picker follow your locale's 12/24-hour clock; rear text renders at the real panel size with RTL-aware motion; the payment guard never auto-resumes for OEM credential prompts; flip survives batched sensor delivery; and the hero survives extreme display scaling. 421 JVM tests, verified on-device. See [CHANGELOG.md](CHANGELOG.md).
+> **v2.9 — cross-device round.** Non-Nothing phones no longer pretend to know scan code 250 before you tap **Learn this key**; rear-panel and Free-the-press UI only appear where that hardware exists; one OEM camera-surface table (OnePlus/Xiaomi seeds, localized shutter labels, node-text matching) behind both camera detection and shutter taps, with the mapped shutter action refusing to tap non-camera apps; the rear schedule and time picker follow your locale's 12/24-hour clock; rear text renders at the real panel size with RTL-aware motion; the payment guard never auto-resumes for OEM credential prompts; flip survives batched sensor delivery; and the hero survives extreme display scaling. 422 JVM tests, verified on-device. See [CHANGELOG.md](CHANGELOG.md).
 
 > **Support Remapper** — free forever, built by one indie developer in spare hours (no ads, no tracking, no account). If it helps you, a tip via [Razorpay](https://razorpay.me/@lobhasamitpaithankar) — even ₹1 — genuinely helps keep it growing. Thank you! Details in [Support](#support).
 
@@ -55,8 +55,8 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/01-home.png?v=29" width="280"/><br/><sub><b>1. Home</b> — start here: Essential Key <b>CONNECTED</b>, gestures <b>LISTENING</b> when both halves are live</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png?v=29" width="280"/><br/><sub><b>2. Light mode</b> — the same screen following your system light/dark setting</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png?v=291" width="280"/><br/><sub><b>1. Home</b> — start here: Essential Key <b>CONNECTED</b>, gestures <b>LISTENING</b> when both halves are live</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png?v=291" width="280"/><br/><sub><b>2. Light mode</b> — the same screen following your system light/dark setting</sub></td>
   </tr>
 </table>
 
@@ -64,16 +64,16 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/03-single-press.png?v=29" width="280"/><br/><sub><b>3. Free the single press</b> — take the key back from Essential Space first (key test panel above shows live presses)</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/04-action-picker.png?v=29" width="280"/><br/><sub><b>4. Action picker</b> — tap any trigger row and pick its output here</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/03-single-press.png?v=291" width="280"/><br/><sub><b>3. Free the single press</b> — take the key back from Essential Space first (key test panel above shows live presses)</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/04-action-picker.png?v=291" width="280"/><br/><sub><b>4. Action picker</b> — tap any trigger row and pick its output here</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/05-app-picker.png?v=29" width="280"/><br/><sub><b>5. App picker</b> — for <i>Open an app</i> outputs, choose the app from this searchable list</sub></td>
-    <td align="center"><img src="docs/screenshots/06-custom-sequences.png?v=29" width="280"/><br/><sub><b>6. Custom sequences</b> — chain inputs (here Chop → Twist) to an output, with optional rear-panel text</sub></td>
+    <td align="center"><img src="docs/screenshots/05-app-picker.png?v=291" width="280"/><br/><sub><b>5. App picker</b> — for <i>Open an app</i> outputs, choose the app from this searchable list</sub></td>
+    <td align="center"><img src="docs/screenshots/06-custom-sequences.png?v=291" width="280"/><br/><sub><b>6. Custom sequences</b> — chain inputs (here Chop → Twist) to an output, with optional rear-panel text</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/07-motion.png?v=29" width="280"/><br/><sub><b>7. Motion gestures</b> — chop / twist / flip triggers with sensitivity sliders</sub></td>
-    <td align="center"><img src="docs/screenshots/08-practice.png?v=29" width="280"/><br/><sub><b>8. Practice gestures</b> — make a gesture and see its rear-panel animation preview plus what it would trigger, with strength meters and counters; nothing fires</sub></td>
+    <td align="center"><img src="docs/screenshots/07-motion.png?v=291" width="280"/><br/><sub><b>7. Motion gestures</b> — chop / twist / flip triggers with sensitivity sliders</sub></td>
+    <td align="center"><img src="docs/screenshots/08-practice.png?v=291" width="280"/><br/><sub><b>8. Practice gestures</b> — make a gesture and see its rear-panel animation preview plus what it would trigger, with strength meters and counters; nothing fires</sub></td>
   </tr>
 </table>
 
@@ -81,12 +81,12 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/09-feel-when-locked.png?v=29" width="280"/><br/><sub><b>9. Feel</b> — rear matrix toggles + schedule + preview, haptic tick, silent-mode access</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/10-when-locked.png?v=29" width="280"/><br/><sub><b>10. When locked</b> — switch the key, gestures and camera-launch guards on independently</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/09-feel-when-locked.png?v=291" width="280"/><br/><sub><b>9. Feel</b> — rear matrix toggles + schedule + preview, haptic tick, silent-mode access</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/10-when-locked.png?v=291" width="280"/><br/><sub><b>10. When locked</b> — switch the key, gestures and camera-launch guards on independently</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/11-battery-guard.png?v=29" width="280"/><br/><sub><b>11. Battery guard</b> — pause below a limit and/or in Battery Saver; the rear panel follows the same pause</sub></td>
-    <td align="center"><img src="docs/screenshots/12-payments.png?v=29" width="280"/><br/><sub><b>12. Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
+    <td align="center"><img src="docs/screenshots/11-battery-guard.png?v=291" width="280"/><br/><sub><b>11. Battery guard</b> — pause below a limit and/or in Battery Saver; the rear panel follows the same pause</sub></td>
+    <td align="center"><img src="docs/screenshots/12-payments.png?v=291" width="280"/><br/><sub><b>12. Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
   </tr>
 </table>
 
@@ -94,7 +94,7 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/13-battery-paused.png?v=29" width="280"/><br/><sub><b>13. Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/13-battery-paused.png?v=291" width="280"/><br/><sub><b>13. Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
 </table>
 
@@ -102,7 +102,7 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/14-support.png?v=29" width="280"/><br/><sub><b>14. Support Remapper</b> — optional tips via Razorpay; the app stays free either way</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/14-support.png?v=291" width="280"/><br/><sub><b>14. Support Remapper</b> — optional tips via Razorpay; the app stays free either way</sub></td>
   </tr>
 </table>
 
@@ -522,7 +522,7 @@ Because the keycode is unknown, remappers that match on `keyCode` cannot see it.
 
 _Measured on a Nothing Phone (3) (`A024`, Android 17) on 14 December 2026 with the signed v2.8 release: screen off, unplugged (wireless ADB), no other interaction. The phone reports a 4823 mAh design battery capacity. Sensors stop entirely while locked when *Ignore gestures* is on, only the sensors mapped gestures need are registered (verified via `dumpsys sensorservice`: with only chop mapped, just the linear-acceleration and proximity sensors are active), the payment guard polls usage stats every five seconds only while paused, and the rear panel lights only for about two seconds per fired action._
 
-![CPU and battery measurements](docs/stats-battery-performance.svg?v=29)
+![CPU and battery measurements](docs/stats-battery-performance.svg?v=291)
 
 | Metric | Gestures on | Battery-paused | App stopped |
 | --- | --- | --- | --- |
@@ -708,7 +708,7 @@ Stack: Gradle 9.6, AGP 9.5.3, Kotlin 2.3.21 (built-in), Compose BOM 2025.09.00, 
 ./gradlew :app:assembleRelease      # signed release APK (needs REMAPPER_KEYSTORE_PROPERTIES)
 ```
 
-421 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy and camera-surface table, the lock-screen guards, the battery guard, the payment guard (including OEM credential surfaces), trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, the recognizer host serving live + practice, press sessions, the gesture pause owner, key identity/learning expiry, guard-signal reading, rear-flash entry, payment foreground verdicts, shutter-node matching, sensor-needs derivation, the picker flow, glyph frame mapping, rear-text metrics/direction, notification presentation, and locale formatting.
+422 unit tests run on the JVM without an emulator, because the logic sits behind plain interfaces with fake adapters. They cover the press state machine, the gesture recognizer (detection, cross-gating, arbitration), the settings store (defaults, JSON round trips, learning expiry), the UI state holder, the action codec and runner dispatch, the camera-key policy and camera-surface table, the lock-screen guards, the battery guard, the payment guard (including OEM credential surfaces), trigger dispatch, the accessibility lifecycle, the recent-trigger list, the picker filtering, the accessibility keeper and the gesture lifecycle, ringer ordering, system-action adapters, hero ticker rows, dot-text glyphs, the brand-mark geometry, rear panel animations, their battery linkage and daily schedule, custom sequence matching/codec, capability refresh and gesture-status mapping, trigger-firing assembly, unified runtime state, rear-panel player gating and queuing, config schema clamps and atomic snapshot saves, the guardian pause/resume story, UI effect ports, the recognizer host serving live + practice, press sessions, the gesture pause owner, key identity/learning expiry, guard-signal reading, rear-flash entry, payment foreground verdicts, shutter-node matching, sensor-needs derivation, the picker flow, glyph frame mapping, rear-text metrics/direction, notification presentation, locale formatting, and scaling-protection thresholds.
 
 GitHub Actions runs the JVM tests and a debug build on every push and PR (`.github/workflows/build.yml`). Release builds are still done locally, because the signing keystore lives outside the repository — run the full forced check (`:app:check :app:assembleDebug :app:assembleRelease`, deleting `app/build/test-results` first so tests actually re-run) before tagging a release.
 
