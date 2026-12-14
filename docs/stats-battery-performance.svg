@@ -1,50 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-label="Remapper CPU and battery measurements on Nothing Phone (3)">
   <rect width="1200" height="640" fill="#0A0A0B"/>
 
-  <text x="60" y="62" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="32" font-weight="600">Remapper on Nothing Phone (3)</text>
-  <text x="60" y="92" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15">Measured 14 Dec 2026 · screen off · unplugged · signed v2.8 release · 4823 mAh design capacity</text>
+  <text x="60" y="60" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="32" font-weight="600">Remapper on Nothing Phone (3)</text>
+  <text x="60" y="90" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15">Measured 14 Dec 2026 · screen off · unplugged (wireless ADB) · signed v2.8 · 4823 mAh design capacity</text>
 
   <!-- CPU panel -->
-  <text x="60" y="150" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="600">CPU while listening</text>
-  <text x="60" y="172" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">% of one core, 10 min screen-off sample</text>
+  <text x="60" y="148" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="600">CPU while listening</text>
+  <text x="60" y="170" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">% of one core · /proc/&lt;pid&gt;/stat over 10 min, screen off</text>
 
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
-    <text x="60" y="222" fill="#C8C8CC" font-size="16">Gestures on</text>
-    <rect x="190" y="204" width="23" height="24" rx="4" fill="#F2F2F2"/>
-    <text x="225" y="222" fill="#F2F2F2" font-size="16" font-weight="600">0.15%</text>
+    <text x="60" y="224" fill="#C8C8CC" font-size="16">Gestures on</text>
+    <rect x="190" y="204" width="380" height="24" rx="4" fill="#232327"/>
+    <rect x="190" y="204" width="19" height="24" rx="4" fill="#F2F2F2"/>
+    <text x="582" y="222" fill="#F2F2F2" font-size="16" font-weight="600">0.15%</text>
 
-    <text x="60" y="272" fill="#C8C8CC" font-size="16">App stopped</text>
-    <rect x="190" y="254" width="1" height="24" fill="#3A3A3E"/>
-    <text x="210" y="272" fill="#F2F2F2" font-size="16" font-weight="600">0%</text>
+    <text x="60" y="274" fill="#C8C8CC" font-size="16">App stopped</text>
+    <rect x="190" y="254" width="380" height="24" rx="4" fill="#232327"/>
+    <text x="582" y="272" fill="#8A8A8E" font-size="16">0%</text>
+
+    <text x="190" y="298" fill="#5A5A5E" font-size="11">scale 0–3% of one core</text>
   </g>
 
-  <line x1="60" y1="352" x2="570" y2="352" stroke="#1E1E22" stroke-width="1"/>
-  <text x="60" y="382" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Only the gesture sensor listener costs anything;</text>
-  <text x="60" y="402" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">paused, its sensors are unregistered entirely.</text>
+  <line x1="60" y1="330" x2="650" y2="330" stroke="#1E1E22" stroke-width="1"/>
+  <rect x="60" y="352" width="590" height="74" rx="10" fill="#141416" stroke="#2A2A2E"/>
+  <text x="80" y="382" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600">87 CPU ticks in 10 minutes (PID verified stable)</text>
+  <text x="80" y="406" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Only the sensor listener costs anything; paused, sensors are unregistered entirely.</text>
 
   <!-- Battery panel -->
-  <text x="630" y="150" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="600">Battery drain, 10 min</text>
-  <text x="630" y="172" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">mAh, screen off, same conditions</text>
+  <text x="690" y="148" fill="#F2F2F2" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="600">Battery drain, 10 min</text>
+  <text x="690" y="170" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">mAh from charge counter · screen off, same conditions</text>
 
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
-    <text x="630" y="222" fill="#C8C8CC" font-size="16">App off</text>
-    <rect x="760" y="204" width="130" height="24" rx="4" fill="#F2F2F2"/>
-    <text x="902" y="222" fill="#F2F2F2" font-size="16" font-weight="600">26 mAh</text>
+    <text x="690" y="224" fill="#C8C8CC" font-size="16">App off</text>
+    <rect x="770" y="204" width="310" height="24" rx="4" fill="#232327"/>
+    <rect x="770" y="204" width="165" height="24" rx="4" fill="#F2F2F2"/>
+    <text x="947" y="222" fill="#F2F2F2" font-size="16" font-weight="600">26</text>
 
-    <text x="630" y="272" fill="#C8C8CC" font-size="16">App on</text>
-    <rect x="760" y="254" width="145" height="24" rx="4" fill="#D71921"/>
-    <text x="917" y="272" fill="#F2F2F2" font-size="16" font-weight="600">29 mAh</text>
+    <text x="690" y="274" fill="#C8C8CC" font-size="16">App on</text>
+    <rect x="770" y="254" width="310" height="24" rx="4" fill="#232327"/>
+    <rect x="770" y="254" width="184" height="24" rx="4" fill="#D71921"/>
+    <text x="966" y="272" fill="#F2F2F2" font-size="16" font-weight="600">29</text>
+
+    <text x="770" y="298" fill="#5A5A5E" font-size="11">scale 0–49 mAh per 10 min</text>
   </g>
 
-  <line x1="630" y1="352" x2="1140" y2="352" stroke="#1E1E22" stroke-width="1"/>
-  <text x="630" y="382" fill="#D71921" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Difference: 3 mAh - within system noise at this scale.</text>
-  <text x="630" y="402" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Charge-counter phases, screen off, wireless ADB held</text>
-  <text x="630" y="420" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">in both; only mapped gestures' sensors registered.</text>
+  <line x1="690" y1="330" x2="1140" y2="330" stroke="#1E1E22" stroke-width="1"/>
+  <rect x="690" y="352" width="450" height="74" rx="10" fill="#141416" stroke="#2A2A2E"/>
+  <text x="710" y="382" fill="#D71921" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600">Difference: 3 mAh per 10 min — within system noise</text>
+  <text x="710" y="406" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">At most ≈0.4%/h attributable; likely far less.</text>
 
   <!-- Footer -->
-  <line x1="60" y1="480" x2="1140" y2="480" stroke="#1E1E22" stroke-width="1"/>
-  <text x="60" y="512" fill="#C8C8CC" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600">≈ up to 18 mAh/h attributable (&lt;0.4%/h) — within noise, likely far less</text>
-  <text x="60" y="540" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Phone idle in this test was 26 mAh / 10 min (≈ 5.4%/h), dominated by system background activity</text>
-  <text x="60" y="560" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">and the held wireless-ADB session - not by Remapper. Both phases shared those conditions.</text>
-  <text x="60" y="600" fill="#5A5A5E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12">Source: README · Battery &amp; performance · measured via adb on an unrooted retail device</text>
+  <line x1="60" y1="470" x2="1140" y2="470" stroke="#1E1E22" stroke-width="1"/>
+  <text x="60" y="502" fill="#C8C8CC" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600">Phone idle itself: 26 mAh / 10 min (≈5.4%/h) — system background + wireless-ADB session, shared by both phases</text>
+  <text x="60" y="530" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Cold start ≈200 ms · PSS ≈282 MB foreground / 38 MB background · APK 2.52 MB · only mapped gestures' sensors registered</text>
+  <text x="60" y="560" fill="#8A8A8E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Method: charge counter before/after each 10-min screen-off phase · CPU from /proc/&lt;pid&gt;/stat deltas · memory from dumpsys meminfo</text>
+  <text x="60" y="605" fill="#5A5A5E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12">Source: README · Battery &amp; performance · measured via adb on an unrooted retail device · one-device numbers, not a lab benchmark</text>
 </svg>
