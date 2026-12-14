@@ -521,7 +521,7 @@ Because the keycode is unknown, remappers that match on `keyCode` cannot see it.
 
 _Measured on a Nothing Phone (3) (`A024`, Android 17) on 14 December 2026 with the signed v2.8 release: screen off, unplugged (wireless ADB), no other interaction. The phone reports a 4823 mAh design battery capacity. Sensors stop entirely while locked when *Ignore gestures* is on, only the sensors mapped gestures need are registered (verified via `dumpsys sensorservice`: with only chop mapped, just the linear-acceleration and proximity sensors are active), the payment guard polls usage stats every five seconds only while paused, and the rear panel lights only for about two seconds per fired action._
 
-![CPU and battery measurements](docs/stats-battery-performance.svg)
+![CPU and battery measurements](docs/stats-battery-performance.svg?v=28)
 
 | Metric | Gestures on | Battery-paused | App stopped |
 | --- | --- | --- | --- |
