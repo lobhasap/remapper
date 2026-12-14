@@ -68,6 +68,7 @@ class KeyAccessibilityService : AccessibilityService() {
         keyActions = KeyActionsAdapter(
             performGlobal = { action -> performGlobalAction(action) },
             tapShutterPort = { cameraKey.tap() },
+            isCameraInFrontPort = { cameraKey.isCameraInFront() },
             takeScreenshot = { onBitmap, onFailure ->
                 this@KeyAccessibilityService.takeScreenshot(
                     Display.DEFAULT_DISPLAY,

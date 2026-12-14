@@ -78,6 +78,12 @@ object ActionRunner {
             port.toast("Enable the accessibility service first")
             return
         }
+        // A mapped shutter action must never tap whatever app happens
+        // to be in front: only a recognized camera window may be tapped.
+        if (!actions.isCameraInFront()) {
+            port.toast("Open a camera app first")
+            return
+        }
         if (!actions.tapShutter()) {
             port.toast("No camera shutter on screen")
         }

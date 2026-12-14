@@ -13,6 +13,7 @@ class ActionRunnerTest {
         var globalResult: Boolean = true,
         var captureResult: Boolean = true,
         var shutterResult: Boolean = true,
+        var cameraInFrontResult: Boolean = true,
     ) : KeyActions {
         val globals = mutableListOf<GlobalAction>()
         var captures = 0
@@ -32,6 +33,8 @@ class ActionRunnerTest {
             shutters++
             return shutterResult
         }
+
+        override fun isCameraInFront(): Boolean = cameraInFrontResult
     }
 
     // Never dereferenced by the actions under test.
@@ -83,6 +86,17 @@ class ActionRunnerTest {
         ActionRunner.run(context, actions, ActionSpec(ActionType.CAMERA_SHUTTER), locked = false)
 
         assertEquals(1, actions.shutters)
+    }
+
+    @Test
+    fun shutterRequiresCameraInFront() {
+        val actions = FakeKeyActions(cameraInFrontResult = false)
+        val port = FakePort()
+
+        ActionRunner.run(port, actions, ActionSpec(ActionType.CAMERA_SHUTTER), locked = false)
+
+        assertEquals(0, actions.shutters)
+        assertEquals(listOf("Open a camera app first"), port.toasts)
     }
 
     @Test

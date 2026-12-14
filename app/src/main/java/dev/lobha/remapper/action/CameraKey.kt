@@ -50,15 +50,9 @@ class CameraKey(
     }
 }
 
-/** Known camera packages plus whatever handles a camera intent. */
+/** Known camera packages ([CameraSurfaces]) plus whatever handles a camera intent. */
 fun discoverCameraPackages(packageManager: PackageManager): Set<String> {
-    val found = mutableSetOf(
-        "com.nothing.camera",
-        "com.android.camera",
-        "com.android.camera2",
-        "com.google.android.GoogleCamera",
-        "com.sec.android.app.camera",
-    )
+    val found = CameraSurfaces.knownPackages.toMutableSet()
     // Only dedicated camera intents: ACTION_IMAGE_CAPTURE also matches
     // document scanners and note apps, where the Essential Key must stay a
     // normal mapped press instead of becoming a shutter.

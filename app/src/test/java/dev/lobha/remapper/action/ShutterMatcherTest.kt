@@ -10,7 +10,13 @@ class ShutterMatcherTest {
         viewId: String? = null,
         desc: String? = null,
         visible: Boolean = true,
-    ) = ShutterNodeSnapshot(viewId = viewId, contentDescription = desc, visibleToUser = visible)
+        text: String? = null,
+    ) = ShutterNodeSnapshot(
+        viewId = viewId,
+        contentDescription = desc,
+        visibleToUser = visible,
+        text = text,
+    )
 
     @Test
     fun knownIdWinsOverEarlierExactLabel() {
@@ -117,6 +123,30 @@ class ShutterMatcherTest {
                 listOf(node(desc = "gallery"), node(viewId = "com.example:id/thumb")),
             ),
         )
+    }
+
+    @Test
+    fun nodeTextCountsAsLabelWhenDescriptionMissing() {
+        // OEM trees that expose the shutter word as text, not description.
+        assertEquals(0, ShutterMatcher.findIndex(listOf(node(text = "Take photo"))))
+        assertEquals(
+            1,
+            ShutterMatcher.findIndex(listOf(node(desc = "preview"), node(text = " capture "))),
+        )
+    }
+
+    @Test
+    fun localizedExactLabelsMatch() {
+        assertEquals(0, ShutterMatcher.findIndex(listOf(node(desc = "Tomar foto"))))
+        assertEquals(0, ShutterMatcher.findIndex(listOf(node(desc = "Prendre une photo"))))
+        assertEquals(0, ShutterMatcher.findIndex(listOf(node(desc = "Foto aufnehmen"))))
+        assertEquals(0, ShutterMatcher.findIndex(listOf(node(desc = "Tirar foto"))))
+        assertEquals(0, ShutterMatcher.findIndex(listOf(node(desc = "\u0627\u0644\u062A\u0642\u0627\u0637 \u0635\u0648\u0631\u0629"))))
+    }
+
+    @Test
+    fun labelsAreTrimmedBeforeMatching() {
+        assertEquals(0, ShutterMatcher.findIndex(listOf(node(desc = "  shutter  "))))
     }
 
     @Test

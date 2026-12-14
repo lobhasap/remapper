@@ -15,4 +15,10 @@ interface KeyActions {
 
     /** Taps the camera shutter on screen, if there is one. */
     fun tapShutter(): Boolean
+
+    /**
+     * Whether a camera app is currently in front. Default false:
+     * adapters that cannot tell must not let actions tap blindly.
+     */
+    fun isCameraInFront(): Boolean = false
 }

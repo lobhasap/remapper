@@ -27,6 +27,7 @@ class KeyActionsAdapterTest {
         val globals = mutableListOf<Int>()
         var tapResult = true
         var taps = 0
+        var cameraInFrontResult = true
 
         /** Scripted capture outcome: bitmap token delivered, or failure message. */
         var captureBitmap: String? = "shot"
@@ -51,6 +52,7 @@ class KeyActionsAdapterTest {
                 taps++
                 tapResult
             },
+            isCameraInFrontPort = { cameraInFrontResult },
             takeScreenshot = { onBitmap, onFailure ->
                 val failure = captureFailure
                 if (failure != null) {
@@ -100,6 +102,15 @@ class KeyActionsAdapterTest {
         h.tapResult = false
         assertFalse(h.adapter.tapShutter())
         assertEquals(2, h.taps)
+    }
+
+    @Test
+    fun cameraInFrontDelegatesVerdict() {
+        val h = Harness()
+
+        assertTrue(h.adapter.isCameraInFront())
+        h.cameraInFrontResult = false
+        assertFalse(h.adapter.isCameraInFront())
     }
 
     @Test

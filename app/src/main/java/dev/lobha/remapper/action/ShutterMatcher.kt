@@ -1,14 +1,19 @@
 package dev.lobha.remapper.action
 
+import java.util.Locale
+
 /**
  * One node of a camera window tree, flattened in breadth-first order
  * for [ShutterMatcher]. The Android adapter builds these from the
- * live accessibility tree; matching itself is pure.
+ * live accessibility tree; matching itself is pure. [text] rides
+ * along because some OEM cameras expose the shutter label as node
+ * text rather than a content description.
  */
 internal data class ShutterNodeSnapshot(
     val viewId: String?,
     val contentDescription: String?,
     val visibleToUser: Boolean,
+    val text: String? = null,
 )
 
 /**
@@ -16,34 +21,19 @@ internal data class ShutterNodeSnapshot(
  * adapter so the priorities are JVM-testable: concrete known view ids
  * first (fastest, most precise), then nearest breadth-first exact
  * label / shutter-id substring, then the first loose label match as
- * fallback. Semantics are unchanged from the inline search this
- * replaces (same id list, same label sets, same BFS order).
+ * fallback. Brand facts (ids, labels) live in [CameraSurfaces]; both
+ * the content description and the node text are tried as labels.
  */
 internal object ShutterMatcher {
-
-    /** Concrete ids are faster and more precise than guessing from labels. */
-    private val knownIds = listOf(
-        "com.nothing.camera:id/photo_shutter_button_photo",
-        "com.nothing.camera:id/shutter_button_video_start",
-        "com.nothing.camera:id/shutter_button_video_stop",
-        "com.android.camera2:id/shutter_button",
-        "com.google.android.GoogleCamera:id/shutter_button",
-        "com.sec.android.app.camera:id/shutter_button",
-    )
-
-    private val exactLabels = setOf(
-        "take photo", "take picture", "take selfie", "shutter", "capture",
-        "start video", "stop video", "stop recording", "record video", "take video",
-    )
 
     /**
      * Index into [nodesInBfsOrder] of the shutter node to tap, or null
      * when nothing matches.
      */
     fun findIndex(nodesInBfsOrder: List<ShutterNodeSnapshot>): Int? {
-        // Known ids first, in list order: the first visible node with
+        // Known ids first, in table order: the first visible node with
         // that exact id anywhere in the tree wins over label guesses.
-        for (id in knownIds) {
+        for (id in CameraSurfaces.knownShutterIds) {
             val index = nodesInBfsOrder.indexOfFirst { it.visibleToUser && it.viewId == id }
             if (index >= 0) return index
         }
@@ -53,19 +43,18 @@ internal object ShutterMatcher {
         var loose: Int? = null
         for ((index, node) in nodesInBfsOrder.withIndex()) {
             if (!node.visibleToUser) continue
-            val desc = node.contentDescription?.lowercase().orEmpty()
-            val id = node.viewId.orEmpty()
-            if (desc in exactLabels) return index
-            if (id.contains("shutter") || id.contains("capture_button")) return index
+            val labels = listOf(node.contentDescription, node.text)
+                .map { it?.trim()?.lowercase(Locale.ROOT).orEmpty() }
+                .filter { it.isNotEmpty() }
+            val id = node.viewId.orEmpty().lowercase(Locale.ROOT)
+            if (labels.any { it in CameraSurfaces.exactDescriptions }) return index
+            if (CameraSurfaces.shutterIdSubstrings.any { id.contains(it) }) return index
             if (
-                loose == null && (
-                    desc.contains("shutter") ||
-                        desc.startsWith("take photo") ||
-                        desc.startsWith("take picture") ||
-                        desc.startsWith("start video") ||
-                        desc.startsWith("stop video") ||
-                        desc.startsWith("stop recording")
-                    )
+                loose == null &&
+                    labels.any { label ->
+                        CameraSurfaces.looseDescriptionContains.any { label.contains(it) } ||
+                            CameraSurfaces.looseDescriptionPrefixes.any { label.startsWith(it) }
+                    }
             ) {
                 loose = index
             }

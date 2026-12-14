@@ -38,6 +38,7 @@ object CameraShutter {
                 viewId = node.viewIdResourceName,
                 contentDescription = node.contentDescription?.toString(),
                 visibleToUser = node.isVisibleToUser,
+                text = node.text?.toString(),
             )
             for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
         }

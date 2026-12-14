@@ -28,6 +28,7 @@ import java.util.concurrent.ExecutorService
 internal class KeyActionsAdapter<B>(
     private val performGlobal: (Int) -> Boolean,
     private val tapShutterPort: () -> Boolean,
+    private val isCameraInFrontPort: () -> Boolean = { false },
     private val takeScreenshot: (onBitmap: (B, () -> Unit) -> Unit, onFailure: (String) -> Unit) -> Unit,
     private val screenshotExecutor: Executor,
     private val copyBitmap: (B) -> B?,
@@ -47,6 +48,8 @@ internal class KeyActionsAdapter<B>(
     )
 
     override fun tapShutter(): Boolean = tapShutterPort()
+
+    override fun isCameraInFront(): Boolean = isCameraInFrontPort()
 
     override fun captureScreen(): Boolean {
         takeScreenshot(
