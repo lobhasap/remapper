@@ -84,6 +84,7 @@ internal fun GesturePracticeScreen(
     actions: Map<Trigger, ActionSpec>,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    hasGyroscope: Boolean = true,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -187,6 +188,18 @@ internal fun GesturePracticeScreen(
                 summary,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        if (!hasGyroscope) {
+            // Without a gyroscope the twist meter can never move; say so
+            // instead of leaving a mysteriously dead instrument on screen.
+            Text(
+                "Twist needs a gyroscope — this phone doesn't have one, so twist " +
+                    "can't fire and its meter stays at zero. Chop and flip still work.",
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )

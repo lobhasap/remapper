@@ -112,6 +112,7 @@ fun RemapperScreen() {
                 actions = actions,
                 onClose = { practiceOpen = false },
                 modifier = Modifier.padding(padding),
+                hasGyroscope = capabilities.hasGyroscope,
             )
         } else {
         Column(
