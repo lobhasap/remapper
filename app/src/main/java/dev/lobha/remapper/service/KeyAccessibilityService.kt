@@ -18,8 +18,7 @@ import dev.lobha.remapper.KeyInfo
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.action.CameraKey
 import dev.lobha.remapper.action.CameraShutter
-import dev.lobha.remapper.action.GlobalAction
-import dev.lobha.remapper.action.KeyActions
+import dev.lobha.remapper.action.KeyActionsAdapter
 import dev.lobha.remapper.action.ScreenshotSaver
 import dev.lobha.remapper.action.discoverCameraPackages
 
@@ -29,17 +28,22 @@ import dev.lobha.remapper.action.discoverCameraPackages
  * Nothing Phone (3) delivers the key as KeyEvent.KEYCODE_UNKNOWN with scanCode 250,
  * so the stable identifier is the scan code, optionally scoped to the device id.
  */
-class KeyAccessibilityService : AccessibilityService(), KeyActions {
+class KeyAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
-
-    /** Screenshot copy + PNG encode run here, never on the main thread. */
-    private val screenshotExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     private lateinit var session: PressSession
     private lateinit var cameraKey: CameraKey
     private lateinit var runtime: TriggerRuntime
     private lateinit var config: Config
+
+    /**
+     * Production KeyActions adapter (globals, shutter tap, screenshot
+     * pipeline), owned here and wired into the key runtime; the gesture
+     * service reaches it via [instance] for its own actions. Null only
+     * in the brief window before onCreate wires it.
+     */
+    internal var keyActions: KeyActionsAdapter<Bitmap>? = null
 
     /** Payment-guard foreground verdicts (pause trigger); execution stays with the keeper. */
     private val paymentVerdicts = PaymentForegroundVerdicts(
@@ -61,7 +65,46 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         instance = this
         config = Config(this)
         cameraKey = buildCameraKey()
-        runtime = TriggerRuntime.forKey(this) { cameraKey.tap() }
+        keyActions = KeyActionsAdapter(
+            performGlobal = { action -> performGlobalAction(action) },
+            tapShutterPort = { cameraKey.tap() },
+            takeScreenshot = { onBitmap, onFailure ->
+                this@KeyAccessibilityService.takeScreenshot(
+                    Display.DEFAULT_DISPLAY,
+                    mainExecutor,
+                    object : AccessibilityService.TakeScreenshotCallback {
+                        override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                            val buffer = result.hardwareBuffer
+                            val bitmap = try {
+                                Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                            } catch (t: Throwable) {
+                                Log.w(TAG, "screenshot copy failed", t)
+                                null
+                            }
+                            if (bitmap != null) {
+                                // The wrapped bitmap shares the hardware
+                                // buffer's memory: hand over its release
+                                // for the adapter to run after copying.
+                                onBitmap(bitmap) { buffer.close() }
+                            } else {
+                                buffer.close()
+                                onFailure("Screenshot failed")
+                            }
+                        }
+
+                        override fun onFailure(errorCode: Int) {
+                            onFailure("Screenshot failed ($errorCode)")
+                        }
+                    },
+                )
+            },
+            screenshotExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(),
+            copyBitmap = { it.copy(Bitmap.Config.ARGB_8888, false) },
+            saveScreenshot = { ScreenshotSaver.save(this, it) },
+            toast = { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() },
+            log = { Log.w(TAG, it) },
+        )
+        runtime = TriggerRuntime.forKey(this, { cameraKey.tap() }, keyActions)
         session = PressSession(
             resolver = PressResolver(config.longPressMs.toLong(), config.multiPressMs.toLong()),
             latch = KeyDecisionLatch(),
@@ -181,6 +224,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         instance = null
         handler.removeCallbacks(tick)
         session.reset()
+        keyActions?.close()
         super.onDestroy()
     }
 
@@ -189,63 +233,6 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         handler.removeCallbacks(tick)
         val deadline = session.nextDeadline() ?: return
         handler.postAtTime(tick, deadline)
-    }
-
-    // ------------------------------------------------------------ action capabilities
-
-    override fun global(action: GlobalAction): Boolean = performGlobalAction(
-        when (action) {
-            GlobalAction.HOME -> GLOBAL_ACTION_HOME
-            GlobalAction.BACK -> GLOBAL_ACTION_BACK
-            GlobalAction.RECENTS -> GLOBAL_ACTION_RECENTS
-            GlobalAction.LOCK_SCREEN -> GLOBAL_ACTION_LOCK_SCREEN
-            GlobalAction.SCREENSHOT -> GLOBAL_ACTION_TAKE_SCREENSHOT
-        },
-    )
-
-    override fun tapShutter(): Boolean = CameraShutter.tap(this)
-
-    override fun captureScreen(): Boolean {
-        takeScreenshot(
-            Display.DEFAULT_DISPLAY,
-            mainExecutor,
-            object : AccessibilityService.TakeScreenshotCallback {
-                override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                    val buffer = result.hardwareBuffer
-                    screenshotExecutor.execute {
-                        val bitmap = try {
-                            Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
-                                ?.copy(Bitmap.Config.ARGB_8888, false)
-                        } catch (t: Throwable) {
-                            Log.w(TAG, "screenshot copy failed", t)
-                            null
-                        } finally {
-                            buffer.close()
-                        }
-                        if (bitmap == null) {
-                            handler.post {
-                                Toast.makeText(
-                                    this@KeyAccessibilityService,
-                                    "Screenshot failed",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                            return@execute
-                        }
-                        ScreenshotSaver.save(this@KeyAccessibilityService, bitmap)
-                    }
-                }
-
-                override fun onFailure(errorCode: Int) {
-                    Toast.makeText(
-                        this@KeyAccessibilityService,
-                        "Screenshot failed ($errorCode)",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            },
-        )
-        return true
     }
 
     private fun fire(trigger: Trigger) {

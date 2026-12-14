@@ -176,32 +176,39 @@ internal class TriggerRuntime(
     companion object {
         private const val TAG = "Remapper"
 
-        /** Wiring for the Essential Key accessibility service (itself the KeyActions adapter). */
-        fun forKey(context: Context, tapShutter: () -> Boolean): TriggerRuntime {
+        /** Wiring for the Essential Key service, with its extracted KeyActions adapter module. */
+        fun forKey(context: Context, tapShutter: () -> Boolean, keyActions: KeyActions?): TriggerRuntime {
             val config = Config(context)
             return TriggerRuntime(
                 readSignals = { GuardSignalReader.read(context, config) },
                 readAction = { trigger -> config.actionFor(trigger) },
-                publish = publishComposite(context, sequenceEngine(context)) { context as? KeyActions },
+                publish = publishComposite(context, sequenceEngine(context)) { keyActions },
                 tickHaptics = { Haptics.tick(context, it) },
                 runAction = { spec, signals ->
-                    ActionRunner.run(context, context as? KeyActions, spec, signals.locked)
+                    ActionRunner.run(context, keyActions, spec, signals.locked)
                 },
                 tapShutter = tapShutter,
                 log = { Log.i(TAG, it) },
             )
         }
 
-        /** Wiring for the gesture foreground service (KeyActions via the key service instance). */
+        /** Wiring for the gesture foreground service (KeyActions via the key service's adapter). */
         fun forGesture(context: Context): TriggerRuntime {
             val config = Config(context)
             return TriggerRuntime(
                 readSignals = { GuardSignalReader.read(context, config) },
                 readAction = { trigger -> config.actionFor(trigger) },
-                publish = publishComposite(context, sequenceEngine(context)) { KeyAccessibilityService.instance },
+                publish = publishComposite(context, sequenceEngine(context)) {
+                    KeyAccessibilityService.instance?.keyActions
+                },
                 tickHaptics = { Haptics.tick(context, it) },
                 runAction = { spec, signals ->
-                    ActionRunner.run(context, KeyAccessibilityService.instance, spec, signals.locked)
+                    ActionRunner.run(
+                        context,
+                        KeyAccessibilityService.instance?.keyActions,
+                        spec,
+                        signals.locked,
+                    )
                 },
                 tapShutter = { false },
                 log = { Log.i(TAG, it) },
