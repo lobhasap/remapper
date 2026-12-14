@@ -347,13 +347,12 @@ class Config internal constructor(
         set(value) = store.put("key_paused_for_payment_at", value)
 
 
-    var scanCode: Int
-        get() = store.getInt("scan_code", DEFAULT_SCAN_CODE)
-        set(value) = store.put("scan_code", value)
-
-    var deviceId: Int
-        get() = store.getInt("device_id", 0)
-        set(value) = store.put("device_id", value)
+    /**
+     * Essential Key identity + learning (scan code, device id, armed
+     * learning window) — owned by [KeyIdentity] over the same store;
+     * Config no longer mirrors it in its own vars.
+     */
+    internal val keyIdentity: KeyIdentity = KeyIdentity(store, clock)
 
     var longPressMs: Int
         get() = store.getInt("long_press_ms", 450)
@@ -365,24 +364,14 @@ class Config internal constructor(
 
 
 
-
-    /** Arms "press the key now so the app can learn its scan code". Expires after 20s. */
-    var learning: Boolean
-        get() = store.getBoolean("learning", false) &&
-            clock() - store.getLong("learning_at", 0L) < 20_000L
-        set(value) {
-            store.put("learning", value)
-            store.put("learning_at", clock())
-        }
-
     /**
      * One immutable snapshot for the screen. This is the sole interface
      * for the snapshot fields: reads go straight to the store (no
      * per-field vars mirroring them) and [Settings.normalized] is the
      * only clamp owner. Individual vars remain only for state outside
-     * the snapshot (scanCode, deviceId, learning, press timings, pause
-     * flags) plus [paymentGuard], kept as the one cheap single-key read
-     * for the per-window-change payment check.
+     * the snapshot (press timings, pause flags; key identity + learning
+     * live in [keyIdentity]) plus [paymentGuard], kept as the one cheap
+     * single-key read for the per-window-change payment check.
      */
     fun settings(): Settings = Settings(
         consumeKey = store.getBoolean("consume_key", schemaDefaults.consumeKey),

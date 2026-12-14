@@ -191,6 +191,7 @@ fun RemapperScreen() {
                 learning = learning,
                 onStartLearning = state::startLearning,
                 onKeyLearned = state::onKeyLearned,
+                learningRemainingMs = state::learningRemainingMs,
             )
 
             FreeSinglePressSection(packages = capabilities.packages)

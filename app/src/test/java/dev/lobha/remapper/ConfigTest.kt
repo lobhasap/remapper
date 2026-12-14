@@ -31,7 +31,7 @@ class ConfigTest {
         assertEquals(PaymentGuard.PRESET_PACKAGES.toSet(), s.paymentGuardApps)
         assertFalse(config.pausedForPayment)
         assertEquals(2, s.hapticStrength)
-        assertEquals(250, config.scanCode)
+        assertEquals(250, config.keyIdentity.scanCode)
 
         assertEquals(ActionType.NONE, config.actionFor(Trigger.KEY_SINGLE).type)
         assertEquals(ActionType.TORCH, config.actionFor(Trigger.KEY_DOUBLE).type)
@@ -91,14 +91,14 @@ class ConfigTest {
 
     @Test
     fun learningExpiresAfterTwentySeconds() {
-        config.learning = true
-        assertTrue(config.learning)
+        config.keyIdentity.startLearning()
+        assertTrue(config.keyIdentity.isLearning)
 
         now += 19_000
-        assertTrue(config.learning)
+        assertTrue(config.keyIdentity.isLearning)
 
         now += 2_000
-        assertFalse(config.learning)
+        assertFalse(config.keyIdentity.isLearning)
     }
 
     @Test
@@ -202,12 +202,11 @@ class ConfigTest {
 
     @Test
     fun scanCodeAndDeviceIdPersist() {
-        config.scanCode = 253
-        config.deviceId = 2
+        config.keyIdentity.onLearned(scanCode = 253, deviceId = 2)
 
         val reopened = Config(store) { now }
-        assertEquals(253, reopened.scanCode)
-        assertEquals(2, reopened.deviceId)
+        assertEquals(253, reopened.keyIdentity.scanCode)
+        assertEquals(2, reopened.keyIdentity.deviceId)
     }
 
     @Test

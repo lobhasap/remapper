@@ -61,11 +61,23 @@ class RemapperState(
     private val _sequences = MutableStateFlow(config.customSequences())
     val sequences: StateFlow<List<CustomSequence>> = _sequences.asStateFlow()
 
-    private val _scanCode = MutableStateFlow(config.scanCode)
+    private val keyIdentity = config.keyIdentity
+
+    private val _scanCode = MutableStateFlow(keyIdentity.scanCode)
     val scanCode: StateFlow<Int> = _scanCode.asStateFlow()
 
-    private val _learning = MutableStateFlow(config.learning)
+    private val _learning = MutableStateFlow(keyIdentity.isLearning)
     val learning: StateFlow<Boolean> = _learning.asStateFlow()
+
+    /**
+     * The single writer of the scan-code/learning flows: re-derives both
+     * from the identity module's store-backed verdict (expiry applied),
+     * so the flows can never hold a stale learning boolean.
+     */
+    private fun syncKeyIdentity() {
+        _scanCode.value = keyIdentity.scanCode
+        _learning.value = keyIdentity.isLearning
+    }
 
     private val _accessibilityOn = MutableStateFlow(accessibilityEnabled())
     val accessibilityOn: StateFlow<Boolean> = _accessibilityOn.asStateFlow()
@@ -82,8 +94,7 @@ class RemapperState(
     fun refresh() {
         setSettings(config.settings())
         lastPersisted = _settings.value
-        _scanCode.value = config.scanCode
-        _learning.value = config.learning
+        syncKeyIdentity()
         _accessibilityOn.value = accessibilityEnabled()
         _capabilities.value = capabilitiesReader()
         _sequences.value = config.customSequences()
@@ -216,15 +227,21 @@ class RemapperState(
     }
 
     fun startLearning() {
-        config.learning = true
-        _learning.value = true
+        keyIdentity.startLearning()
+        syncKeyIdentity()
     }
 
-    /** Service learned a key while the panel was open: reflect it immediately. */
-    fun onKeyLearned(scanCode: Int) {
-        _scanCode.value = scanCode
-        _learning.value = false
-    }
+    /**
+     * Re-syncs identity from the store: the service persists a learned
+     * key through its own identity instance over the same store, and
+     * the key-test section calls this when it sees the learned event
+     * (or when the learning window expires) so the panel reflects it
+     * immediately, without waiting for a resume-refresh.
+     */
+    fun onKeyLearned() = syncKeyIdentity()
+
+    /** Milliseconds until the armed learning window expires, or null when not learning. */
+    fun learningRemainingMs(): Long? = keyIdentity.learningRemainingMs()
 
     private fun update(persist: Boolean = true, change: (Settings) -> Settings) {
         val previous = _settings.value

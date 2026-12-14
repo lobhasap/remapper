@@ -59,7 +59,7 @@ class RemapperStateTest {
     private class FakeStore(settings: Settings, scan: Int = 250) {
         val config = Config(FakeKeyValueStore()) { 0L }.apply {
             save(settings)
-            this.scanCode = scan
+            keyIdentity.onLearned(scan, 0)
             Trigger.entries.forEach { trigger ->
                 setAction(
                     trigger,
@@ -75,21 +75,25 @@ class RemapperStateTest {
             }
 
         var scan: Int
-            get() = config.scanCode
+            get() = config.keyIdentity.scanCode
             set(value) {
-                config.scanCode = value
+                config.keyIdentity.onLearned(value, config.keyIdentity.deviceId)
             }
 
         var learning: Boolean
-            get() = config.learning
+            get() = config.keyIdentity.isLearning
             set(value) {
-                config.learning = value
+                if (value) {
+                    config.keyIdentity.startLearning()
+                } else {
+                    config.keyIdentity.onLearned(config.keyIdentity.scanCode, config.keyIdentity.deviceId)
+                }
             }
 
         val actions: Map<Trigger, ActionSpec>
             get() = Trigger.entries.associateWith { config.actionFor(it) }
 
-        fun scanCode(): Int = config.scanCode
+        fun scanCode(): Int = config.keyIdentity.scanCode
     }
 
     /** Records the gesture lambda-port calls the state holder makes. */
@@ -146,14 +150,29 @@ class RemapperStateTest {
 
     @Test
     fun learnedKeyUpdatesScanCodeAndClearsLearning() {
-        val (state, _) = state()
+        val store = FakeStore(settings())
+        val (state, _) = state(store)
         state.startLearning()
         assertTrue(state.learning.value)
 
-        state.onKeyLearned(250)
+        // The service persists through its own identity instance over
+        // the same store; the state holder re-syncs from the verdict.
+        store.config.keyIdentity.onLearned(250, 7)
+        state.onKeyLearned()
 
         assertEquals(250, state.scanCode.value)
         assertFalse(state.learning.value)
+        assertEquals(null, state.learningRemainingMs())
+    }
+
+    @Test
+    fun learningRemainingMsTracksArmedWindow() {
+        val (state, _) = state()
+        assertEquals(null, state.learningRemainingMs())
+
+        state.startLearning()
+        // FakeStore clock is pinned at 0, so the full window remains.
+        assertEquals(20_000L, state.learningRemainingMs())
     }
 
     @Test

@@ -6,6 +6,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lobha.remapper.service.AppRuntime
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -654,18 +656,32 @@ internal fun PaymentsSection(
 internal fun KeyTestSection(
     learning: Boolean,
     onStartLearning: () -> Unit,
-    onKeyLearned: (Int) -> Unit,
+    onKeyLearned: () -> Unit,
+    learningRemainingMs: () -> Long?,
 ) {
     // Collected here, not by the screen root, so key events recompose only
     // this section instead of the whole screen.
     val lastKey by AppRuntime.instance.lastKey.collectAsStateWithLifecycle()
     val lastTrigger by AppRuntime.instance.lastTrigger.collectAsStateWithLifecycle()
+    val learningNow by rememberUpdatedState(learning)
 
-    // While learning, the service persists the captured key directly; mirror
-    // it live so the panel stops saying "Listening..." without a resume.
+    // While learning, the service persists the captured key directly; sync
+    // live so the panel stops saying "Listening..." without a resume.
     LaunchedEffect(lastKey) {
         val k = lastKey
-        if (learning && k != null) onKeyLearned(k.scanCode)
+        if (learningNow && k != null) onKeyLearned()
+    }
+
+    // The learning window expires on its own (identity module verdict);
+    // wake at expiry and re-sync so the panel drops "Listening..." on
+    // time. Each wake re-reads the remaining window, so re-tapping
+    // "Learn this key" (re-arming) is picked up by the next iteration.
+    LaunchedEffect(learning) {
+        while (learningNow) {
+            val remaining = learningRemainingMs() ?: break
+            delay(remaining + 50)
+            onKeyLearned()
+        }
     }
 
     val key = lastKey

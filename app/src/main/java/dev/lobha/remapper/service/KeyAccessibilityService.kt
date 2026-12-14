@@ -59,14 +59,12 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         session = PressSession(
             resolver = PressResolver(config.longPressMs.toLong(), config.multiPressMs.toLong()),
             latch = KeyDecisionLatch(),
-            storedScanCode = { config.scanCode },
-            storedDeviceId = { config.deviceId },
+            storedScanCode = { config.keyIdentity.scanCode },
+            storedDeviceId = { config.keyIdentity.deviceId },
             deviceExists = { android.view.InputDevice.getDeviceIds().contains(it) },
-            learning = { config.learning },
+            learning = { config.keyIdentity.isLearning },
             onLearned = { scanCode, deviceId ->
-                config.learning = false
-                config.scanCode = scanCode
-                config.deviceId = deviceId
+                config.keyIdentity.onLearned(scanCode, deviceId)
             },
             captureSnapshot = {
                 PublishContext(
@@ -113,7 +111,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
 
-        if (event.scanCode == config.scanCode || config.learning) {
+        if (event.scanCode == config.keyIdentity.scanCode || config.keyIdentity.isLearning) {
             AppRuntime.instance.publishKey(
                 KeyInfo(
                     scanCode = event.scanCode,
