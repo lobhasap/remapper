@@ -86,13 +86,13 @@ internal class CustomSequenceEngine(
     private val matcher: SequenceMatcher,
     private val loadSequences: () -> List<CustomSequence>,
     private val clock: () -> Long,
-    private val showRear: (CustomSequence, PublishContext?) -> Unit,
+    private val showRear: (CustomSequence, GuardSignals?) -> Unit,
     private val log: (String) -> Unit = {},
 ) {
 
     fun onTrigger(
         identity: TriggerIdentity,
-        publishContext: PublishContext? = null,
+        publishContext: GuardSignals? = null,
         runOutput: (ActionSpec) -> Unit,
     ) {
         if (identity !is TriggerIdentity.Fired) return

@@ -49,13 +49,13 @@ internal class PressSession(
     private val deviceExists: (Int) -> Boolean,
     private val learning: () -> Boolean,
     private val onLearned: (scanCode: Int, deviceId: Int) -> Unit,
-    private val captureSnapshot: () -> PublishContext,
-    private val batteryBlocked: (PublishContext) -> Boolean,
-    private val shutterOwned: (PublishContext, Boolean) -> Boolean,
+    private val captureSnapshot: () -> GuardSignals,
+    private val batteryBlocked: (GuardSignals) -> Boolean,
+    private val shutterOwned: (GuardSignals, Boolean) -> Boolean,
 ) {
 
     /** Environment snapshot taken at the latest fresh DOWN; null before any press. */
-    private var downSnapshot: PublishContext? = null
+    private var downSnapshot: GuardSignals? = null
 
     fun onKeyEvent(event: PressKeyEvent): PressOutcome {
         if (learning()) {
@@ -122,7 +122,7 @@ internal class PressSession(
      * and publishing reuse the press's own snapshot instead of
      * re-reading the environment at resolution time.
      */
-    fun fireSnapshot(): PublishContext? = downSnapshot
+    fun fireSnapshot(): GuardSignals? = downSnapshot
 
     fun reset() {
         resolver.reset()

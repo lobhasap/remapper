@@ -24,7 +24,7 @@ class GesturePauseTest {
         locked: Boolean = false,
         level: Int = 80,
         saver: Boolean = false,
-    ) = PauseSignals(settings, locked, level, saver)
+    ) = GuardSignals(settings, locked, level, saver)
 
     @Test
     fun batteryGuardPausesAtOrBelowLimit() {
@@ -85,7 +85,7 @@ class GesturePauseTest {
     }
 
     private class Harness {
-        var signals: PauseSignals = PauseSignals(Settings.defaults(), false, 80, false)
+        var signals: GuardSignals = GuardSignals(Settings.defaults(), false, 80, false)
         val feedWrites = mutableListOf<Boolean>()
         val published = mutableListOf<Boolean>()
         var changes = 0

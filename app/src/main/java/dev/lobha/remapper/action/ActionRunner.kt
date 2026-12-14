@@ -17,17 +17,17 @@ object ActionRunner {
 
     private const val TAG = "Remapper"
 
-    fun run(context: Context, actions: KeyActions?, spec: ActionSpec) {
-        run(AndroidSystemActionPort.forContext(context), actions, spec)
+    fun run(context: Context, actions: KeyActions?, spec: ActionSpec, locked: Boolean) {
+        run(AndroidSystemActionPort.forContext(context), actions, spec, locked)
     }
 
-    internal fun run(port: SystemActionPort, actions: KeyActions?, spec: ActionSpec) {
+    internal fun run(port: SystemActionPort, actions: KeyActions?, spec: ActionSpec, locked: Boolean) {
         if (spec.type == ActionType.NONE) return
         try {
             when (spec.type) {
                 ActionType.NONE -> Unit
                 ActionType.TORCH -> toggleTorch(port)
-                ActionType.CAMERA -> port.openCamera()
+                ActionType.CAMERA -> port.openCamera(locked)
                 ActionType.CAMERA_SHUTTER -> shutter(port, actions)
                 ActionType.SCREENSHOT -> screenshot(port, actions)
                 ActionType.PLAY_PAUSE -> mediaKey(port, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)

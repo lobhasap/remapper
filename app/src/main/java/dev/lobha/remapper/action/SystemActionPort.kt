@@ -1,6 +1,5 @@
 package dev.lobha.remapper.action
 
-import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.PendingIntent
 import android.content.Context
@@ -32,7 +31,12 @@ interface SystemActionPort {
 
     fun setTorch(on: Boolean)
 
-    fun openCamera()
+    /**
+     * Opens the camera app; [locked] (from the dispatch snapshot, not a
+     * fresh read) selects the secure variant that works from the lock
+     * screen.
+     */
+    fun openCamera(locked: Boolean)
 
     fun dispatchMediaKey(keyCode: Int)
 
@@ -83,10 +87,10 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
         manager.setTorchMode(id, on)
     }
 
-    override fun openCamera() {
+    override fun openCamera(locked: Boolean) {
         // While locked, the secure variant opens the camera without first
         // demanding an unlock; unlocked keeps the normal camera intent.
-        val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        // [locked] comes from the dispatch snapshot (one read per event).
         val intent = Intent(if (locked) STILL_IMAGE_CAMERA_SECURE else STILL_IMAGE_CAMERA)
         launchOrNotify(intent, "Camera")
     }

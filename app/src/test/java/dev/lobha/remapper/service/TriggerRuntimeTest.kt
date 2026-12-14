@@ -17,27 +17,31 @@ class TriggerRuntimeTest {
         val events = mutableListOf<String>()
         val published = mutableListOf<TriggerIdentity>()
         val log = mutableListOf<String>()
-        var lastPublishContext: PublishContext? = null
+        var lastGuardSignals: GuardSignals? = null
         var shutterTaps = 0
         var shutterHandled = true
 
         fun runtime(
-            env: (Trigger) -> TriggerEnvironment,
+            signals: () -> GuardSignals = {
+                GuardSignals(Settings.defaults(), locked = false, levelPercent = 100, saverOn = false)
+            },
+            readAction: (Trigger) -> ActionSpec = { ActionSpec(ActionType.TORCH) },
             tapShutter: () -> Boolean = { false },
         ) = TriggerRuntime(
-            environment = env,
+            readSignals = signals,
+            readAction = readAction,
             publish = { identity, ctx ->
                 published += identity
-                lastPublishContext = ctx
+                lastGuardSignals = ctx
                 events += "publish"
             },
             tickHaptics = { events += "haptics:$it" },
-            runAction = { events += "run:${it.type}" },
+            runAction = { spec, _ -> events += "run:${spec.type}" },
             tapShutter = tapShutter,
             log = { log += it },
         )
 
-        /** Runtime whose environment always reports the given firing inputs. */
+        /** Runtime whose signal/action reads always report the given firing inputs. */
         fun runtimeFor(
             settings: Settings,
             spec: ActionSpec = ActionSpec(ActionType.TORCH),
@@ -45,21 +49,14 @@ class TriggerRuntimeTest {
             level: Int = 80,
             saver: Boolean = false,
         ) = runtime(
-            env = { TriggerEnvironment(settings, spec, locked, level, saver) },
+            signals = { GuardSignals(settings, locked, level, saver) },
+            readAction = { spec },
             tapShutter = {
                 shutterTaps++
                 shutterHandled
             },
         )
     }
-
-    private fun env(
-        settings: Settings = Settings.defaults(),
-        action: ActionSpec = ActionSpec(ActionType.TORCH),
-        locked: Boolean = false,
-        level: Int = 100,
-        saver: Boolean = false,
-    ) = TriggerEnvironment(settings, action, locked, level, saver)
 
     private fun settings(
         batteryGuard: Boolean = false,
@@ -103,7 +100,7 @@ class TriggerRuntimeTest {
     @Test
     fun fireAssemblesEnvironmentAndRunsBeforePublishing() {
         val rec = Recorder()
-        val runtime = rec.runtime(env = { env() })
+        val runtime = rec.runtime()
 
         val ran = runtime.fire(TriggerInput.KEY, Trigger.KEY_SINGLE)
 
@@ -113,10 +110,10 @@ class TriggerRuntimeTest {
     }
 
     @Test
-    fun environmentIsReadPerFireNotCachedAtConstruction() {
+    fun actionIsReadPerFireNotCachedAtConstruction() {
         val rec = Recorder()
         var next = ActionSpec(ActionType.TORCH)
-        val runtime = rec.runtime(env = { env(action = next) })
+        val runtime = rec.runtime(readAction = { next })
 
         runtime.fire(TriggerInput.KEY, Trigger.KEY_SINGLE)
         next = ActionSpec(ActionType.CAMERA)
@@ -129,29 +126,48 @@ class TriggerRuntimeTest {
     fun downTimeSnapshotGovernsFiringOverFreshEnvironment() {
         val rec = Recorder()
         val guarded = settings(batteryGuard = true, batteryGuardPercent = 20)
-        // Fresh environment at resolution time is battery-blocked...
-        val runtime = rec.runtime(env = { env(settings = guarded, level = 5) })
+        // Fresh signals at resolution time are battery-blocked...
+        val runtime = rec.runtime(signals = { GuardSignals(guarded, false, 5, false) })
         // ...but the press's down-time snapshot was healthy.
-        val snapshot = PublishContext(settings = guarded, locked = false, levelPercent = 80, saverOn = false)
+        val snapshot = GuardSignals(settings = guarded, locked = false, levelPercent = 80, saverOn = false)
 
         assertTrue(runtime.fire(TriggerInput.KEY, Trigger.KEY_SINGLE, snapshot = snapshot))
         assertEquals(listOf("haptics:2", "run:TORCH", "publish"), rec.events)
         // Publish consumers reuse the down-time snapshot verbatim.
-        assertEquals(snapshot, rec.lastPublishContext)
+        assertEquals(snapshot, rec.lastGuardSignals)
     }
 
     @Test
     fun downTimeSnapshotBlocksEvenWhenEnvironmentRecovers() {
         val rec = Recorder()
-        // Fresh environment is healthy now...
-        val runtime = rec.runtime(env = { env(level = 100) })
+        // Fresh signals are healthy now...
+        val runtime = rec.runtime()
         // ...but at DOWN the battery guard was engaged.
         val guarded = settings(batteryGuard = true, batteryGuardPercent = 20)
-        val snapshot = PublishContext(settings = guarded, locked = false, levelPercent = 5, saverOn = false)
+        val snapshot = GuardSignals(settings = guarded, locked = false, levelPercent = 5, saverOn = false)
 
         assertFalse(runtime.fire(TriggerInput.KEY, Trigger.KEY_SINGLE, snapshot = snapshot))
         assertTrue(rec.events.isEmpty())
         assertTrue(rec.published.isEmpty())
+    }
+
+    @Test
+    fun suppliedSnapshotSkipsSignalReadEntirely() {
+        val rec = Recorder()
+        var reads = 0
+        val runtime = rec.runtime(signals = {
+            reads++
+            GuardSignals(Settings.defaults(), locked = false, levelPercent = 100, saverOn = false)
+        })
+        val snapshot = GuardSignals(Settings.defaults(), locked = false, levelPercent = 100, saverOn = false)
+
+        // With a down-time snapshot the reader is never consulted:
+        // no fresh read is taken only to be discarded.
+        assertTrue(runtime.fire(TriggerInput.KEY, Trigger.KEY_SINGLE, snapshot = snapshot))
+        assertEquals(0, reads)
+
+        assertTrue(runtime.fire(TriggerInput.KEY, Trigger.KEY_SINGLE))
+        assertEquals(1, reads)
     }
 
     // ------------------------------------------------------------ guards
@@ -172,8 +188,8 @@ class TriggerRuntimeTest {
         // Publish consumers (sequence outputs) reuse this same per-event
         // snapshot instead of re-reading settings/battery at publish time.
         assertEquals(
-            PublishContext(settings(hapticStrength = 3), locked = false, levelPercent = 80, saverOn = false),
-            r.lastPublishContext,
+            GuardSignals(settings(hapticStrength = 3), locked = false, levelPercent = 80, saverOn = false),
+            r.lastGuardSignals,
         )
     }
 
@@ -308,7 +324,7 @@ class TriggerRuntimeTest {
     @Test
     fun shutterDelegatesAndPublishesOnlyWhenTapLands() {
         val recOk = Recorder()
-        val runtimeOk = recOk.runtime(env = { env() }, tapShutter = { true })
+        val runtimeOk = recOk.runtime(tapShutter = { true })
         assertTrue(
             runtimeOk.dispatchShutter(
                 settings = Settings.defaults(),
@@ -320,7 +336,7 @@ class TriggerRuntimeTest {
         assertEquals(listOf(TriggerIdentity.CameraShutter), recOk.published)
 
         val recFail = Recorder()
-        val runtimeFail = recFail.runtime(env = { env() }, tapShutter = { false })
+        val runtimeFail = recFail.runtime(tapShutter = { false })
         assertTrue(
             runtimeFail.dispatchShutter(
                 settings = Settings.defaults(),

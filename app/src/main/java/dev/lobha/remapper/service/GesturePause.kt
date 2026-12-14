@@ -1,17 +1,7 @@
 package dev.lobha.remapper.service
 
-import dev.lobha.remapper.Settings
-
 /** Why gestures are paused: the battery guard, or the lock guard. */
 internal enum class PauseReason { BATTERY, LOCK }
-
-/** Signals the pause verdict is computed from, read fresh on every refresh. */
-internal data class PauseSignals(
-    val settings: Settings,
-    val locked: Boolean,
-    val levelPercent: Int,
-    val saverOn: Boolean,
-)
 
 internal data class PauseVerdict(val paused: Boolean, val reason: PauseReason?)
 
@@ -20,11 +10,11 @@ internal data class PauseVerdict(val paused: Boolean, val reason: PauseReason?)
  * conflated boolean always had, now with the reason attached so the
  * notification (and any future UI) can say which guard paused.
  */
-internal fun evaluatePause(signals: PauseSignals): PauseVerdict = when {
+internal fun evaluatePause(signals: GuardSignals): PauseVerdict = when {
     BatteryPolicy.paused(signals.settings, signals.levelPercent, signals.saverOn) ->
         PauseVerdict(paused = true, reason = PauseReason.BATTERY)
 
-    signals.settings.ignoreGesturesWhenLocked && signals.locked ->
+    LockGuard.blocksGesture(signals.settings, signals.locked) ->
         PauseVerdict(paused = true, reason = PauseReason.LOCK)
 
     else -> PauseVerdict(paused = false, reason = null)
@@ -40,7 +30,7 @@ internal fun evaluatePause(signals: PauseSignals): PauseVerdict = when {
  * callback (notification rebuild); unchanged verdicts write nothing.
  */
 internal class GesturePauseController(
-    private val readSignals: () -> PauseSignals,
+    private val readSignals: () -> GuardSignals,
     private val applyFeedPaused: (Boolean) -> Unit,
     private val publishPaused: (Boolean) -> Unit,
     private val onPausedChanged: () -> Unit,

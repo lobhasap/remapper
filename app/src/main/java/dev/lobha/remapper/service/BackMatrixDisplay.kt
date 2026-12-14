@@ -43,7 +43,7 @@ internal fun rearScheduleAllowed(settings: Settings, currentMinutes: Int): Boole
 
 /**
  * The entry gate for automatic flashes, evaluated once from the firing
- * event's snapshot ([PublishContext]): toggle + battery guard + daily
+ * event's snapshot ([GuardSignals]): toggle + battery guard + daily
  * window. The player's per-frame re-check with live values remains the
  * dynamic gate (a flash already playing still clears mid-animation when
  * the battery drains into the limit); this entry decision only avoids
@@ -91,12 +91,13 @@ object BackMatrixDisplay {
     private fun supported(): Boolean = glyphMatrixSupported() || glyphSegmentSupported()
 
     private fun gateSnapshot(app: Context): RearGateSnapshot {
-        val settings = Config(app).settings()
+        val signals = GuardSignalReader.read(app, Config(app))
+        val settings = signals.settings
         return RearGateSnapshot(
             batteryPaused = BatteryPolicy.paused(
                 settings,
-                BatteryStatus.levelPercent(app),
-                BatteryStatus.saverOn(app),
+                signals.levelPercent,
+                signals.saverOn,
             ),
             scheduleBlocked = !rearScheduleAllowed(settings, nowMinutes()),
             toggledOff = !settings.rearMatrixDisplay,
@@ -115,7 +116,7 @@ object BackMatrixDisplay {
      * is decided from that event snapshot; without it (practice) the
      * player's live gate alone decides.
      */
-    internal fun onTrigger(context: Context, identity: TriggerIdentity, publishContext: PublishContext? = null) {
+    internal fun onTrigger(context: Context, identity: TriggerIdentity, publishContext: GuardSignals? = null) {
         if (identity !is TriggerIdentity.Fired) return
         if (!supported()) return
         if (publishContext != null &&
@@ -151,7 +152,7 @@ object BackMatrixDisplay {
      * style, or the double-press animation when no text was set. Gated by the
      * rear toggle, battery guard and daily schedule like automatic flashes.
      */
-    internal fun showCustom(context: Context, seq: CustomSequence, publishContext: PublishContext? = null) {
+    internal fun showCustom(context: Context, seq: CustomSequence, publishContext: GuardSignals? = null) {
         if (!supported()) return
         if (publishContext != null &&
             !rearEntryAllowed(

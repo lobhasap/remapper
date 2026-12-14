@@ -41,10 +41,10 @@ class ActionRunnerTest {
     fun navigationGoesThroughTheInterface() {
         val actions = FakeKeyActions()
 
-        ActionRunner.run(context, actions, ActionSpec(ActionType.HOME))
-        ActionRunner.run(context, actions, ActionSpec(ActionType.BACK))
-        ActionRunner.run(context, actions, ActionSpec(ActionType.RECENTS))
-        ActionRunner.run(context, actions, ActionSpec(ActionType.LOCK_SCREEN))
+        ActionRunner.run(context, actions, ActionSpec(ActionType.HOME), locked = false)
+        ActionRunner.run(context, actions, ActionSpec(ActionType.BACK), locked = false)
+        ActionRunner.run(context, actions, ActionSpec(ActionType.RECENTS), locked = false)
+        ActionRunner.run(context, actions, ActionSpec(ActionType.LOCK_SCREEN), locked = false)
 
         assertEquals(
             listOf(
@@ -61,7 +61,7 @@ class ActionRunnerTest {
     fun screenshotPrefersTheSystemFlow() {
         val actions = FakeKeyActions(globalResult = true)
 
-        ActionRunner.run(context, actions, ActionSpec(ActionType.SCREENSHOT))
+        ActionRunner.run(context, actions, ActionSpec(ActionType.SCREENSHOT), locked = false)
 
         assertEquals(listOf(GlobalAction.SCREENSHOT), actions.globals)
         assertEquals(0, actions.captures)
@@ -71,7 +71,7 @@ class ActionRunnerTest {
     fun screenshotFallsBackToCapture() {
         val actions = FakeKeyActions(globalResult = false)
 
-        ActionRunner.run(context, actions, ActionSpec(ActionType.SCREENSHOT))
+        ActionRunner.run(context, actions, ActionSpec(ActionType.SCREENSHOT), locked = false)
 
         assertEquals(1, actions.captures)
     }
@@ -80,7 +80,7 @@ class ActionRunnerTest {
     fun shutterGoesThroughTheInterface() {
         val actions = FakeKeyActions()
 
-        ActionRunner.run(context, actions, ActionSpec(ActionType.CAMERA_SHUTTER))
+        ActionRunner.run(context, actions, ActionSpec(ActionType.CAMERA_SHUTTER), locked = false)
 
         assertEquals(1, actions.shutters)
     }
@@ -89,7 +89,7 @@ class ActionRunnerTest {
     fun doingNothingTouchesNothing() {
         val actions = FakeKeyActions()
 
-        ActionRunner.run(context, actions, ActionSpec(ActionType.NONE))
+        ActionRunner.run(context, actions, ActionSpec(ActionType.NONE), locked = false)
 
         assertEquals(emptyList<GlobalAction>(), actions.globals)
         assertEquals(0, actions.captures)
@@ -103,6 +103,7 @@ class ActionRunnerTest {
         var torchOn = false
         val torchSets = mutableListOf<Boolean>()
         var cameraOpened = false
+        var cameraOpenedLocked: Boolean? = null
         val mediaKeys = mutableListOf<Int>()
         var ringer = 2 // AudioManager.RINGER_MODE_NORMAL
         val ringerSets = mutableListOf<Int>()
@@ -124,8 +125,9 @@ class ActionRunnerTest {
             torchOn = on
         }
 
-        override fun openCamera() {
+        override fun openCamera(locked: Boolean) {
             cameraOpened = true
+            cameraOpenedLocked = locked
         }
 
         override fun dispatchMediaKey(keyCode: Int) {
@@ -152,8 +154,8 @@ class ActionRunnerTest {
     fun torchTogglesThroughThePort() {
         val port = FakePort()
 
-        ActionRunner.run(port, null, ActionSpec(ActionType.TORCH))
-        ActionRunner.run(port, null, ActionSpec(ActionType.TORCH))
+        ActionRunner.run(port, null, ActionSpec(ActionType.TORCH), locked = false)
+        ActionRunner.run(port, null, ActionSpec(ActionType.TORCH), locked = false)
 
         assertEquals(listOf(true, false), port.torchSets)
     }
@@ -162,7 +164,7 @@ class ActionRunnerTest {
     fun torchWithoutFlashToastsAndDoesNotSet() {
         val port = FakePort().apply { flash = false }
 
-        ActionRunner.run(port, null, ActionSpec(ActionType.TORCH))
+        ActionRunner.run(port, null, ActionSpec(ActionType.TORCH), locked = false)
 
         assertEquals(listOf("This device has no flash"), port.toasts)
         assertTrue(port.torchSets.isEmpty())
@@ -172,9 +174,9 @@ class ActionRunnerTest {
     fun ringerCycleHonoursSilentAccess() {
         val port = FakePort().apply { silentAllowed = true; ringer = 2 }
 
-        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
-        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
-        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE), locked = false)
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE), locked = false)
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE), locked = false)
 
         assertEquals(listOf(1, 0, 2), port.ringerSets)
     }
@@ -183,12 +185,12 @@ class ActionRunnerTest {
     fun ringerCycleWithoutSilentAccessSkipsSilentAndCoercesUnknown() {
         val port = FakePort().apply { silentAllowed = false; ringer = 1 }
 
-        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE), locked = false)
         assertEquals(listOf(2), port.ringerSets)
 
         // Unknown current mode (e.g. 99) coerces to the head of the cycle.
         port.ringer = 99
-        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE))
+        ActionRunner.run(port, null, ActionSpec(ActionType.RINGER_CYCLE), locked = false)
         assertEquals(listOf(2, 2), port.ringerSets)
     }
 
@@ -205,26 +207,30 @@ class ActionRunnerTest {
     fun mediaKeysAndCameraGoThroughThePort() {
         val port = FakePort()
 
-        ActionRunner.run(port, null, ActionSpec(ActionType.PLAY_PAUSE))
-        ActionRunner.run(port, null, ActionSpec(ActionType.NEXT_TRACK))
-        ActionRunner.run(port, null, ActionSpec(ActionType.PREV_TRACK))
-        ActionRunner.run(port, null, ActionSpec(ActionType.CAMERA))
+        ActionRunner.run(port, null, ActionSpec(ActionType.PLAY_PAUSE), locked = false)
+        ActionRunner.run(port, null, ActionSpec(ActionType.NEXT_TRACK), locked = false)
+        ActionRunner.run(port, null, ActionSpec(ActionType.PREV_TRACK), locked = false)
+        ActionRunner.run(port, null, ActionSpec(ActionType.CAMERA), locked = true)
 
         assertEquals(3, port.mediaKeys.size)
         assertTrue(port.cameraOpened)
+        // The locked verdict from the dispatch snapshot reaches the port
+        // (it selects the secure camera intent) - no fresh read.
+        assertEquals(true, port.cameraOpenedLocked)
     }
 
     @Test
     fun openAppValidatesBeforeLaunching() {
         val port = FakePort()
 
-        ActionRunner.run(port, null, ActionSpec(ActionType.OPEN_APP))
+        ActionRunner.run(port, null, ActionSpec(ActionType.OPEN_APP), locked = false)
         assertEquals(listOf("No app chosen yet"), port.toasts)
 
         port.launchable = false
         ActionRunner.run(
             port, null,
             ActionSpec(ActionType.OPEN_APP, dev.lobha.remapper.ActionParams.App("com.gone", "Gone")),
+            locked = false,
         )
         assertEquals("That app is not installed any more", port.toasts.last())
 
@@ -232,6 +238,7 @@ class ActionRunnerTest {
         ActionRunner.run(
             port, null,
             ActionSpec(ActionType.OPEN_APP, dev.lobha.remapper.ActionParams.App("com.example", "Example")),
+            locked = false,
         )
         assertEquals(listOf("com.example"), port.launched)
     }
@@ -240,9 +247,9 @@ class ActionRunnerTest {
     fun accessibilityActionsToastThroughThePortWhenUnavailable() {
         val port = FakePort()
 
-        ActionRunner.run(port, null, ActionSpec(ActionType.HOME))
-        ActionRunner.run(port, null, ActionSpec(ActionType.CAMERA_SHUTTER))
-        ActionRunner.run(port, null, ActionSpec(ActionType.SCREENSHOT))
+        ActionRunner.run(port, null, ActionSpec(ActionType.HOME), locked = false)
+        ActionRunner.run(port, null, ActionSpec(ActionType.CAMERA_SHUTTER), locked = false)
+        ActionRunner.run(port, null, ActionSpec(ActionType.SCREENSHOT), locked = false)
 
         assertEquals(
             listOf(
@@ -259,7 +266,7 @@ class ActionRunnerTest {
         val port = FakePort()
         val actions = FakeKeyActions(globalResult = false, captureResult = false)
 
-        ActionRunner.run(port, actions, ActionSpec(ActionType.SCREENSHOT))
+        ActionRunner.run(port, actions, ActionSpec(ActionType.SCREENSHOT), locked = false)
 
         assertEquals(listOf("Screenshot failed"), port.toasts)
     }

@@ -3,7 +3,6 @@ package dev.lobha.remapper.service
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
-import android.app.KeyguardManager
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -66,15 +65,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             onLearned = { scanCode, deviceId ->
                 config.keyIdentity.onLearned(scanCode, deviceId)
             },
-            captureSnapshot = {
-                PublishContext(
-                    settings = config.settings(),
-                    locked = getSystemService(KeyguardManager::class.java)
-                        ?.isKeyguardLocked == true,
-                    levelPercent = BatteryStatus.levelPercent(this),
-                    saverOn = BatteryStatus.saverOn(this),
-                )
-            },
+            captureSnapshot = { GuardSignalReader.read(this, config) },
             batteryBlocked = { snapshot ->
                 runtime.batteryBlocks(
                     TriggerInput.KEY,

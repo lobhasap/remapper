@@ -1,6 +1,5 @@
 package dev.lobha.remapper.service
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.util.Log
 import dev.lobha.remapper.ActionSpec
@@ -13,33 +12,8 @@ import dev.lobha.remapper.action.ActionRunner
 import dev.lobha.remapper.action.Haptics
 import dev.lobha.remapper.action.KeyActions
 
-/** One assembled firing snapshot: settings + action + live environment signals. */
-internal data class TriggerEnvironment(
-    val settings: Settings,
-    val action: ActionSpec,
-    val locked: Boolean,
-    val levelPercent: Int,
-    val saverOn: Boolean,
-)
-
 /** Which input adapter a fired trigger came through. */
 enum class TriggerInput { KEY, GESTURE }
-
-/**
- * The dispatch's own per-event snapshot, handed to publish consumers so
- * downstream work (custom-sequence outputs) reuses the one
- * settings/battery read of this event instead of re-reading them at
- * publish time. The key adapter also captures one of these at
- * physical-press DOWN and passes it back to [TriggerRuntime.fire], so
- * one press is decided — latch and firing alike — from a single
- * snapshot taken at down-time.
- */
-internal data class PublishContext(
-    val settings: Settings,
-    val locked: Boolean,
-    val levelPercent: Int,
-    val saverOn: Boolean,
-)
 
 /**
  * The one guard list shared by normal dispatch and custom-sequence
@@ -81,42 +55,35 @@ internal fun guardBlocked(
  * at publish time, runs after the step's own action).
  */
 internal class TriggerRuntime(
-    private val environment: (Trigger) -> TriggerEnvironment,
-    private val publish: (TriggerIdentity, PublishContext) -> Unit,
+    private val readSignals: () -> GuardSignals,
+    private val readAction: (Trigger) -> ActionSpec,
+    private val publish: (TriggerIdentity, GuardSignals) -> Unit,
     private val tickHaptics: (Int) -> Unit,
-    private val runAction: (ActionSpec) -> Unit,
+    private val runAction: (ActionSpec, GuardSignals) -> Unit,
     private val tapShutter: () -> Boolean,
     private val log: (String) -> Unit = {},
 ) {
 
     /**
-     * Assembles the firing snapshot for [trigger] and dispatches it.
-     * Returns true when the action ran. When the adapter supplies a
-     * [snapshot] (the key service captures one at physical-press
-     * DOWN), its settings/lock/battery signals govern guards and
-     * publishing; only the action mapping is read fresh.
+     * Dispatches [trigger] under one guard-signal snapshot. Returns
+     * true when the action ran. When the adapter supplies a [snapshot]
+     * (the key service captures one at physical-press DOWN via the
+     * shared [GuardSignalReader]), it governs guards, the action-run
+     * locked verdict and publishing — and the signal reader is not
+     * consulted at all; only the action mapping is read fresh.
      */
     fun fire(
         input: TriggerInput,
         trigger: Trigger,
         gestureBatteryPaused: Boolean = false,
-        snapshot: PublishContext? = null,
+        snapshot: GuardSignals? = null,
     ): Boolean {
-        val env = environment(trigger)
-        val ctx = snapshot ?: PublishContext(
-            settings = env.settings,
-            locked = env.locked,
-            levelPercent = env.levelPercent,
-            saverOn = env.saverOn,
-        )
+        val signals = snapshot ?: readSignals()
         return dispatch(
             input = input,
             trigger = trigger,
-            settings = ctx.settings,
-            spec = env.action,
-            locked = ctx.locked,
-            levelPercent = ctx.levelPercent,
-            saverOn = ctx.saverOn,
+            signals = signals,
+            spec = readAction(trigger),
             gestureBatteryPaused = gestureBatteryPaused,
         )
     }
@@ -141,23 +108,21 @@ internal class TriggerRuntime(
     private fun dispatch(
         input: TriggerInput,
         trigger: Trigger,
-        settings: Settings,
+        signals: GuardSignals,
         spec: ActionSpec,
-        locked: Boolean,
-        levelPercent: Int,
-        saverOn: Boolean,
         gestureBatteryPaused: Boolean,
     ): Boolean {
+        val settings = signals.settings
         val lockBlocked = when (input) {
-            TriggerInput.KEY -> LockGuard.blocksKey(settings, locked)
-            TriggerInput.GESTURE -> LockGuard.blocksGesture(settings, locked)
+            TriggerInput.KEY -> LockGuard.blocksKey(settings, signals.locked)
+            TriggerInput.GESTURE -> LockGuard.blocksGesture(settings, signals.locked)
         }
         if (guardBlocked(
                 spec.type,
                 settings,
-                locked,
+                signals.locked,
                 batteryBlocked = batteryBlocks(
-                    input, settings, levelPercent, saverOn, gestureBatteryPaused,
+                    input, settings, signals.levelPercent, signals.saverOn, gestureBatteryPaused,
                 ),
                 inputLockBlocked = lockBlocked,
             )
@@ -171,11 +136,8 @@ internal class TriggerRuntime(
                 if (!target.isNullOrBlank()) " ($target)" else "",
         )
         tickHaptics(settings.hapticStrength)
-        runAction(spec)
-        publish(
-            TriggerIdentity.Fired(trigger),
-            PublishContext(settings, locked, levelPercent, saverOn),
-        )
+        runAction(spec, signals)
+        publish(TriggerIdentity.Fired(trigger), signals)
         return true
     }
 
@@ -204,7 +166,7 @@ internal class TriggerRuntime(
             if (handled) {
                 publish(
                     TriggerIdentity.CameraShutter,
-                    PublishContext(settings, locked, levelPercent = 100, saverOn = false),
+                    GuardSignals(settings, locked, levelPercent = 100, saverOn = false),
                 )
             }
         }
@@ -218,10 +180,13 @@ internal class TriggerRuntime(
         fun forKey(context: Context, tapShutter: () -> Boolean): TriggerRuntime {
             val config = Config(context)
             return TriggerRuntime(
-                environment = { trigger -> readEnvironment(context, config, trigger) },
+                readSignals = { GuardSignalReader.read(context, config) },
+                readAction = { trigger -> config.actionFor(trigger) },
                 publish = publishComposite(context, sequenceEngine(context)) { context as? KeyActions },
                 tickHaptics = { Haptics.tick(context, it) },
-                runAction = { spec -> ActionRunner.run(context, context as? KeyActions, spec) },
+                runAction = { spec, signals ->
+                    ActionRunner.run(context, context as? KeyActions, spec, signals.locked)
+                },
                 tapShutter = tapShutter,
                 log = { Log.i(TAG, it) },
             )
@@ -231,10 +196,13 @@ internal class TriggerRuntime(
         fun forGesture(context: Context): TriggerRuntime {
             val config = Config(context)
             return TriggerRuntime(
-                environment = { trigger -> readEnvironment(context, config, trigger) },
+                readSignals = { GuardSignalReader.read(context, config) },
+                readAction = { trigger -> config.actionFor(trigger) },
                 publish = publishComposite(context, sequenceEngine(context)) { KeyAccessibilityService.instance },
                 tickHaptics = { Haptics.tick(context, it) },
-                runAction = { spec -> ActionRunner.run(context, KeyAccessibilityService.instance, spec) },
+                runAction = { spec, signals ->
+                    ActionRunner.run(context, KeyAccessibilityService.instance, spec, signals.locked)
+                },
                 tapShutter = { false },
                 log = { Log.i(TAG, it) },
             )
@@ -262,7 +230,7 @@ internal class TriggerRuntime(
             context: Context,
             sequenceEngine: CustomSequenceEngine,
             sequenceActions: () -> KeyActions?,
-        ): (TriggerIdentity, PublishContext) -> Unit = { identity, publishContext ->
+        ): (TriggerIdentity, GuardSignals) -> Unit = { identity, publishContext ->
             AppRuntime.instance.publishTrigger(identity)
             BackMatrixDisplay.onTrigger(context, identity, publishContext)
             sequenceEngine.onTrigger(identity, publishContext) { spec ->
@@ -282,7 +250,7 @@ internal class TriggerRuntime(
             context: Context,
             actions: KeyActions?,
             spec: ActionSpec,
-            publishContext: PublishContext,
+            publishContext: GuardSignals,
         ) {
             // Same per-event snapshot as the dispatch itself: no fresh
             // settings/battery/keyguard reads at publish time.
@@ -301,19 +269,7 @@ internal class TriggerRuntime(
                 Log.i(TAG, "sequence output blocked by guard: ${spec.type}")
                 return
             }
-            ActionRunner.run(context, actions, spec)
+            ActionRunner.run(context, actions, spec, publishContext.locked)
         }
-
-        private fun readEnvironment(
-            context: Context,
-            config: Config,
-            trigger: Trigger,
-        ): TriggerEnvironment = TriggerEnvironment(
-            settings = config.settings(),
-            action = config.actionFor(trigger),
-            locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false,
-            levelPercent = BatteryStatus.levelPercent(context),
-            saverOn = BatteryStatus.saverOn(context),
-        )
     }
 }

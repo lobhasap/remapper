@@ -1,6 +1,5 @@
 package dev.lobha.remapper.service
 
-import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -57,14 +56,7 @@ class GestureService : Service() {
         runtime = TriggerRuntime.forGesture(this)
         feed = SensorFeeds.shared(this)
         pauseController = GesturePauseController(
-            readSignals = {
-                PauseSignals(
-                    settings = config.settings(),
-                    locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true,
-                    levelPercent = BatteryStatus.levelPercent(this),
-                    saverOn = BatteryStatus.saverOn(this),
-                )
-            },
+            readSignals = { GuardSignalReader.read(this, config) },
             applyFeedPaused = { feed.setPrimaryPaused(it) },
             publishPaused = { AppRuntime.instance.setGesturesPaused(it) },
             onPausedChanged = { startForegroundInternal() },

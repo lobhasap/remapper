@@ -33,7 +33,7 @@ class PressSessionTest {
             onLearned = { scan, dev -> learned += scan to dev },
             captureSnapshot = {
                 captures++
-                PublishContext(
+                GuardSignals(
                     settings = Settings.defaults().copy(consumeKey = consumeKey),
                     locked = false,
                     levelPercent = 80,

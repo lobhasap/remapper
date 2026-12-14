@@ -17,7 +17,7 @@ class CustomSequenceEngineTest {
         CustomSequence(id = id, steps = steps, action = ActionSpec(type), windowMs = windowMs)
 
     private class Harness {
-        val ctx = PublishContext(Settings.defaults(), locked = false, levelPercent = 80, saverOn = false)
+        val ctx = GuardSignals(Settings.defaults(), locked = false, levelPercent = 80, saverOn = false)
         var now = 1_000L
         var sequences: List<CustomSequence> = listOf(
             CustomSequence(
@@ -29,7 +29,7 @@ class CustomSequenceEngineTest {
         var loadFails = false
         var loads = 0
         val events = mutableListOf<String>()
-        var lastRearContext: PublishContext? = null
+        var lastRearContext: GuardSignals? = null
         var rearHook: (CustomSequence) -> Unit = {}
 
         val engine = CustomSequenceEngine(
