@@ -256,6 +256,33 @@ class GestureRecognizerTest {
     }
 
     @Test
+    fun flipCompletesUnderBatchedAccelDelivery() {
+        val r = recognizer()
+        // Face up (armed), handling starts during the rotation...
+        r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)
+        r.onGyroscope(floatArrayOf(0.2f, 0f, 0f), 950)
+        // ...then face-down accel arrives in 400 ms batches (NORMAL rate
+        // plus report latency on aggressive OEMs) while the gyro keeps
+        // reporting slight hand movement. The hold must not restart on
+        // every batch: it completes once the 1 s hold + sustained bout
+        // are satisfied, at the 2200 sample.
+        var fired: Trigger? = null
+        var t = 1000L
+        while (t <= 2200) {
+            var gt = t - 300
+            while (gt < t) {
+                r.onGyroscope(floatArrayOf(0.2f, 0f, 0f), gt)
+                gt += 100
+            }
+            r.onGyroscope(floatArrayOf(0.2f, 0f, 0f), t)
+            val result = r.onAccelerometer(floatArrayOf(0f, 0f, -10f), t, hasLinearSensor = true)
+            if (t < 2200) assertNull("no fire at $t", result) else fired = result
+            t += 400
+        }
+        assertEquals(Trigger.GESTURE_FLIP, fired)
+    }
+
+    @Test
     fun flipRearmsWhenTurnedOver() {
         val r = recognizer()
         r.onAccelerometer(floatArrayOf(0f, 0f, 10f), 900, hasLinearSensor = true)

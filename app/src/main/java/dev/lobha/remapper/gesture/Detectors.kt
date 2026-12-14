@@ -282,7 +282,14 @@ class FlipDetector {
         const val FACE_DOWN = -8.6f
         const val FACE_UP = -5f
         const val HOLD_MS = 1000L
-        const val MAX_SAMPLE_GAP_MS = 250L
+        // Flip-only accel runs at NORMAL rate (~200 ms) with up to 200 ms
+        // of report latency, so legitimate samples can land ~400 ms
+        // apart; the tolerance must clear that or the hold clock restarts
+        // on every batched delivery and flip can never complete. 600 ms
+        // keeps headroom while staying well under the 1 s hold, and the
+        // recent-movement + sustained-bout requirements still keep a
+        // resting phone from firing across a gap.
+        const val MAX_SAMPLE_GAP_MS = 600L
         const val MOVEMENT_WINDOW_MS = 500L
         const val BOUT_GAP_MS = 700L
         const val HANDLING_MS = 900L
