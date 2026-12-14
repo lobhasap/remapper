@@ -55,8 +55,8 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/01-home.png" width="280"/><br/><sub><b>1. Home</b> — start here: Essential Key <b>CONNECTED</b>, gestures <b>LISTENING</b> when both halves are live</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png" width="280"/><br/><sub><b>2. Light mode</b> — the same screen following your system light/dark setting</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/01-home.png?v=28" width="280"/><br/><sub><b>1. Home</b> — start here: Essential Key <b>CONNECTED</b>, gestures <b>LISTENING</b> when both halves are live</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/02-light-mode.png?v=28" width="280"/><br/><sub><b>2. Light mode</b> — the same screen following your system light/dark setting</sub></td>
   </tr>
 </table>
 
@@ -64,16 +64,16 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/03-single-press.png" width="280"/><br/><sub><b>3. Free the single press</b> — take the key back from Essential Space first (key test panel above shows live presses)</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/04-action-picker.png" width="280"/><br/><sub><b>4. Action picker</b> — tap any trigger row and pick its output here</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/03-single-press.png?v=28" width="280"/><br/><sub><b>3. Free the single press</b> — take the key back from Essential Space first (key test panel above shows live presses)</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/04-action-picker.png?v=28" width="280"/><br/><sub><b>4. Action picker</b> — tap any trigger row and pick its output here</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/05-app-picker.png" width="280"/><br/><sub><b>5. App picker</b> — for <i>Open an app</i> outputs, choose the app from this searchable list</sub></td>
-    <td align="center"><img src="docs/screenshots/06-custom-sequences.png" width="280"/><br/><sub><b>6. Custom sequences</b> — chain inputs (here Chop → Twist) to an output, with optional rear-panel text</sub></td>
+    <td align="center"><img src="docs/screenshots/05-app-picker.png?v=28" width="280"/><br/><sub><b>5. App picker</b> — for <i>Open an app</i> outputs, choose the app from this searchable list</sub></td>
+    <td align="center"><img src="docs/screenshots/06-custom-sequences.png?v=28" width="280"/><br/><sub><b>6. Custom sequences</b> — chain inputs (here Chop → Twist) to an output, with optional rear-panel text</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/07-motion.png" width="280"/><br/><sub><b>7. Motion gestures</b> — chop / twist / flip triggers with sensitivity sliders</sub></td>
-    <td align="center"><img src="docs/screenshots/08-practice.png" width="280"/><br/><sub><b>8. Practice gestures</b> — make a gesture and see its rear-panel animation preview plus what it would trigger, with strength meters and counters; nothing fires</sub></td>
+    <td align="center"><img src="docs/screenshots/07-motion.png?v=28" width="280"/><br/><sub><b>7. Motion gestures</b> — chop / twist / flip triggers with sensitivity sliders</sub></td>
+    <td align="center"><img src="docs/screenshots/08-practice.png?v=28" width="280"/><br/><sub><b>8. Practice gestures</b> — make a gesture and see its rear-panel animation preview plus what it would trigger, with strength meters and counters; nothing fires</sub></td>
   </tr>
 </table>
 
@@ -81,12 +81,12 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/09-feel-when-locked.png" width="280"/><br/><sub><b>9. Feel</b> — rear matrix toggles + schedule + preview, haptic tick, silent-mode access</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/10-when-locked.png" width="280"/><br/><sub><b>10. When locked</b> — switch the key, gestures and camera-launch guards on independently</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/09-feel-when-locked.png?v=28" width="280"/><br/><sub><b>9. Feel</b> — rear matrix toggles + schedule + preview, haptic tick, silent-mode access</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/10-when-locked.png?v=28" width="280"/><br/><sub><b>10. When locked</b> — switch the key, gestures and camera-launch guards on independently</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/11-battery-guard.png" width="280"/><br/><sub><b>11. Battery guard</b> — pause below a limit and/or in Battery Saver; the rear panel follows the same pause</sub></td>
-    <td align="center"><img src="docs/screenshots/12-payments.png" width="280"/><br/><sub><b>12. Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
+    <td align="center"><img src="docs/screenshots/11-battery-guard.png?v=28" width="280"/><br/><sub><b>11. Battery guard</b> — pause below a limit and/or in Battery Saver; the rear panel follows the same pause</sub></td>
+    <td align="center"><img src="docs/screenshots/12-payments.png?v=28" width="280"/><br/><sub><b>12. Payments</b> — auto-pause while a UPI/banking app is open; auto-add finds installed payment apps</sub></td>
   </tr>
 </table>
 
@@ -94,7 +94,7 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/13-battery-paused.png" width="280"/><br/><sub><b>13. Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/13-battery-paused.png?v=28" width="280"/><br/><sub><b>13. Paused</b> — low battery stops the sensors and returns the key to the system</sub></td>
   </tr>
 </table>
 
@@ -102,7 +102,7 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 <table>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/14-support.png" width="280"/><br/><sub><b>14. Support Remapper</b> — optional tips via Razorpay; the app stays free either way</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/14-support.png?v=28" width="280"/><br/><sub><b>14. Support Remapper</b> — optional tips via Razorpay; the app stays free either way</sub></td>
   </tr>
 </table>
 
