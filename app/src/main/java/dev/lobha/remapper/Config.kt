@@ -137,9 +137,9 @@ enum class Trigger(
     val hint: String,
     val badge: String,
 ) {
-    KEY_SINGLE("key.single", "Single press", "Essential Key", "One tap", "1×"),
-    KEY_DOUBLE("key.double", "Double press", "Essential Key", "Two taps", "2×"),
-    KEY_TRIPLE("key.triple", "Triple press", "Essential Key", "Three taps", "3×"),
+    KEY_SINGLE("key.single", "Single press", "Essential Key", "One press", "1×"),
+    KEY_DOUBLE("key.double", "Double press", "Essential Key", "Two presses", "2×"),
+    KEY_TRIPLE("key.triple", "Triple press", "Essential Key", "Three presses", "3×"),
     KEY_LONG("key.long", "Long press", "Essential Key", "Hold for a moment", "⏱"),
     GESTURE_CHOP("gesture.chop", "Chop chop", "Motion", "Two quick shakes, Moto style", "⇅"),
     GESTURE_TWIST("gesture.twist", "Twist", "Motion", "One quick wrist twist", "↻"),

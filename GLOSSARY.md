@@ -11,7 +11,7 @@ A recognized input that can be mapped to an **action**: one **Essential Key** pr
 _Avoid_: event, shortcut
 
 **Essential Key**:
-Nothing's dedicated side key, normally owned by **Essential Space**.
+The phone's dedicated side key that Remapper learns — Nothing's Essential Key on Nothing phones, normally owned there by **Essential Space**.
 _Avoid_: side button, Essential button
 
 **Essential Space**:
@@ -93,15 +93,15 @@ _Avoid_: disabled, stopped
 ### Displays
 
 **Rear Glyph Matrix**:
-The 25×25 LED panel on the back of Nothing Phone (3).
-_Avoid_: back display, Glyph lights (those are the strip lights on older models)
+The LED matrix panel on the back of Nothing phones that have one (25×25 on Phone (3); smaller matrices such as 13×13 on Phone (4a) Pro behave the same way). Phones with only the segment strip lights use those instead.
+_Avoid_: back display
 
 **Rear animation**:
-A short pattern flashed on the **Rear Glyph Matrix** when an input fires, then cleared.
+A short pattern flashed on the back panel (matrix or segments) when an input fires, then cleared.
 _Avoid_: glyph animation, back animation
 
 **Rear text**:
-The short user-written message a **custom sequence** can show on the **Rear Glyph Matrix**, rendered in Static, Scroll, Blink or Reveal style.
+The short user-written message a **custom sequence** can show on the back panel, rendered in Static, Scroll, Blink or Reveal style.
 _Avoid_: custom glyph text
 
 **Rear schedule**:
