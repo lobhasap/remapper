@@ -60,11 +60,14 @@ internal fun rearEntryAllowed(
         rearScheduleAllowed(settings, currentMinutes)
 
 /**
- * Entry point for rear Glyph Matrix flashes. Playback, gating and the frame
- * loop live in [RearPanelPlayer] behind panel/scheduler seams; this object is
- * the production adapter wiring (Glyph SDK panel, Handler scheduler, live
- * gate snapshot from Config + BatteryStatus + clock) and the historical
- * call surface for services and UI. No-op on devices without a 25x25 matrix.
+ * Entry point for rear Glyph Matrix flashes. Playback, gating and the
+ * frame loop live in [RearPanelPlayer] behind panel/scheduler seams;
+ * supported-check, entry gate and frame-source selection live in
+ * [RearFlashEntry]; this object is the production adapter wiring
+ * (Glyph SDK panel, Handler scheduler, live gate snapshot from
+ * Config + BatteryStatus + clock, Bitmap text rasterizer) and the
+ * historical call surface for services and UI. No-op on devices
+ * without a 25x25 matrix.
  */
 object BackMatrixDisplay {
 
@@ -88,7 +91,24 @@ object BackMatrixDisplay {
         }
     }
 
-    private fun supported(): Boolean = glyphMatrixSupported() || glyphSegmentSupported()
+    @Volatile
+    private var entryInstance: RearFlashEntry? = null
+
+    private fun entry(app: Context): RearFlashEntry {
+        entryInstance?.let { return it }
+        synchronized(this) {
+            entryInstance?.let { return it }
+            val created = RearFlashEntry(
+                supportedPort = { glyphMatrixSupported() || glyphSegmentSupported() },
+                nowMinutes = { nowMinutes() },
+                renderText = { renderTextSource(it) },
+                play = { frames, mode -> handler.post { player(app).show(frames, mode) } },
+                log = { Log.d(TAG, it) },
+            )
+            entryInstance = created
+            return created
+        }
+    }
 
     private fun gateSnapshot(app: Context): RearGateSnapshot {
         val signals = GuardSignalReader.read(app, Config(app))
@@ -117,34 +137,12 @@ object BackMatrixDisplay {
      * player's live gate alone decides.
      */
     internal fun onTrigger(context: Context, identity: TriggerIdentity, publishContext: GuardSignals? = null) {
-        if (identity !is TriggerIdentity.Fired) return
-        if (!supported()) return
-        if (publishContext != null &&
-            !rearEntryAllowed(
-                publishContext.settings,
-                publishContext.levelPercent,
-                publishContext.saverOn,
-                nowMinutes(),
-            )
-        ) {
-            Log.d(
-                TAG,
-                "blocked rear=${publishContext.settings.rearMatrixDisplay}" +
-                    " level=${publishContext.levelPercent} saver=${publishContext.saverOn}",
-            )
-            return
-        }
-        val app = context.applicationContext
-        val frames = RearAnimations.framesFor(identity.trigger)
-        handler.post { player(app).show(frames, RearPlayMode.AUTOMATIC) }
+        entry(context.applicationContext).onTrigger(identity, publishContext)
     }
 
     /** Plays the double-press animation once, for checking the panel works. Ignores the toggle, respects the battery guard. */
     fun preview(context: Context) {
-        val app = context.applicationContext
-        if (!supported()) return
-        val frames = RearAnimations.framesFor(Trigger.KEY_DOUBLE)
-        handler.post { player(app).show(frames, RearPlayMode.PREVIEW) }
+        entry(context.applicationContext).preview()
     }
 
     /**
@@ -153,25 +151,7 @@ object BackMatrixDisplay {
      * rear toggle, battery guard and daily schedule like automatic flashes.
      */
     internal fun showCustom(context: Context, seq: CustomSequence, publishContext: GuardSignals? = null) {
-        if (!supported()) return
-        if (publishContext != null &&
-            !rearEntryAllowed(
-                publishContext.settings,
-                publishContext.levelPercent,
-                publishContext.saverOn,
-                nowMinutes(),
-            )
-        ) {
-            Log.d(TAG, "custom blocked by rear entry gate")
-            return
-        }
-        val app = context.applicationContext
-        val frames = if (seq.rearText.isBlank()) {
-            RearAnimations.framesFor(Trigger.KEY_DOUBLE)
-        } else {
-            RearAnimations.customTextFrames(seq.rearStyle, renderTextSource(seq.rearText))
-        }
-        handler.post { player(app).show(frames, RearPlayMode.AUTOMATIC) }
+        entry(context.applicationContext).showCustom(seq, publishContext)
     }
 
     /** Renders [text] into a 25-row intensity grid (white text, alpha = coverage). */
