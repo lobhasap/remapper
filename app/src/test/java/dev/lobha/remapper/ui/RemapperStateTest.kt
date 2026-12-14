@@ -92,44 +92,28 @@ class RemapperStateTest {
         fun scanCode(): Int = config.scanCode
     }
 
-    private class FakeGestures : GestureControl {
-        override val running = MutableStateFlow(false)
+    /** Records the gesture lambda-port calls the state holder makes. */
+    private class GestureRecorder {
         val syncs = mutableListOf<Boolean>()
         var sensitivity: Pair<Float, Float>? = null
-
-        override fun sync(enabled: Boolean) {
-            syncs += enabled
-            running.value = enabled
-        }
-
-        override fun updateSensitivity(chop: Float, twist: Float) {
-            sensitivity = chop to twist
-        }
-
         var guardRefreshes = 0
-
-        override fun refreshGestureGuard() {
-            guardRefreshes++
-        }
-
         var sensorRefreshes = 0
-
-        override fun refreshSensors() {
-            sensorRefreshes++
-        }
     }
 
     private fun state(
         store: FakeStore = FakeStore(settings()),
-        gestures: FakeGestures = FakeGestures(),
+        gestures: GestureRecorder = GestureRecorder(),
         accessibility: () -> Boolean = { true },
         togglePaymentsPort: () -> Boolean = { false },
         previewRearPort: () -> Unit = {},
         detectPaymentAppsPort: () -> Set<String> = { emptySet() },
     ) = RemapperState(
         store.config,
-        gestures,
-        accessibility,
+        syncGestures = { gestures.syncs += it },
+        updateSensitivityPort = { chop, twist -> gestures.sensitivity = chop to twist },
+        refreshGestureGuardPort = { gestures.guardRefreshes++ },
+        refreshSensorsPort = { gestures.sensorRefreshes++ },
+        accessibilityEnabled = accessibility,
         togglePaymentsPort = togglePaymentsPort,
         previewRearPort = previewRearPort,
         detectPaymentAppsPort = detectPaymentAppsPort,
@@ -154,7 +138,7 @@ class RemapperStateTest {
         assertEquals(0, gestures.guardRefreshes)
         state.persistSliders()
         assertEquals(1, gestures.guardRefreshes)
-        state.setBatteryGuard(false)
+        state.setBatteryGuard(true)
         assertEquals(2, gestures.guardRefreshes)
         state.setBatteryGuardSaver(false)
         assertEquals(3, gestures.guardRefreshes)
@@ -179,7 +163,6 @@ class RemapperStateTest {
 
         assertTrue(state.settings.value.gesturesEnabled)
         assertEquals(listOf(true), gestures.syncs)
-        assertTrue(gestures.running.value)
     }
 
     @Test
@@ -190,7 +173,6 @@ class RemapperStateTest {
 
         assertFalse(state.settings.value.gesturesEnabled)
         assertEquals(listOf(true, false), gestures.syncs)
-        assertFalse(gestures.running.value)
     }
 
     @Test
@@ -276,12 +258,10 @@ class RemapperStateTest {
     @Test
     fun refreshStopsGesturesWhenThePreferenceIsOff() {
         val (state, gestures) = state()
-        gestures.running.value = true
 
         state.refresh()
 
         assertEquals(listOf(false), gestures.syncs)
-        assertFalse(gestures.running.value)
     }
 
     @Test
@@ -398,10 +378,13 @@ class RemapperStateTest {
         val store = FakeStore(settings())
         val (state, _) = RemapperState(
             store.config,
-            FakeGestures(),
+            syncGestures = {},
+            updateSensitivityPort = { _, _ -> },
+            refreshGestureGuardPort = {},
+            refreshSensorsPort = {},
             accessibilityEnabled = { true },
             capabilitiesReader = { probeResult },
-        ) to FakeGestures()
+        ) to GestureRecorder()
 
         assertFalse(state.capabilities.value.dndAccess)
 

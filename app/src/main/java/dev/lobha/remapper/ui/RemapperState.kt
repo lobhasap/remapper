@@ -9,22 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The sensor service behind the gesture toggle. */
-interface GestureControl {
-    val running: StateFlow<Boolean>
-
-    /** Starts or stops the listener so it matches [enabled]. */
-    fun sync(enabled: Boolean)
-
-    fun updateSensitivity(chop: Float, twist: Float)
-
-    /** Re-evaluates the battery guard in the running listener (settings changed in UI). */
-    fun refreshGestureGuard()
-
-    /** Re-registers exactly the sensors the current mappings/sequences need. */
-    fun refreshSensors()
-}
-
 /**
  * Single source of truth for the screen: the settings snapshot, the action map,
  * learning mode, the key's scan code and the live gesture status.
@@ -34,7 +18,13 @@ interface GestureControl {
  */
 class RemapperState(
     private val config: Config,
-    private val gestures: GestureControl,
+    /** Starts or stops the gesture listener so it matches [enabled]. */
+    private val syncGestures: (Boolean) -> Unit,
+    private val updateSensitivityPort: (Float, Float) -> Unit,
+    /** Re-evaluates the battery guard in the running listener (settings changed in UI). */
+    private val refreshGestureGuardPort: () -> Unit,
+    /** Re-registers exactly the sensors the current mappings/sequences need. */
+    private val refreshSensorsPort: () -> Unit,
     private val accessibilityEnabled: () -> Boolean,
     private val capabilitiesReader: () -> AndroidCapabilities = {
         AndroidCapabilities(
@@ -56,6 +46,9 @@ class RemapperState(
 
     private val _gesturesEnabled = MutableStateFlow(_settings.value.gesturesEnabled)
     val gesturesEnabled: StateFlow<Boolean> = _gesturesEnabled.asStateFlow()
+
+    /** Last settings snapshot actually written to storage; slider flushes diff against it. */
+    private var lastPersisted: Settings = _settings.value
 
     private fun setSettings(next: Settings) {
         _settings.value = next
@@ -88,6 +81,7 @@ class RemapperState(
      */
     fun refresh() {
         setSettings(config.settings())
+        lastPersisted = _settings.value
         _scanCode.value = config.scanCode
         _learning.value = config.learning
         _accessibilityOn.value = accessibilityEnabled()
@@ -95,7 +89,7 @@ class RemapperState(
         _sequences.value = config.customSequences()
 
         val current = _settings.value
-        gestures.sync(current.gesturesEnabled)
+        syncGestures(current.gesturesEnabled)
     }
 
     fun setConsumeKey(value: Boolean) = update { it.copy(consumeKey = value) }
@@ -104,7 +98,6 @@ class RemapperState(
 
     fun setGesturesEnabled(enabled: Boolean) {
         update { it.copy(gesturesEnabled = enabled) }
-        gestures.sync(enabled)
     }
 
     fun setOnlyWhenUnlocked(value: Boolean) = update { it.copy(onlyWhenUnlocked = value) }
@@ -117,7 +110,6 @@ class RemapperState(
 
     fun setBatteryGuard(value: Boolean) {
         update { it.copy(batteryGuard = value) }
-        gestures.refreshGestureGuard()
     }
 
     fun setBatteryGuardPercent(value: Int) {
@@ -127,7 +119,6 @@ class RemapperState(
 
     fun setBatteryGuardSaver(value: Boolean) {
         update { it.copy(batteryGuardSaver = value) }
-        gestures.refreshGestureGuard()
     }
 
     fun setKeepAccessibility(value: Boolean) = update { it.copy(keepAccessibility = value) }
@@ -184,24 +175,24 @@ class RemapperState(
 
     fun setChopSensitivity(value: Float) {
         update(persist = false) { it.copy(chopSensitivity = value) }
-        gestures.updateSensitivity(value, _settings.value.twistSensitivity)
+        updateSensitivityPort(value, _settings.value.twistSensitivity)
     }
 
     fun setTwistSensitivity(value: Float) {
         update(persist = false) { it.copy(twistSensitivity = value) }
-        gestures.updateSensitivity(_settings.value.chopSensitivity, value)
+        updateSensitivityPort(_settings.value.chopSensitivity, value)
     }
 
     fun setAction(trigger: Trigger, spec: ActionSpec) {
         config.setAction(trigger, spec)
         _actions.value = _actions.value + (trigger to spec)
-        gestures.refreshSensors()
+        refreshSensorsPort()
     }
 
     fun resetActions() {
         config.resetActions()
         _actions.value = Trigger.entries.associateWith(config::actionFor)
-        gestures.refreshSensors()
+        refreshSensorsPort()
     }
 
     fun upsertSequence(seq: CustomSequence) {
@@ -214,14 +205,14 @@ class RemapperState(
         }
         _sequences.value = next
         config.saveCustomSequences(next)
-        gestures.refreshSensors()
+        refreshSensorsPort()
     }
 
     fun deleteSequence(id: String) {
         val next = _sequences.value.filter { it.id != id }
         _sequences.value = next
         config.saveCustomSequences(next)
-        gestures.refreshSensors()
+        refreshSensorsPort()
     }
 
     fun startLearning() {
@@ -236,9 +227,33 @@ class RemapperState(
     }
 
     private fun update(persist: Boolean = true, change: (Settings) -> Settings) {
-        val next = change(_settings.value).normalized()
+        val previous = _settings.value
+        val next = change(previous).normalized()
         setSettings(next)
-        if (persist) config.save(next)
+        if (persist) {
+            config.save(next)
+            applyGestureEffects(previous, next)
+            lastPersisted = next
+        }
+    }
+
+    /**
+     * The gesture side-effects of a persisted settings change, computed
+     * in one place from the diff: toggling the listener syncs it, and
+     * battery-guard field changes re-evaluate the running listener's
+     * guard. Transient (unpersisted) edits skip this until
+     * [persistSliders] flushes them, diffed against [lastPersisted].
+     */
+    private fun applyGestureEffects(previous: Settings, next: Settings) {
+        if (previous.gesturesEnabled != next.gesturesEnabled) {
+            syncGestures(next.gesturesEnabled)
+        }
+        if (previous.batteryGuard != next.batteryGuard ||
+            previous.batteryGuardSaver != next.batteryGuardSaver ||
+            previous.batteryGuardPercent != next.batteryGuardPercent
+        ) {
+            refreshGestureGuardPort()
+        }
     }
 
     /**
@@ -247,7 +262,9 @@ class RemapperState(
      * slider onValueChangeFinished, so a drag writes once, not per frame.
      */
     fun persistSliders() {
-        config.save(_settings.value)
-        gestures.refreshGestureGuard()
+        val current = _settings.value
+        config.save(current)
+        applyGestureEffects(lastPersisted, current)
+        lastPersisted = current
     }
 }
