@@ -1,7 +1,10 @@
 package dev.lobha.remapper.ui
 
 import dev.lobha.remapper.service.GestureStatus
+import dev.lobha.remapper.service.GlyphPanelKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SectionDerivationsTest {
@@ -38,6 +41,32 @@ class SectionDerivationsTest {
         assertEquals("Bank", appLabelOrFallback(apps, "com.bank"))
         assertEquals("com.missing", appLabelOrFallback(apps, "com.missing"))
         assertEquals("com.bank", appLabelOrFallback(emptyList(), "com.bank"))
+    }
+
+    private fun capabilities(
+        panelKind: GlyphPanelKind = GlyphPanelKind.NONE,
+        space: PackageState = PackageState.NOT_INSTALLED,
+        recorder: PackageState = PackageState.NOT_INSTALLED,
+    ) = AndroidCapabilities(
+        dndAccess = false,
+        canWriteSettings = false,
+        usageAccess = false,
+        packages = PackageStates(space = space, recorder = recorder),
+        panelKind = panelKind,
+    )
+
+    @Test
+    fun rearPanelPresentFollowsPanelKind() {
+        assertFalse(capabilities(panelKind = GlyphPanelKind.NONE).rearPanelPresent)
+        assertTrue(capabilities(panelKind = GlyphPanelKind.MATRIX).rearPanelPresent)
+        assertTrue(capabilities(panelKind = GlyphPanelKind.SEGMENT).rearPanelPresent)
+    }
+
+    @Test
+    fun essentialSpacePresentNeedsEitherHandlerInstalled() {
+        assertFalse(capabilities().essentialSpacePresent)
+        assertTrue(capabilities(space = PackageState.ENABLED).essentialSpacePresent)
+        assertTrue(capabilities(recorder = PackageState.DISABLED).essentialSpacePresent)
     }
 
     @Test

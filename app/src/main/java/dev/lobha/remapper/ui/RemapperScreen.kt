@@ -148,6 +148,7 @@ fun RemapperScreen() {
                 onTriggerClick = openTriggerPicker,
                 onPracticeClick = { practiceOpen = true },
                 onSliderFinished = state::persistSliders,
+                hasGyroscope = capabilities.hasGyroscope,
             )
             FeelSection(
                 settings = settings,
@@ -158,6 +159,7 @@ fun RemapperScreen() {
                 setRearStartMinutes = state::setRearStartMinutes,
                 setRearEndMinutes = state::setRearEndMinutes,
                 onPreviewRear = state::previewRear,
+                rearPanelPresent = capabilities.rearPanelPresent,
             )
             WhenLockedSection(
                 settings = settings,
@@ -193,7 +195,9 @@ fun RemapperScreen() {
                 learningRemainingMs = state::learningRemainingMs,
             )
 
-            FreeSinglePressSection(packages = capabilities.packages)
+            if (capabilities.essentialSpacePresent) {
+                FreeSinglePressSection(packages = capabilities.packages)
+            }
 
             ResetSection(onResetActions = state::resetActions)
 
@@ -204,6 +208,7 @@ fun RemapperScreen() {
                 onSave = state::upsertSequence,
                 onDelete = state::deleteSequence,
                 onAppsPickerOpen = { appList.reload() },
+                rearPanelPresent = capabilities.rearPanelPresent,
             )
 
             SupportSection(

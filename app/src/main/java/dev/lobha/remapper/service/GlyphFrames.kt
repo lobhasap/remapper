@@ -1,7 +1,7 @@
 package dev.lobha.remapper.service
 
 /** Which rear-panel implementation a device needs. */
-internal enum class GlyphPanelKind { MATRIX, SEGMENT, NONE }
+enum class GlyphPanelKind { MATRIX, SEGMENT, NONE }
 
 /**
  * Pure panel-selection precedence, fed by the glyph source set's SDK

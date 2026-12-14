@@ -5,10 +5,14 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import dev.lobha.remapper.service.ForegroundPackage
+import dev.lobha.remapper.service.GlyphPanelKind
+import dev.lobha.remapper.service.glyphPanelKind
 
 internal const val ESSENTIAL_SPACE = "com.nothing.ntessentialspace"
 internal const val ESSENTIAL_RECORDER = "com.nothing.ntessentialrecorder"
@@ -98,13 +102,30 @@ internal fun loadApps(context: Context): List<AppEntry> {
 internal fun dedupeAndSortApps(apps: List<AppEntry>): List<AppEntry> =
     apps.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
 
-/** One snapshot of the cheap capability booleans the screen reads. */
+/**
+ * One snapshot of the cheap capability/device facts the screen reads,
+ * including the device-class verdicts sections gate on: which rear
+ * Glyph panel (if any) this device has, whether the Essential Space
+ * handlers exist at all, and whether a gyroscope is present (twist
+ * needs one). Defaults keep test literals compiling; the probe fills
+ * the real values on device.
+ */
 data class AndroidCapabilities(
     val dndAccess: Boolean,
     val canWriteSettings: Boolean,
     val usageAccess: Boolean,
     val packages: PackageStates,
-)
+    val panelKind: GlyphPanelKind = GlyphPanelKind.NONE,
+    val hasGyroscope: Boolean = true,
+) {
+    /** True when any rear Glyph panel (matrix or segments) can flash on this device. */
+    val rearPanelPresent: Boolean get() = panelKind != GlyphPanelKind.NONE
+
+    /** True when either Essential Space handler package exists on this device. */
+    val essentialSpacePresent: Boolean
+        get() = packages.space != PackageState.NOT_INSTALLED ||
+            packages.recorder != PackageState.NOT_INSTALLED
+}
 
 /**
  * The capability probe seam: all Context/PackageManager reads the screen
@@ -118,5 +139,8 @@ internal object AndroidCapabilitiesProbe {
         canWriteSettings = canWriteSecureSettings(context),
         usageAccess = ForegroundPackage.hasUsageAccess(context),
         packages = packageStates(context),
+        panelKind = glyphPanelKind(),
+        hasGyroscope = context.getSystemService(SensorManager::class.java)
+            ?.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null,
     )
 }

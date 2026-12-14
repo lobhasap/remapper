@@ -167,6 +167,7 @@ internal fun MotionGesturesSection(
     onTriggerClick: (Trigger) -> Unit,
     onPracticeClick: () -> Unit,
     onSliderFinished: () -> Unit,
+    hasGyroscope: Boolean = true,
 ) {
     val context = LocalContext.current
 
@@ -219,6 +220,13 @@ internal fun MotionGesturesSection(
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (!hasGyroscope) {
+            Text(
+                "Twist needs a gyroscope — this phone doesn't have one, so twist can't fire.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         Spacer(Modifier.height(8.dp))
         TriggerCardList(Trigger.motionTriggers(), actions, onTriggerClick)
@@ -303,52 +311,55 @@ internal fun FeelSection(
     setRearStartMinutes: (Int) -> Unit,
     setRearEndMinutes: (Int) -> Unit,
     onPreviewRear: () -> Unit,
+    rearPanelPresent: Boolean,
 ) {
     val context = LocalContext.current
     var showStartPicker by remember { mutableStateOf(false) }
     var showEndPicker by remember { mutableStateOf(false) }
 
     SectionCard(index = "03", title = "Feel", subtitle = null) {
-        SwitchRow(
-            title = "Rear matrix",
-            subtitle = "Flash the action pattern on the back Glyph Matrix panel",
-            checked = settings.rearMatrixDisplay,
-        ) { setRearMatrixDisplay(it) }
-        Divider()
-        SwitchRow(
-            title = "Rear schedule",
-            subtitle = rearScheduleSubtitle(
-                settings.rearScheduleEnabled,
-                settings.rearStartMinutes,
-                settings.rearEndMinutes,
-            ),
-            checked = settings.rearScheduleEnabled,
-        ) { setRearScheduleEnabled(it) }
-        Divider()
-        ServiceRow(
-            title = "Rear starts",
-            subtitle = "Rear flashes begin",
-            value = formatMinutes(settings.rearStartMinutes),
-            valueColor = MaterialTheme.colorScheme.primary,
-            onClick = { showStartPicker = true },
-        )
-        Divider()
-        ServiceRow(
-            title = "Rear ends",
-            subtitle = "Rear flashes stop (earlier than start = overnight)",
-            value = formatMinutes(settings.rearEndMinutes),
-            valueColor = MaterialTheme.colorScheme.primary,
-            onClick = { showEndPicker = true },
-        )
-        Divider()
-        ServiceRow(
-            title = "Preview rear matrix",
-            subtitle = "Flash the double-press pattern on the back panel",
-            value = "SHOW",
-            valueColor = MaterialTheme.colorScheme.primary,
-            onClick = onPreviewRear,
-        )
-        Divider()
+        if (rearPanelPresent) {
+            SwitchRow(
+                title = "Rear matrix",
+                subtitle = "Flash the action pattern on the back Glyph Matrix panel",
+                checked = settings.rearMatrixDisplay,
+            ) { setRearMatrixDisplay(it) }
+            Divider()
+            SwitchRow(
+                title = "Rear schedule",
+                subtitle = rearScheduleSubtitle(
+                    settings.rearScheduleEnabled,
+                    settings.rearStartMinutes,
+                    settings.rearEndMinutes,
+                ),
+                checked = settings.rearScheduleEnabled,
+            ) { setRearScheduleEnabled(it) }
+            Divider()
+            ServiceRow(
+                title = "Rear starts",
+                subtitle = "Rear flashes begin",
+                value = formatMinutes(settings.rearStartMinutes),
+                valueColor = MaterialTheme.colorScheme.primary,
+                onClick = { showStartPicker = true },
+            )
+            Divider()
+            ServiceRow(
+                title = "Rear ends",
+                subtitle = "Rear flashes stop (earlier than start = overnight)",
+                value = formatMinutes(settings.rearEndMinutes),
+                valueColor = MaterialTheme.colorScheme.primary,
+                onClick = { showEndPicker = true },
+            )
+            Divider()
+            ServiceRow(
+                title = "Preview rear matrix",
+                subtitle = "Flash the double-press pattern on the back panel",
+                value = "SHOW",
+                valueColor = MaterialTheme.colorScheme.primary,
+                onClick = onPreviewRear,
+            )
+            Divider()
+        }
         Text("Haptic tick", fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Text(
             "A short buzz when a trigger fires",
@@ -821,6 +832,7 @@ internal fun CustomSequencesSection(
     onSave: (CustomSequence) -> Unit,
     onDelete: (String) -> Unit,
     onAppsPickerOpen: () -> Unit = {},
+    rearPanelPresent: Boolean = true,
 ) {
     var editingId by remember { mutableStateOf<String?>(null) }
     val draft = remember { SequenceDraft() }
@@ -930,42 +942,44 @@ internal fun CustomSequencesSection(
                 },
             )
             Spacer(Modifier.height(8.dp))
-            Text("Rear panel text (optional)", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = draft.rearText,
-                onValueChange = { draft.updateRearText(it) },
-                label = { Text("Text to display") },
-                placeholder = { Text("e.g. HI!") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Shown on the back panel when this sequence fires (Phone (3) only). Leave empty for the default double-press animation.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text("Animation style", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RearTextStyle.entries.forEach { style ->
-                    FilterChip(
-                        selected = draft.rearStyle == style,
-                        onClick = { draft.updateRearStyle(style) },
-                        label = {
-                            Text(
-                                style.name.lowercase().replaceFirstChar { it.uppercase() },
-                            )
-                        },
-                    )
+            if (rearPanelPresent) {
+                Text("Rear panel text (optional)", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = draft.rearText,
+                    onValueChange = { draft.updateRearText(it) },
+                    label = { Text("Text to display") },
+                    placeholder = { Text("e.g. HI!") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Shown on the back panel when this sequence fires. Leave empty for the default double-press animation.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text("Animation style", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RearTextStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = draft.rearStyle == style,
+                            onClick = { draft.updateRearStyle(style) },
+                            label = {
+                                Text(
+                                    style.name.lowercase().replaceFirstChar { it.uppercase() },
+                                )
+                            },
+                        )
+                    }
                 }
+                Spacer(Modifier.height(14.dp))
             }
-            Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (editingId != "new") {
                     TextButton(
