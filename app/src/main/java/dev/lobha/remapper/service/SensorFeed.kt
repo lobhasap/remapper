@@ -5,6 +5,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import dev.lobha.remapper.ActionType
+import dev.lobha.remapper.CustomSequence
+import dev.lobha.remapper.Trigger
 
 /** Which motion gestures currently need sensors (mapped, or used by a custom sequence). */
 internal data class SensorNeeds(val chop: Boolean, val twist: Boolean, val flip: Boolean) {
@@ -12,6 +15,30 @@ internal data class SensorNeeds(val chop: Boolean, val twist: Boolean, val flip:
         val ALL = SensorNeeds(chop = true, twist = true, flip = true)
         val NONE = SensorNeeds(chop = false, twist = false, flip = false)
     }
+}
+
+/**
+ * Pure needs derivation: a motion gesture needs its sensors when it is
+ * mapped to a real action OR used by any custom sequence (steps fire
+ * even when the sequence's own output is Do nothing). Missing entries
+ * in [actionTypes] count as unmapped. Lives beside
+ * [sensorRegistrations] so the whole "which sensors for which
+ * mappings" decision is one pure policy, tested end to end; adapters
+ * supply only the inputs (action map, stored sequences).
+ */
+internal fun sensorNeeds(
+    actionTypes: Map<Trigger, ActionType>,
+    sequences: List<CustomSequence>,
+): SensorNeeds {
+    fun needed(trigger: Trigger): Boolean {
+        val mapped = (actionTypes[trigger] ?: ActionType.NONE) != ActionType.NONE
+        return mapped || sequences.any { trigger in it.steps }
+    }
+    return SensorNeeds(
+        chop = needed(Trigger.GESTURE_CHOP),
+        twist = needed(Trigger.GESTURE_TWIST),
+        flip = needed(Trigger.GESTURE_FLIP),
+    )
 }
 
 /** One sensor registration the feed applies. */

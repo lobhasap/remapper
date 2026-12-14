@@ -16,7 +16,6 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.MainActivity
 import dev.lobha.remapper.Trigger
@@ -95,18 +94,12 @@ class GestureService : Service() {
 
     // Register only the sensors the currently-mapped gestures (or custom
     // sequences using them) can actually fire on. Anything mapped to
-    // "Do nothing" and unused by a sequence costs no sensor power.
-    private fun neededSensors(): SensorNeeds {
-        val sequences = config.customSequences()
-        fun needed(trigger: Trigger): Boolean =
-            config.actionFor(trigger).type != ActionType.NONE ||
-                sequences.any { trigger in it.steps }
-        return SensorNeeds(
-            chop = needed(Trigger.GESTURE_CHOP),
-            twist = needed(Trigger.GESTURE_TWIST),
-            flip = needed(Trigger.GESTURE_FLIP),
-        )
-    }
+    // "Do nothing" and unused by a sequence costs no sensor power. The
+    // derivation itself is the pure sensorNeeds policy in SensorFeed.
+    private fun neededSensors(): SensorNeeds = sensorNeeds(
+        actionTypes = Trigger.motionTriggers().associateWith { config.actionFor(it).type },
+        sequences = config.customSequences(),
+    )
 
     private fun applySensorConfig() {
         val settings = config.settings()

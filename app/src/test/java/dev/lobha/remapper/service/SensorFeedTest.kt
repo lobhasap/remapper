@@ -3,6 +3,10 @@ package dev.lobha.remapper.service
 import android.hardware.Sensor
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.ActionType
+import dev.lobha.remapper.CustomSequence
+import dev.lobha.remapper.Trigger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -260,5 +264,67 @@ class SensorFeedTest {
         feed.dispatch(Sensor.TYPE_PROXIMITY, floatArrayOf(0f), 100)
 
         assertTrue(sink.proximity.isEmpty())
+    }
+
+    // ------------------------------------------------- sensorNeeds derivation
+
+    private fun seq(vararg steps: Trigger) = CustomSequence(
+        id = "s",
+        steps = steps.toList(),
+        action = ActionSpec(ActionType.NONE),
+    )
+
+    @Test
+    fun needsNothingWhenAllUnmappedAndNoSequences() {
+        val needs = sensorNeeds(
+            actionTypes = mapOf(
+                Trigger.GESTURE_CHOP to ActionType.NONE,
+                Trigger.GESTURE_TWIST to ActionType.NONE,
+                Trigger.GESTURE_FLIP to ActionType.NONE,
+            ),
+            sequences = emptyList(),
+        )
+
+        assertEquals(SensorNeeds.NONE, needs)
+    }
+
+    @Test
+    fun mappedGestureNeedsSensors() {
+        val needs = sensorNeeds(
+            actionTypes = mapOf(Trigger.GESTURE_TWIST to ActionType.TORCH),
+            sequences = emptyList(),
+        )
+
+        assertEquals(SensorNeeds(chop = false, twist = true, flip = false), needs)
+    }
+
+    @Test
+    fun sequenceUsageNeedsSensorsEvenWhenUnmapped() {
+        val needs = sensorNeeds(
+            actionTypes = emptyMap(),
+            sequences = listOf(seq(Trigger.KEY_SINGLE, Trigger.GESTURE_FLIP)),
+        )
+
+        assertEquals(SensorNeeds(chop = false, twist = false, flip = true), needs)
+    }
+
+    @Test
+    fun mappedAndSequenceUsageCombine() {
+        val needs = sensorNeeds(
+            actionTypes = mapOf(
+                Trigger.GESTURE_CHOP to ActionType.NONE,
+                Trigger.GESTURE_FLIP to ActionType.CAMERA,
+            ),
+            sequences = listOf(seq(Trigger.GESTURE_CHOP, Trigger.KEY_DOUBLE)),
+        )
+
+        assertEquals(SensorNeeds(chop = true, twist = false, flip = true), needs)
+    }
+
+    @Test
+    fun missingActionEntriesCountAsUnmapped() {
+        val needs = sensorNeeds(actionTypes = emptyMap(), sequences = emptyList())
+
+        assertEquals(SensorNeeds.NONE, needs)
     }
 }
