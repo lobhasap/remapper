@@ -108,7 +108,7 @@ In the order you would meet them: start at home, free and map the key, add seque
 
 ## Rear Glyph Matrix animations
 
-On Nothing Phone (3), every Essential Key press and motion gesture can also flash its animation on the rear Glyph Matrix panel. Off by default — turn on **Rear matrix** in **Feel** (and tap **Preview rear matrix** there to test the panel). Only key presses and gestures are shown; camera shutter events are not. Each animation plays for about two seconds and clears. With **Rear schedule** on in **Feel**, flashes are limited to your daily window, like a scheduled always-on display. Custom sequences can show your own text there too (see [Custom sequences](#custom-sequences)). Works on Glyph Matrix displays (Phone (3), verified) and downsamples to the light segments on (3a)/(4a)-series devices (best-effort); on devices without Glyph lights it quietly does nothing.
+On Nothing Phone (3), every Essential Key press and motion gesture can also flash its animation on the rear Glyph Matrix panel. Off by default — turn on **Rear matrix** in **Feel** (and tap **Preview rear matrix** there to test the panel). Only key presses and gestures are shown; camera shutter events are not. Each animation plays for about two seconds and clears. With **Rear schedule** on in **Feel**, flashes are limited to your daily window, like a scheduled always-on display. Custom sequences can show your own text there too (see [Custom sequences](#custom-sequences)). Works on Glyph Matrix displays (Phone (3) 25x25, verified; Phone (4a) Pro 13x13, best-effort) and downsamples to the light segments on (3a)-series devices (best-effort); on devices without Glyph lights it quietly does nothing.
 
 <table>
   <tr>
@@ -146,7 +146,7 @@ Nothing OS gives the Essential Key exactly one job (Essential Space) and gives y
 | Expected to work | Nothing Phone (3a)/(3a) Pro and other Nothing phones with the Essential Key; motion gestures work on any Android phone with standard accelerometer/gyroscope sensors (twist needs a gyroscope) |
 | Min SDK | 30 (Android 11) |
 | Target SDK | 34 |
-| Rear Glyph | Matrix on Phone (3) (verified); light segments on Phone (1)/(2)/(2a), (3a) and (4a) series (best-effort — needs device verification); off by default |
+| Rear Glyph | Glyph Matrix on Phone (3) 25x25 (verified) and Phone (4a) Pro 13x13 (best-effort); light segments on Phone (1)/(2)/(2a) and (3a) series (best-effort - needs device verification); off by default |
 
 The app matches the key by **scan code**, not key code, so it keeps working even if Nothing OS changes the key code it reports (see [Why scanCode 250](#why-scancode-250)). **Learn this key** captures the first press that isn't a system key, so it works whatever code a device reports.
 

@@ -16,12 +16,17 @@ import kotlin.math.roundToInt
 
 private const val GLYPH_TAG = "BackMatrix"
 
-/** True on SDK 33+ devices with a 25x25 Glyph Matrix. Drives [BackMatrixDisplay]'s supported gate. */
+/**
+ * True on SDK 33+ devices with a Glyph Matrix of any size: 25x25 on
+ * Phone (3) (DEVICE_23112), 13x13 on Phone (4a) Pro (DEVICE_25111p) —
+ * frames are authored at 25x25 and downsampled by the matrix adapter.
+ * Drives [BackMatrixDisplay]'s supported gate.
+ */
 internal fun glyphMatrixSupported(): Boolean = runCatching {
     if (Build.VERSION.SDK_INT < 33) return false
     val length = Common.getDeviceMatrixLength()
-    if (length != REAR_MATRIX_SIZE) {
-        Log.d(GLYPH_TAG, "no 25x25 glyph matrix on this device (length=$length)")
+    if (length <= 0) {
+        Log.d(GLYPH_TAG, "no glyph matrix on this device (length=$length)")
         return false
     }
     true
@@ -69,7 +74,7 @@ private fun registerSegmentDevice(mgr: GlyphManager): Boolean = when {
     else -> false
 }
 
-/** Picks the panel implementation for this device: matrix where present, segments otherwise. */
+/** Picks the panel implementation for this device: matrix (any size) where present, segments otherwise. */
 internal fun createRearPanel(context: Context): RearPanelPort =
     if (glyphMatrixSupported()) GlyphPanelAdapter(context) else SegmentGlyphPanelAdapter(context)
 
@@ -83,7 +88,8 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
     private val appContext: Context = context.applicationContext
     private var manager: GlyphMatrixManager? = null
     private var reusableBitmap: Bitmap? = null
-    private val pixelBuffer = IntArray(REAR_MATRIX_SIZE * REAR_MATRIX_SIZE)
+    private var pixelBuffer = IntArray(0)
+    private var matrixLength: Int = 0
     private val connectState = GlyphConnectState()
 
     override fun connect(onConnected: () -> Unit) {
@@ -95,11 +101,12 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
                 return
             }
             val length = Common.getDeviceMatrixLength()
-            if (length != REAR_MATRIX_SIZE) {
-                Log.d(GLYPH_TAG, "no 25x25 glyph matrix on this device (length=$length)")
+            if (length <= 0) {
+                Log.d(GLYPH_TAG, "no glyph matrix on this device (length=$length)")
                 connectState.onFailure()
                 return
             }
+            matrixLength = length
             val mgr = GlyphMatrixManager.getInstance(appContext)
             manager = mgr
             mgr.init(object : GlyphMatrixManager.Callback {
@@ -138,18 +145,32 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
 
     override fun showFrame(frame: List<RearCell>) {
         val mgr = manager ?: throw IllegalStateException("glyph manager not initialized")
+        // Frames are authored at 25x25; the panel may be smaller
+        // (13x13 on Phone (4a) Pro) — downsample by block-max so thin
+        // lines stay visible. Identity mapping at 25.
+        val length = matrixLength.takeIf { it > 0 }
+            ?: Common.getDeviceMatrixLength().takeIf { it > 0 }
+            ?: REAR_MATRIX_SIZE
+        if (pixelBuffer.size != length * length) {
+            pixelBuffer = IntArray(length * length)
+        }
         // Reuse one bitmap + pixel buffer instead of allocating per frame.
-        val bitmap = reusableBitmap ?: Bitmap.createBitmap(
-            REAR_MATRIX_SIZE, REAR_MATRIX_SIZE, Bitmap.Config.ARGB_8888,
-        ).also { reusableBitmap = it }
+        val bitmap = reusableBitmap?.takeIf { it.width == length && it.height == length }
+            ?: Bitmap.createBitmap(length, length, Bitmap.Config.ARGB_8888)
+                .also { reusableBitmap = it }
         pixelBuffer.fill(Color.BLACK)
         for (cell in frame) {
             if (cell.x in 0 until REAR_MATRIX_SIZE && cell.y in 0 until REAR_MATRIX_SIZE) {
                 val g = (cell.intensity * 255).roundToInt().coerceIn(0, 255)
-                pixelBuffer[cell.y * REAR_MATRIX_SIZE + cell.x] = Color.rgb(g, g, g)
+                val ox = cell.x * length / REAR_MATRIX_SIZE
+                val oy = cell.y * length / REAR_MATRIX_SIZE
+                val index = oy * length + ox
+                if ((pixelBuffer[index] and 0xFF) < g) {
+                    pixelBuffer[index] = Color.rgb(g, g, g)
+                }
             }
         }
-        bitmap.setPixels(pixelBuffer, 0, REAR_MATRIX_SIZE, 0, 0, REAR_MATRIX_SIZE, REAR_MATRIX_SIZE)
+        bitmap.setPixels(pixelBuffer, 0, length, 0, 0, length, length)
         val obj = GlyphMatrixObject.Builder()
             .setImageSource(bitmap)
             .setScale(100)
