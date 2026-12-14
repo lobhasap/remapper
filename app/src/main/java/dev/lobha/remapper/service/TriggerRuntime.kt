@@ -192,23 +192,16 @@ internal class TriggerRuntime(
             )
         }
 
-        /** Wiring for the gesture foreground service (KeyActions via the key service's adapter). */
-        fun forGesture(context: Context): TriggerRuntime {
+        /** Wiring for the gesture foreground service (KeyActions via the injected provider). */
+        fun forGesture(context: Context, keyActions: () -> KeyActions?): TriggerRuntime {
             val config = Config(context)
             return TriggerRuntime(
                 readSignals = { GuardSignalReader.read(context, config) },
                 readAction = { trigger -> config.actionFor(trigger) },
-                publish = publishComposite(context, sequenceEngine(context)) {
-                    KeyAccessibilityService.instance?.keyActions
-                },
+                publish = publishComposite(context, sequenceEngine(context)) { keyActions() },
                 tickHaptics = { Haptics.tick(context, it) },
                 runAction = { spec, signals ->
-                    ActionRunner.run(
-                        context,
-                        KeyAccessibilityService.instance?.keyActions,
-                        spec,
-                        signals.locked,
-                    )
+                    ActionRunner.run(context, keyActions(), spec, signals.locked)
                 },
                 tapShutter = { false },
                 log = { Log.i(TAG, it) },

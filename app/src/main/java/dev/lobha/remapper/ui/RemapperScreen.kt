@@ -36,7 +36,7 @@ import dev.lobha.remapper.service.AccessibilityKeeper
 
 import dev.lobha.remapper.service.GestureService
 import dev.lobha.remapper.service.BackMatrixDisplay
-import dev.lobha.remapper.service.KeyAccessibilityService
+import dev.lobha.remapper.service.BoundKeyResolvers
 import dev.lobha.remapper.service.PaymentAppDetector
 
 @Composable
@@ -49,7 +49,7 @@ fun RemapperScreen() {
             updateSensitivityPort = { chop, twist -> GestureService.updateSensitivity(chop, twist) },
             refreshGestureGuardPort = { GestureService.refreshBatteryGuard() },
             refreshSensorsPort = { GestureService.reregisterSensors() },
-            accessibilityEnabled = { KeyAccessibilityService.isEnabled(context) },
+            accessibilityEnabled = { BoundKeyResolvers.forContext(context).snapshot().onList },
             capabilitiesReader = { AndroidCapabilitiesProbe.read(context) },
             togglePaymentsPort = { AccessibilityKeeper.toggle(context) },
             previewRearPort = { BackMatrixDisplay.preview(context) },

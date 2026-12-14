@@ -33,14 +33,13 @@ class PaymentTileService : TileService() {
 
     private fun refresh() {
         val tile = qsTile ?: return
-        val enabled = KeyAccessibilityService.isEnabled(this)
-        val paused = Config(this).pausedForPayment
-        tile.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        val face = BoundKeyResolvers.forContext(this).tileFace()
+        tile.state = if (face == BoundKeyTileFace.ACTIVE) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = "Remapper key"
-        tile.subtitle = when {
-            enabled -> "Tap to pause for payments"
-            paused -> "Paused — tap to resume"
-            else -> "Off — tap for Settings"
+        tile.subtitle = when (face) {
+            BoundKeyTileFace.ACTIVE -> "Tap to pause for payments"
+            BoundKeyTileFace.PAUSED -> "Paused — tap to resume"
+            BoundKeyTileFace.OFF -> "Off — tap for Settings"
         }
         tile.updateTile()
     }

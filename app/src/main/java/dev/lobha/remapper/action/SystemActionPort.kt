@@ -12,7 +12,8 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
-import dev.lobha.remapper.service.KeyAccessibilityService
+import dev.lobha.remapper.service.BoundKeyResolver
+import dev.lobha.remapper.service.BoundKeyResolvers
 
 /**
  * The seam between the action dispatch table and the Android system edges it
@@ -52,8 +53,10 @@ interface SystemActionPort {
 }
 
 /** [SystemActionPort] over the real Android system services (singleton). */
-class AndroidSystemActionPort private constructor(private val context: Context) :
-    SystemActionPort {
+class AndroidSystemActionPort private constructor(
+    private val context: Context,
+    private val boundKey: BoundKeyResolver,
+) : SystemActionPort {
 
     @Volatile
     private var torchOn = false
@@ -141,7 +144,7 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
      */
     private fun launchOrNotify(intent: Intent, title: String) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (KeyAccessibilityService.instance != null) {
+        if (boundKey.keyActionsAvailable()) {
             context.startActivity(intent)
             return
         }
@@ -214,7 +217,8 @@ class AndroidSystemActionPort private constructor(private val context: Context) 
         /** The one port for the process; torch callback state lives here. */
         fun forContext(context: Context): AndroidSystemActionPort =
             instance ?: synchronized(this) {
-                instance ?: AndroidSystemActionPort(appContextOf(context))
+                val app = appContextOf(context)
+                instance ?: AndroidSystemActionPort(app, BoundKeyResolvers.forContext(app))
                     .also { instance = it }
             }
 

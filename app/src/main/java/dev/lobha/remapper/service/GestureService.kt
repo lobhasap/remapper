@@ -52,7 +52,7 @@ class GestureService : Service() {
         instance = this
         AppRuntime.instance.setGesturesRunning(true)
         config = Config(this)
-        runtime = TriggerRuntime.forGesture(this)
+        runtime = TriggerRuntime.forGesture(this) { KeyAccessibilityService.instance?.keyActions }
         feed = SensorFeeds.shared(this)
         pauseController = GesturePauseController(
             readSignals = { GuardSignalReader.read(this, config) },

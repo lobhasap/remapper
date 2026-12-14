@@ -52,9 +52,6 @@ internal fun packageStateOf(context: Context, pkg: String): PackageState = try {
     PackageState.NOT_INSTALLED
 }
 
-internal fun isEnabled(context: Context, pkg: String): Boolean =
-    packageStateOf(context, pkg) == PackageState.ENABLED
-
 internal fun openAppInfo(context: Context, pkg: String) {
     runCatching {
         context.startActivity(
