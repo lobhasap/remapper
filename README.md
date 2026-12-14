@@ -703,7 +703,7 @@ Remapper is free and stays free — the app's final card (**11 SUPPORT REMAPPER*
 
 Remapper is built in the open, and help is genuinely welcome — code, device testing, docs and ideas all count:
 
-- **Test on your phone (most needed):** hands-on reports from other Nothing models (Phone (3a)/(4a) Glyph panels) and from Samsung, OnePlus, Pixel and Xiaomi devices are the biggest help right now. Open an issue with your model, Android version and what you tried; the `device testing` label exists for this.
+- **Test on your phone (most needed):** hands-on reports from other Nothing models (Phone (3a)/(4a) Glyph panels) and from Samsung, OnePlus, Pixel and Xiaomi devices are the biggest help right now. Start from the [device-testing tracking issue](https://github.com/lobhasap/remapper/issues/1) checklist, or open a [device testing report](https://github.com/lobhasap/remapper/issues/new?template=device-testing.yml) with your model, Android version and what you tried.
 - **Code & docs:** see [CONTRIBUTING.md](CONTRIBUTING.md) for build/test setup and conventions.
 - **Questions & ideas:** use [Discussions](https://github.com/lobhasap/remapper/discussions) — setup help, feature ideas and "does it work on my phone?" all belong there.
 - **Star the repo** if Remapper helps you — stars are how new users discover it.

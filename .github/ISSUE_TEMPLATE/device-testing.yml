@@ -1,0 +1,74 @@
+name: Device testing report
+description: "Test Remapper on your phone (Nothing 3a/4a, Samsung, Pixel, OnePlus, Xiaomi…) and report what works"
+title: "[Device test] "
+labels: ["device testing", "help wanted"]
+body:
+  - type: dropdown
+    id: device-family
+    attributes:
+      label: Device family
+      description: Closest match to your phone
+      options:
+        - Nothing Phone (3a) / (3a) Pro — segment Glyph
+        - Nothing Phone (4a) — segment Glyph
+        - Nothing Phone (4a) Pro — 13x13 Glyph Matrix
+        - Nothing Phone (1) / (2) / (2a) — segment Glyph
+        - Nothing Phone (3) — reference device
+        - Samsung (One UI)
+        - Google Pixel
+        - OnePlus (OxygenOS)
+        - Xiaomi / Redmi / POCO (HyperOS/MIUI)
+        - Other Android
+    validations:
+      required: true
+  - type: input
+    id: exact-model
+    attributes:
+      label: Exact model + Android/OS version
+      description: e.g. "Samsung Galaxy S23, Android 15, One UI 7" or "Xiaomi 14, HyperOS 2"
+      placeholder: "Model, Android version, OS skin + version"
+    validations:
+      required: true
+  - type: input
+    id: remapper-version
+    attributes:
+      label: Remapper version
+      description: The version chip in the hero (top of the app)
+      placeholder: "v2.9"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks performed (tick everything you actually tried)
+      options:
+        - label: "Essential Key works out of the box (Nothing) OR Learn captured my extra key (other brands)"
+        - label: "Single / Double / Triple / Long press each fire their mapped action"
+        - label: "Chop fires; covering the proximity sensor (pocket) suppresses it"
+        - label: "Twist fires (or the in-app no-gyroscope note appears, if applicable)"
+        - label: "Flip fires on a ~1s in-hand face-down hold, and does NOT fire when resting/tapped face-down"
+        - label: "Practice screen meters move and counters increment (nothing fires for real)"
+        - label: "Rear Glyph panel flashes on Preview/trigger (Nothing models with a panel)"
+        - label: "Large display/font scaling one notch up still looks sane (no collapsed labels)"
+        - label: "Payment guard pauses/resumes around my watched app (launch only — no real transactions)"
+        - label: "Battery guard shows PAUSED at/below the limit"
+  - type: textarea
+    id: details
+    attributes:
+      label: What worked, what didn't
+      description: Per-check details are gold — which key you Learned, exact gesture behaviour, anything that looked wrong or crashed.
+      placeholder: "Learn: captured scan… · Chop: … · Rear panel: …"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots (optional)
+      description: "Logcat tags: BackMatrix (rear panel), Remapper (trigger flow). Redact PINs, payment details, phone numbers and tokens first — never post them."
+      placeholder: "Paste relevant log lines or describe a screenshot"
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! If anything here is unclear, the
+        [tracking issue](https://github.com/lobhasap/remapper/issues?q=is%3Aissue+label%3A%22device+testing%22)
+        has the full per-device checklist.

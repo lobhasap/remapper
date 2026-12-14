@@ -11,7 +11,7 @@ The maintainer develops and verifies on a Nothing Phone (3). Reports and tests f
 - **Motion gestures on aggressive OEMs** — does chop/twist/flip survive OnePlus/Xiaomi battery management (see the in-app “Keep gestures alive” guidance), and does pocket-chop suppression behave (cover the proximity sensor)?
 - **Payment apps outside India** — the preset watch list is Indian UPI apps; add yours manually and report whether auto-pause/auto-resume behaves.
 
-Use the `device testing` label on issues, and include your exact model + Android/Nothing OS version.
+Use the `device testing` label on issues (or the [device testing report form](https://github.com/lobhasap/remapper/issues/new?template=device-testing.yml)), include your exact model + Android/Nothing OS version, and tick off the checklist in the [tracking issue](https://github.com/lobhasap/remapper/issues/1) as you go.
 
 ## Build & test locally
 
