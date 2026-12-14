@@ -52,8 +52,7 @@ class GestureService : Service() {
         }
     }
 
-    /** null until the first battery read, so onCreate always applies the state. */
-    private var batteryPaused: Boolean? = null
+    private lateinit var pauseController: GesturePauseController
     private var receiverRegistered = false
 
     private val recognizer = GestureRecognizer()
@@ -61,7 +60,7 @@ class GestureService : Service() {
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             BatteryStatus.invalidate()
-            refreshBatteryGuard()
+            pauseController.refresh()
         }
     }
 
@@ -72,18 +71,34 @@ class GestureService : Service() {
         config = Config(this)
         runtime = TriggerRuntime.forGesture(this)
         feed = SensorFeeds.shared(this)
-        feed.claimPrimary(sink, neededSensors())
-        applySensorConfig()
+        pauseController = GesturePauseController(
+            readSignals = {
+                PauseSignals(
+                    settings = config.settings(),
+                    locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true,
+                    levelPercent = BatteryStatus.levelPercent(this),
+                    saverOn = BatteryStatus.saverOn(this),
+                )
+            },
+            applyFeedPaused = { feed.setPrimaryPaused(it) },
+            publishPaused = { AppRuntime.instance.setGesturesPaused(it) },
+            onPausedChanged = { startForegroundInternal() },
+        )
 
         createChannel()
+        // Verdict first, claim second: sensors never register unpaused,
+        // not even briefly at startup.
+        pauseController.refresh()
+        feed.claimPrimary(sink, neededSensors(), paused = pauseController.isPaused)
+        applySensorConfig()
+
         startForegroundInternal()
         registerBatteryReceiver()
-        refreshBatteryGuard()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundInternal()
-        refreshBatteryGuard()
+        pauseController.refresh()
         return START_STICKY
     }
 
@@ -96,7 +111,7 @@ class GestureService : Service() {
             receiverRegistered = false
         }
         instance = null
-        AppRuntime.instance.setGesturesPaused(false)
+        pauseController.reset()
         AppRuntime.instance.setGesturesRunning(false)
         super.onDestroy()
     }
@@ -150,32 +165,11 @@ class GestureService : Service() {
         receiverRegistered = true
     }
 
-    /**
-     * Re-evaluates whether sensors should run: battery policy, plus the lock
-     * guard (sensors off entirely while locked when "Ignore gestures" is on).
-     */
-    private fun refreshBatteryGuard() {
-        val settings = config.settings()
-        val batteryPausedNow = BatteryPolicy.paused(
-            settings,
-            BatteryStatus.levelPercent(this),
-            BatteryStatus.saverOn(this),
-        )
-        val lockedBlocked = settings.ignoreGesturesWhenLocked &&
-            (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true)
-        val paused = batteryPausedNow || lockedBlocked
-        if (paused == batteryPaused) return
-        batteryPaused = paused
-        feed.setPrimaryPaused(paused)
-        AppRuntime.instance.setGesturesPaused(paused)
-        startForegroundInternal()
-    }
-
     private fun fire(trigger: Trigger) {
         runtime.fire(
             TriggerInput.GESTURE,
             trigger,
-            gestureBatteryPaused = batteryPaused == true,
+            gestureBatteryPaused = pauseController.isPaused,
         )
     }
 
@@ -213,12 +207,16 @@ class GestureService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val paused = batteryPaused == true
+        val paused = pauseController.isPaused
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(dev.lobha.remapper.R.drawable.ic_stat_remapper)
             .setContentTitle(if (paused) "Motion gestures paused" else "Motion gestures on")
             .setContentText(
-                if (paused) "Battery guard: not listening" else "Chop and twist are listening",
+                when (pauseController.pauseReason) {
+                    PauseReason.BATTERY -> "Battery guard: not listening"
+                    PauseReason.LOCK -> "Lock guard: not listening"
+                    null -> "Chop and twist are listening"
+                },
             )
             .setContentIntent(open)
             .setOngoing(true)
@@ -242,9 +240,9 @@ class GestureService : Service() {
             }
         }
 
-        /** Re-evaluates the battery guard now (UI changed it while running). */
+        /** Re-evaluates the pause verdict now (UI changed the guard while running). */
         fun refreshBatteryGuard() {
-            instance?.refreshBatteryGuard()
+            instance?.pauseController?.refresh()
         }
 
         /** Re-registers sensors after trigger mappings/sequences changed. */
