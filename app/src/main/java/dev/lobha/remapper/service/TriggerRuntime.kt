@@ -219,7 +219,7 @@ internal class TriggerRuntime(
             val config = Config(context)
             return TriggerRuntime(
                 environment = { trigger -> readEnvironment(context, config, trigger) },
-                publish = publishComposite(context) { context as? KeyActions },
+                publish = publishComposite(context, sequenceEngine(context)) { context as? KeyActions },
                 tickHaptics = { Haptics.tick(context, it) },
                 runAction = { spec -> ActionRunner.run(context, context as? KeyActions, spec) },
                 tapShutter = tapShutter,
@@ -232,7 +232,7 @@ internal class TriggerRuntime(
             val config = Config(context)
             return TriggerRuntime(
                 environment = { trigger -> readEnvironment(context, config, trigger) },
-                publish = publishComposite(context) { KeyAccessibilityService.instance },
+                publish = publishComposite(context, sequenceEngine(context)) { KeyAccessibilityService.instance },
                 tickHaptics = { Haptics.tick(context, it) },
                 runAction = { spec -> ActionRunner.run(context, KeyAccessibilityService.instance, spec) },
                 tapShutter = { false },
@@ -240,13 +240,32 @@ internal class TriggerRuntime(
             )
         }
 
+        /**
+         * One matcher shared by both runtimes (key + gesture): a custom
+         * sequence may mix steps from both inputs, and mixed chains feed
+         * this single matcher. Each runtime gets its own engine instance
+         * (its own load/output wiring) over the shared matcher.
+         */
+        private val sharedSequenceMatcher = SequenceMatcher()
+
+        private fun sequenceEngine(context: Context) = CustomSequenceEngine(
+            matcher = sharedSequenceMatcher,
+            loadSequences = { Config(context.applicationContext).customSequences() },
+            clock = System::currentTimeMillis,
+            showRear = { seq, publishContext ->
+                BackMatrixDisplay.showCustom(context.applicationContext, seq, publishContext)
+            },
+            log = { Log.i(TAG, it) },
+        )
+
         private fun publishComposite(
             context: Context,
+            sequenceEngine: CustomSequenceEngine,
             sequenceActions: () -> KeyActions?,
         ): (TriggerIdentity, PublishContext) -> Unit = { identity, publishContext ->
             AppRuntime.instance.publishTrigger(identity)
             BackMatrixDisplay.onTrigger(context, identity, publishContext)
-            CustomSequenceEngine.onTrigger(context, identity, publishContext) { spec ->
+            sequenceEngine.onTrigger(identity, publishContext) { spec ->
                 runSequenceOutput(context, sequenceActions(), spec, publishContext)
             }
         }

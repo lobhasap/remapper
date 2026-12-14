@@ -1,9 +1,6 @@
 package dev.lobha.remapper.service
 
-import android.content.Context
-import android.util.Log
 import dev.lobha.remapper.ActionSpec
-import dev.lobha.remapper.Config
 import dev.lobha.remapper.CustomSequence
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.TriggerIdentity
@@ -72,39 +69,56 @@ internal class SequenceMatcher {
 
 /**
  * Runs completed custom sequences: fires the sequence output action and
- * flashes its rear-panel animation. Individual steps still fire their own
- * mapped actions through the dispatcher (both-fire semantics).
+ * flashes its rear-panel animation. Individual steps still fire their
+ * own mapped actions through the dispatcher (both-fire semantics).
+ *
+ * The whole composition sits behind this one seam: sequence loading,
+ * the clock, feeding the [SequenceMatcher], and per-sequence
+ * output-then-rear ordering with failure isolation are injected ports,
+ * so ordering and failure semantics are JVM-testable instead of hiding
+ * in an Android-locked object. A failed load (or an empty list) feeds
+ * nothing and preserves matcher progress, exactly as before. The
+ * matcher instance is shared across runtimes by the factory in
+ * [TriggerRuntime] — a chain mixing key and gesture steps feeds one
+ * matcher, as the old singleton did.
  */
-internal object CustomSequenceEngine {
-
-    private const val TAG = "CustomSeq"
-
-    private val matcher = SequenceMatcher()
+internal class CustomSequenceEngine(
+    private val matcher: SequenceMatcher,
+    private val loadSequences: () -> List<CustomSequence>,
+    private val clock: () -> Long,
+    private val showRear: (CustomSequence, PublishContext?) -> Unit,
+    private val log: (String) -> Unit = {},
+) {
 
     fun onTrigger(
-        context: Context,
         identity: TriggerIdentity,
         publishContext: PublishContext? = null,
         runOutput: (ActionSpec) -> Unit,
     ) {
         if (identity !is TriggerIdentity.Fired) return
-        val app = context.applicationContext
         val sequences = try {
-            Config(app).customSequences()
+            loadSequences()
         } catch (t: Throwable) {
-            Log.w(TAG, "load sequences failed", t)
+            log("load sequences failed: ${t.message}")
             return
         }
         if (sequences.isEmpty()) return
-        val completed = matcher.feed(identity.trigger, System.currentTimeMillis(), sequences)
+        val completed = matcher.feed(identity.trigger, clock(), sequences)
         for (seq in completed) {
-            Log.d(TAG, "sequence complete ${seq.stepsLabel} -> ${seq.action.display}")
+            log("sequence complete ${seq.stepsLabel} -> ${seq.action.display}")
+            // Output first, rear flash second (both-fire order), each
+            // isolated: one sequence's failure must neither skip its own
+            // rear flash nor the remaining completions.
             try {
                 runOutput(seq.action)
             } catch (t: Throwable) {
-                Log.w(TAG, "sequence action failed", t)
+                log("sequence action failed: ${t.message}")
             }
-            BackMatrixDisplay.showCustom(app, seq, publishContext)
+            try {
+                showRear(seq, publishContext)
+            } catch (t: Throwable) {
+                log("sequence rear flash failed: ${t.message}")
+            }
         }
     }
 }
