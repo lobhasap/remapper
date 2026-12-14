@@ -86,6 +86,8 @@ class PressResolver(
 internal fun isLearnableKeyCode(keyCode: Int): Boolean = keyCode !in SYSTEM_KEYCODES
 
 private val SYSTEM_KEYCODES = setOf(
+    1, // SOFT_LEFT
+    2, // SOFT_RIGHT
     3, // HOME
     4, // BACK
     5, // CALL
@@ -94,11 +96,31 @@ private val SYSTEM_KEYCODES = setOf(
     25, // VOLUME_UP
     26, // POWER
     27, // CAMERA
+    61, // TAB
+    62, // SPACE
     66, // ENTER
     67, // DEL
     79, // HEADSETHOOK
+    80, // FOCUS (camera half-press)
     82, // MENU
+    83, // NOTIFICATION
     84, // SEARCH
+    85, // MEDIA_PLAY_PAUSE
+    86, // MEDIA_STOP
+    87, // MEDIA_NEXT
+    88, // MEDIA_PREVIOUS
+    89, // MEDIA_REWIND
+    90, // MEDIA_FAST_FORWARD
+    111, // ESCAPE
+    112, // FORWARD_DEL
+    126, // MEDIA_PLAY
+    127, // MEDIA_PAUSE
+    131, // EXPLORER
+    164, // VOLUME_MUTE
+    166, // CHANNEL_UP
+    167, // CHANNEL_DOWN
+    168, // ZOOM_IN
+    169, // ZOOM_OUT
     187, // APP_SWITCH
     219, // ASSIST
     223, // SLEEP

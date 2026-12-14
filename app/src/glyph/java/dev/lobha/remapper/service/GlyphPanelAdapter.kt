@@ -44,6 +44,22 @@ internal fun glyphSegmentSupported(): Boolean = runCatching {
     false
 }
 
+/**
+ * Registers the segment manager with the device-specific id where the SDK
+ * knows the model (Phone (1)/(2)/(2a)/(3a)/(4a) series), which marks the
+ * adapted device for the frame builder. False on anything unrecognised —
+ * the caller falls back to plain register().
+ */
+private fun registerSegmentDevice(mgr: GlyphManager): Boolean = when {
+    Common.is20111() -> mgr.register(Glyph.DEVICE_20111)
+    Common.is22111() -> mgr.register(Glyph.DEVICE_22111)
+    Common.is23111() -> mgr.register(Glyph.DEVICE_23111)
+    Common.is23113() -> mgr.register(Glyph.DEVICE_23113)
+    Common.is24111() -> mgr.register(Glyph.DEVICE_24111)
+    Common.is25111() -> mgr.register(Glyph.DEVICE_25111)
+    else -> false
+}
+
 /** Picks the panel implementation for this device: matrix where present, segments otherwise. */
 internal fun createRearPanel(context: Context): RearPanelPort =
     if (glyphMatrixSupported()) GlyphPanelAdapter(context) else SegmentGlyphPanelAdapter(context)
@@ -167,7 +183,10 @@ internal class SegmentGlyphPanelAdapter(context: Context) : RearPanelPort {
             mgr.init(object : GlyphManager.Callback {
                 override fun onServiceConnected(name: ComponentName?) {
                     try {
-                        val registered = mgr.register()
+                        // Device-specific registration first (marks the adapted
+                        // device for the frame builder), plain register() as
+                        // fallback for anything unrecognised.
+                        val registered = registerSegmentDevice(mgr) || mgr.register()
                         Log.d(GLYPH_TAG, "glyph segment service connected, registered=$registered")
                         if (registered) {
                             connectState.onConnectedSuccess()

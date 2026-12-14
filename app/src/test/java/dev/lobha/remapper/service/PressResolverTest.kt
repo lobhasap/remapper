@@ -56,6 +56,12 @@ class PressResolverTest {
         assertFalse(isLearnableKeyCode(26)) // power
         assertFalse(isLearnableKeyCode(27)) // camera
         assertFalse(isLearnableKeyCode(3)) // home
+        assertFalse(isLearnableKeyCode(164)) // volume mute
+        assertFalse(isLearnableKeyCode(85)) // media play/pause
+        assertFalse(isLearnableKeyCode(80)) // camera focus
+        assertFalse(isLearnableKeyCode(62)) // space (keyboard)
+        assertFalse(isLearnableKeyCode(61)) // tab (keyboard)
+        assertFalse(isLearnableKeyCode(168)) // zoom in
     }
 
     @Test
