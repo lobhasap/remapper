@@ -1,5 +1,6 @@
 package dev.lobha.remapper.service
 
+import dev.lobha.remapper.AppFormatters
 import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.gesture.GestureRecognizer
 import dev.lobha.remapper.gesture.magnitudeOf
@@ -129,11 +130,9 @@ internal class RecognizerHost(
 
     private fun finalizeAttempt() {
         attemptActive = false
-        attemptSummary = "Last twist: peak yaw %.1f rad/s · dominance %.2f · linear %.0f · %s".format(
-            peakYaw,
-            peakDominance,
-            attemptMaxLinear,
-            if (attemptFired) "fired" else "no fire",
-        )
+        attemptSummary = "Last twist: peak yaw ${AppFormatters.measurement(peakYaw, 1)} rad/s · " +
+            "dominance ${AppFormatters.measurement(peakDominance, 2)} · " +
+            "linear ${AppFormatters.measurement(attemptMaxLinear, 0)} · " +
+            if (attemptFired) "fired" else "no fire"
     }
 }

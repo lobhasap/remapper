@@ -10,10 +10,8 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
+import dev.lobha.remapper.AppFormatters
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Saves a captured screenshot where the stock screenshot tool would. */
 object ScreenshotSaver {
@@ -28,7 +26,7 @@ object ScreenshotSaver {
      */
     fun save(context: Context, bitmap: Bitmap) {
         val resolver = context.contentResolver
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val stamp = AppFormatters.identifierTimestamp(System.currentTimeMillis())
         val name = "Screenshot_$stamp.webp"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)

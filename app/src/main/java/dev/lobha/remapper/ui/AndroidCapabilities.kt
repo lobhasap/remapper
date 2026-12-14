@@ -11,9 +11,11 @@ import android.os.PowerManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import dev.lobha.remapper.AppFormatters
 import dev.lobha.remapper.service.ForegroundPackage
 import dev.lobha.remapper.service.GlyphPanelKind
 import dev.lobha.remapper.service.glyphPanelKind
+import java.util.Locale
 
 internal const val ESSENTIAL_SPACE = "com.nothing.ntessentialspace"
 internal const val ESSENTIAL_RECORDER = "com.nothing.ntessentialrecorder"
@@ -99,9 +101,22 @@ internal fun loadApps(context: Context): List<AppEntry> {
     return dedupeAndSortApps(resolved)
 }
 
-/** Dedupe by package (first label wins) and sort case-insensitively. Pure, so it is tested. */
-internal fun dedupeAndSortApps(apps: List<AppEntry>): List<AppEntry> =
-    apps.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
+/**
+ * Dedupe by package (first label wins) and sort with the locale's
+ * collator (accents/case fold per locale rules, not codepoint order).
+ * Pure, so it is tested. Package name breaks label ties stably.
+ */
+internal fun dedupeAndSortApps(
+    apps: List<AppEntry>,
+    locale: Locale = Locale.getDefault(),
+): List<AppEntry> {
+    val byLabel = AppFormatters.labelComparator(locale)
+    return apps.distinctBy { it.pkg }
+        .sortedWith { a, b ->
+            val byLabelOrder = byLabel.compare(a.label, b.label)
+            if (byLabelOrder != 0) byLabelOrder else a.pkg.compareTo(b.pkg)
+        }
+}
 
 /**
  * One snapshot of the cheap capability/device facts the screen reads,

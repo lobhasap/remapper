@@ -46,8 +46,8 @@ import dev.lobha.remapper.service.AppRuntime
 import dev.lobha.remapper.service.GestureStatus
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lobha.remapper.TriggerEvent
-import java.text.SimpleDateFormat
-import java.util.Date
+import android.text.format.DateFormat as AndroidDateFormat
+import dev.lobha.remapper.AppFormatters
 import java.util.Locale
 
 /** 5-row dot-matrix glyph for one character (3 cols wide, m is 5). Unknown chars are blank. */
@@ -399,8 +399,10 @@ internal fun HeroCard(
             }
 
             if (recentTriggers.isNotEmpty()) {
-                val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
-                val rows = tickerRows(recentTriggers) { timeFormat.format(Date(it)) }
+                val use24Hour = AndroidDateFormat.is24HourFormat(context)
+                val rows = tickerRows(recentTriggers) {
+                    AppFormatters.tickerTime(it, Locale.getDefault(), use24Hour)
+                }
                 Column(
                     modifier = Modifier.animateContentSize(),
                     verticalArrangement = Arrangement.spacedBy(3.dp),

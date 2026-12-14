@@ -62,9 +62,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLayoutDirection
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.AppFormatters
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Trigger
 
@@ -498,7 +501,13 @@ internal fun TriggerCard(
                     .border(1.dp, hairlineBorder(), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("›", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    AppFormatters.disclosureChevron(
+                        LocalLayoutDirection.current == LayoutDirection.Rtl,
+                    ),
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

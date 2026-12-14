@@ -5,6 +5,7 @@ import androidx.compose.runtime.setValue
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.text.format.DateFormat as AndroidDateFormat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.delay
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import dev.lobha.remapper.ActionParams
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.AppFormatters
 import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.CustomSequence
@@ -71,6 +73,7 @@ import dev.lobha.remapper.Trigger
 import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.GestureStatus
 import kotlin.math.roundToInt
+import java.util.Locale
 import java.util.UUID
 
 @Composable
@@ -255,9 +258,6 @@ internal fun MotionGesturesSection(
     }
 }
 
-private fun formatMinutes(totalMinutes: Int): String =
-    "%02d:%02d".format(totalMinutes / 60, totalMinutes % 60)
-
 /** Subtitle for the gesture-listener switch, by live gesture status. */
 internal fun gestureStatusSubtitle(status: GestureStatus): String = when (status) {
     GestureStatus.PAUSED -> "Paused to save battery"
@@ -273,10 +273,21 @@ internal fun sensitivityPercentText(value: Float): String = "${(value * 100).toI
 internal fun appLabelOrFallback(apps: List<AppEntry>, pkg: String): String =
     apps.firstOrNull { it.pkg == pkg }?.label ?: pkg
 
-/** Rear-schedule switch subtitle derived from the snapshot window. */
-internal fun rearScheduleSubtitle(enabled: Boolean, startMinutes: Int, endMinutes: Int): String =
+/**
+ * Rear-schedule switch subtitle derived from the snapshot window.
+ * Times go through the user-clock formatter (device locale +
+ * 12/24-hour preference); the defaults keep the 24-hour form.
+ */
+internal fun rearScheduleSubtitle(
+    enabled: Boolean,
+    startMinutes: Int,
+    endMinutes: Int,
+    locale: Locale = Locale.getDefault(),
+    use24Hour: Boolean = true,
+): String =
     if (enabled) {
-        "Only flashes ${formatMinutes(startMinutes)} – ${formatMinutes(endMinutes)}"
+        "Only flashes ${AppFormatters.minutesOfDay(startMinutes, locale, use24Hour)} – " +
+            AppFormatters.minutesOfDay(endMinutes, locale, use24Hour)
     } else {
         "Flash rear animations only during a daily window"
     }
@@ -293,10 +304,11 @@ private fun TimeChoiceDialog(
     onDismiss: () -> Unit,
     onSet: (Int) -> Unit,
 ) {
+    val context = LocalContext.current
     val pickerState = rememberTimePickerState(
         initialHour = initialMinutes / 60,
         initialMinute = initialMinutes % 60,
-        is24Hour = true,
+        is24Hour = AndroidDateFormat.is24HourFormat(context),
     )
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -327,6 +339,8 @@ internal fun FeelSection(
     rearPanelPresent: Boolean,
 ) {
     val context = LocalContext.current
+    val locale = Locale.getDefault()
+    val use24Hour = AndroidDateFormat.is24HourFormat(context)
     var showStartPicker by remember { mutableStateOf(false) }
     var showEndPicker by remember { mutableStateOf(false) }
 
@@ -344,6 +358,8 @@ internal fun FeelSection(
                     settings.rearScheduleEnabled,
                     settings.rearStartMinutes,
                     settings.rearEndMinutes,
+                    locale = locale,
+                    use24Hour = use24Hour,
                 ),
                 checked = settings.rearScheduleEnabled,
             ) { setRearScheduleEnabled(it) }
@@ -351,7 +367,7 @@ internal fun FeelSection(
             ServiceRow(
                 title = "Rear starts",
                 subtitle = "Rear flashes begin",
-                value = formatMinutes(settings.rearStartMinutes),
+                value = AppFormatters.minutesOfDay(settings.rearStartMinutes, locale, use24Hour),
                 valueColor = MaterialTheme.colorScheme.primary,
                 onClick = { showStartPicker = true },
             )
@@ -359,7 +375,7 @@ internal fun FeelSection(
             ServiceRow(
                 title = "Rear ends",
                 subtitle = "Rear flashes stop (earlier than start = overnight)",
-                value = formatMinutes(settings.rearEndMinutes),
+                value = AppFormatters.minutesOfDay(settings.rearEndMinutes, locale, use24Hour),
                 valueColor = MaterialTheme.colorScheme.primary,
                 onClick = { showEndPicker = true },
             )

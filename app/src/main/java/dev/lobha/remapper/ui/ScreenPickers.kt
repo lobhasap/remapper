@@ -12,10 +12,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.AppFormatters
 import dev.lobha.remapper.ActionType
 
 @Composable
@@ -102,7 +105,9 @@ internal fun AppSheet(
         ) {
             Text(app.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
             Text(
-                "›",
+                AppFormatters.disclosureChevron(
+                    LocalLayoutDirection.current == LayoutDirection.Rtl,
+                ),
                 fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

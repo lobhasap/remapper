@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class AndroidCapabilitiesTest {
 
@@ -79,6 +80,25 @@ class AndroidCapabilitiesTest {
                 AppEntry("Gamma", "com.g"),
             ),
             dedupeAndSortApps(input),
+        )
+    }
+
+    @Test
+    fun appSortUsesLocaleCollationNotCodepoints() {
+        val input = listOf(
+            AppEntry("Zebra", "com.z"),
+            AppEntry("\u00C5land", "com.a-ring"),
+            AppEntry("Apple", "com.apple"),
+        )
+
+        // English collates Å with A; Swedish sorts Å after Z.
+        assertEquals(
+            listOf("com.a-ring", "com.apple", "com.z"),
+            dedupeAndSortApps(input, Locale.ENGLISH).map { it.pkg },
+        )
+        assertEquals(
+            listOf("com.apple", "com.z", "com.a-ring"),
+            dedupeAndSortApps(input, Locale("sv")).map { it.pkg },
         )
     }
 }

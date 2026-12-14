@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class SectionDerivationsTest {
 
@@ -83,6 +84,20 @@ class SectionDerivationsTest {
         assertEquals(
             "Flash rear animations only during a daily window",
             rearScheduleSubtitle(enabled = false, startMinutes = 0, endMinutes = 1439),
+        )
+    }
+
+    @Test
+    fun rearScheduleSubtitleHonours12HourLocale() {
+        assertEquals(
+            "Only flashes 9:30 AM – 5:45 PM",
+            rearScheduleSubtitle(
+                enabled = true,
+                startMinutes = 9 * 60 + 30,
+                endMinutes = 17 * 60 + 45,
+                locale = Locale.US,
+                use24Hour = false,
+            ),
         )
     }
 }

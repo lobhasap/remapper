@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lobha.remapper.ActionSpec
+import dev.lobha.remapper.AppFormatters
 import dev.lobha.remapper.TriggerIdentity
 import dev.lobha.remapper.service.BackMatrixDisplay
 import dev.lobha.remapper.service.RecognizerHost
@@ -135,7 +138,11 @@ internal fun GesturePracticeScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) {
-                Text("‹ Done", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    "${AppFormatters.backChevron(LocalLayoutDirection.current == LayoutDirection.Rtl)} Done",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         }
         Text(
@@ -166,13 +173,13 @@ internal fun GesturePracticeScreen(
         Spacer(Modifier.height(24.dp))
         PracticeMeter(
             label = "Chop strength",
-            valueText = "%.0f m/s²".format(linearMag),
+            valueText = "${AppFormatters.measurement(linearMag, 0)} m/s²",
             fraction = linearMag / 25f,
         )
         Spacer(Modifier.height(14.dp))
         PracticeMeter(
             label = "Twist strength",
-            valueText = "%.1f rad/s".format(twistMag),
+            valueText = "${AppFormatters.measurement(twistMag, 1)} rad/s",
             fraction = twistMag / 15f,
         )
         twistSummary?.let { summary ->
