@@ -41,6 +41,13 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     private lateinit var runtime: TriggerRuntime
     private lateinit var config: Config
 
+    /** Payment-guard foreground verdicts (pause trigger); execution stays with the keeper. */
+    private val paymentVerdicts = PaymentForegroundVerdicts(
+        paymentGuardArmed = { config.paymentGuard },
+        settings = { config.settings() },
+        ownPackage = { packageName },
+    )
+
     /** Runs the press machine forward when a deadline passes. */
     private val tick = object : Runnable {
         override fun run() {
@@ -155,11 +162,8 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             // Payment guard: a watched banking/UPI app is in front, so take this
             // service off the accessibility list before it can be flagged. The
             // gesture listener (or the tile/notification) puts it back afterwards.
-            // Cheap single-key check first: window changes are frequent, and a
-            // full settings snapshot only matters when the guard is on.
-            if (config.paymentGuard &&
-                PaymentGuard.shouldPause(config.settings(), pkg, packageName)
-            ) {
+            // The verdicts module owns the cheap armed check + snapshot read.
+            if (paymentVerdicts.shouldPause(pkg)) {
                 Log.i(TAG, "payment app in front ($pkg); pausing key service")
                 AccessibilityKeeper.pause(this)
             }

@@ -1,6 +1,7 @@
 package dev.lobha.remapper.service
 
 import dev.lobha.remapper.Config
+import dev.lobha.remapper.Settings
 
 /**
  * Normalizes a colon-list entry to long form: `pkg/.service.X` (short form,
@@ -79,10 +80,16 @@ internal class AccessibilityGuardian(
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     private val ownPackage: () -> String,
     private val log: (String) -> Unit = {},
+    private val verdicts: PaymentForegroundVerdicts = PaymentForegroundVerdicts(
+        paymentGuardArmed = { config().paymentGuard },
+        settings = { config().settings() },
+        ownPackage = ownPackage,
+    ),
 ) {
 
-    fun snapshot(config: Config): LifecycleSnapshot {
-        val settings = config.settings()
+    fun snapshot(config: Config): LifecycleSnapshot = snapshot(config, config.settings())
+
+    private fun snapshot(config: Config, settings: Settings): LifecycleSnapshot {
         return LifecycleSnapshot(
             serviceEnabled = listStore.containsOwn(),
             pausedForPayment = config.pausedForPayment,
@@ -187,8 +194,9 @@ internal class AccessibilityGuardian(
         } else {
             foreground()
         }
-        val shouldResume = AccessibilityLifecycle.canResume(snapshot(cfg)) &&
-            PaymentGuard.hasLeftPaymentApp(cfg.settings(), foregroundPackage, ownPackage())
+        val settings = cfg.settings()
+        val shouldResume = AccessibilityLifecycle.canResume(snapshot(cfg, settings)) &&
+            verdicts.hasLeft(settings, foregroundPackage)
         if (!shouldResume) return false
         log("payment app left ($foregroundPackage); resuming key service")
         return resume()
