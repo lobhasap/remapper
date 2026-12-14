@@ -94,6 +94,15 @@ internal interface SensorRegistrar {
     /** Maximum range of the proximity sensor, or 0 when absent. */
     fun proximityMaxRange(): Float
 
+    /**
+     * The proximity sensor to register, or null when absent. The
+     * production adapter prefers a wakeup-capable instance: on several
+     * OEMs (notably Samsung) the default non-wakeup proximity sensor
+     * delivers nothing while the screen is off — exactly when pocket
+     * coverage matters — while a wakeup variant in the sensor list does.
+     */
+    fun proximitySensor(): Sensor? = null
+
     /** Registers [listener] for [sensorType]; false when the sensor is absent. */
     fun register(listener: SensorEventListener, sensorType: Int, delayUs: Int, maxReportLatencyUs: Int): Boolean
 
@@ -104,10 +113,19 @@ internal interface SensorRegistrar {
 internal class SensorManagerRegistrar(private val sensorManager: SensorManager) : SensorRegistrar {
 
     override fun hasSensor(sensorType: Int): Boolean =
-        sensorManager.getDefaultSensor(sensorType) != null
+        if (sensorType == Sensor.TYPE_PROXIMITY) {
+            proximitySensor() != null
+        } else {
+            sensorManager.getDefaultSensor(sensorType) != null
+        }
 
-    override fun proximityMaxRange(): Float =
-        sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.maximumRange ?: 0f
+    override fun proximitySensor(): Sensor? =
+        sensorManager.getSensorList(Sensor.TYPE_PROXIMITY)
+            .firstOrNull { it.isWakeUpSensor() }
+            ?: sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+            ?: sensorManager.getSensorList(Sensor.TYPE_PROXIMITY).firstOrNull()
+
+    override fun proximityMaxRange(): Float = proximitySensor()?.maximumRange ?: 0f
 
     override fun register(
         listener: SensorEventListener,
@@ -115,7 +133,11 @@ internal class SensorManagerRegistrar(private val sensorManager: SensorManager) 
         delayUs: Int,
         maxReportLatencyUs: Int,
     ): Boolean {
-        val sensor = sensorManager.getDefaultSensor(sensorType) ?: return false
+        val sensor = if (sensorType == Sensor.TYPE_PROXIMITY) {
+            proximitySensor()
+        } else {
+            sensorManager.getDefaultSensor(sensorType)
+        } ?: return false
         return sensorManager.registerListener(listener, sensor, delayUs, maxReportLatencyUs)
     }
 
@@ -193,13 +215,30 @@ internal class SensorFeed(private val registrar: SensorRegistrar) : SensorEventL
 
     override fun onSensorChanged(event: SensorEvent) {
         // Sensor timestamps (not delivery time): correct under batching.
-        dispatch(event.sensor.type, event.values, event.timestamp / 1_000_000)
+        dispatch(
+            event.sensor.type,
+            event.values,
+            event.timestamp / 1_000_000,
+            event.sensor.maximumRange,
+        )
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    /** Forwards one sample to the effective sink; internal so tests drive it without SensorEvent. */
-    internal fun dispatch(sensorType: Int, values: FloatArray, nowMs: Long) {
+    /**
+     * Forwards one sample to the effective sink; internal so tests drive
+     * it without SensorEvent. [sensorMaxRange] is the firing sensor's own
+     * maximum range (proximity near/far judgement); 0 falls back to the
+     * registrar's proximity range, then to binary 0 = near — proximity
+     * events are never dropped just because a range lookup came up empty
+     * (an OEM quirk seen on some Samsung models).
+     */
+    internal fun dispatch(
+        sensorType: Int,
+        values: FloatArray,
+        nowMs: Long,
+        sensorMaxRange: Float = 0f,
+    ) {
         val sink = overrideSink ?: primarySink ?: return
         if (overrideSink == null && primaryPaused) return
         when (sensorType) {
@@ -207,8 +246,13 @@ internal class SensorFeed(private val registrar: SensorRegistrar) : SensorEventL
             Sensor.TYPE_ACCELEROMETER -> sink.onAccelerometer(values, nowMs, linearRegistered)
             Sensor.TYPE_GYROSCOPE -> sink.onGyroscope(values, nowMs)
             Sensor.TYPE_PROXIMITY -> {
-                val maxRange = registrar.proximityMaxRange()
-                if (maxRange > 0f) sink.onProximity(values[0] < maxRange)
+                val maxRange = if (sensorMaxRange > 0f) {
+                    sensorMaxRange
+                } else {
+                    registrar.proximityMaxRange()
+                }
+                val near = if (maxRange > 0f) values[0] < maxRange else values[0] == 0f
+                sink.onProximity(near)
             }
         }
     }

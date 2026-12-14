@@ -256,14 +256,32 @@ class SensorFeedTest {
     }
 
     @Test
-    fun proximityDispatchIgnoredWithoutMaxRange() {
+    fun proximityEventMaxRangeWinsOverRegistrarRange() {
+        // Some OEMs' default-sensor range lookup comes up empty (the
+        // Samsung failure mode): the firing sensor's own maximumRange
+        // from the event must govern instead.
+        val feed = SensorFeed(FakeRegistrar(proximityMaxRangeValue = 0f))
+        val sink = RecordingSink()
+        feed.claimPrimary(sink, SensorNeeds.ALL)
+
+        feed.dispatch(Sensor.TYPE_PROXIMITY, floatArrayOf(0f), 100, sensorMaxRange = 5f)
+        feed.dispatch(Sensor.TYPE_PROXIMITY, floatArrayOf(5f), 200, sensorMaxRange = 5f)
+
+        assertEquals(listOf(true, false), sink.proximity)
+    }
+
+    @Test
+    fun proximityFallsBackToBinaryWhenNoRangeAnywhere() {
+        // No range from event or registrar: binary sensors report
+        // 0 = near, anything else far. Events are never dropped.
         val feed = SensorFeed(FakeRegistrar(proximityMaxRangeValue = 0f))
         val sink = RecordingSink()
         feed.claimPrimary(sink, SensorNeeds.ALL)
 
         feed.dispatch(Sensor.TYPE_PROXIMITY, floatArrayOf(0f), 100)
+        feed.dispatch(Sensor.TYPE_PROXIMITY, floatArrayOf(1f), 200)
 
-        assertTrue(sink.proximity.isEmpty())
+        assertEquals(listOf(true, false), sink.proximity)
     }
 
     // ------------------------------------------------- sensorNeeds derivation
