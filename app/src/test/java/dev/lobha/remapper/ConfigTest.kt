@@ -31,7 +31,9 @@ class ConfigTest {
         assertEquals(PaymentGuard.PRESET_PACKAGES.toSet(), s.paymentGuardApps)
         assertFalse(config.pausedForPayment)
         assertEquals(2, s.hapticStrength)
-        assertEquals(250, config.keyIdentity.scanCode)
+        // JVM stub reports no Nothing brand, so the device default is 0
+        // here; on a Nothing phone defaultScanCodeForDevice() is 250.
+        assertEquals(Config.defaultScanCodeForDevice(), config.keyIdentity.scanCode)
 
         assertEquals(ActionType.NONE, config.actionFor(Trigger.KEY_SINGLE).type)
         assertEquals(ActionType.TORCH, config.actionFor(Trigger.KEY_DOUBLE).type)

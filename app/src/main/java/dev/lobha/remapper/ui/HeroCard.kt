@@ -374,7 +374,13 @@ internal fun HeroCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.width(7.dp))
-                    DotDigits(scanCode, MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (scanCode > 0) {
+                        DotDigits(scanCode, MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        // No identity yet (non-Nothing device before Learn):
+                        // blank glyphs at the same pitch instead of a fake code.
+                        DotText("---", MaterialTheme.colorScheme.onSurfaceVariant, pitchDp = 3.4f)
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Text(

@@ -18,6 +18,37 @@ class KeyIdentityTest {
         assertEquals(0, identity.deviceId)
         assertFalse(identity.isLearning)
         assertNull(identity.learningRemainingMs())
+        // Nothing-family default applies, but nothing was ever captured.
+        assertFalse(identity.isLearned)
+    }
+
+    @Test
+    fun nonNothingDefaultIsUnlearnedZero() {
+        val foreign = KeyIdentity(store, 0) { now }
+
+        assertEquals(0, foreign.scanCode)
+        assertFalse(foreign.isLearned)
+    }
+
+    @Test
+    fun learnedKeyFlipsIsLearned() {
+        val foreign = KeyIdentity(store, 0) { now }
+
+        foreign.onLearned(scanCode = 253, deviceId = 4)
+
+        assertTrue(foreign.isLearned)
+        assertEquals(253, foreign.scanCode)
+    }
+
+    @Test
+    fun legacyStoredScanCodeCountsAsLearned() {
+        // Pre-identity installs stored scan_code directly; presence of
+        // the stored value is the learned signal, whatever the default.
+        store.put("scan_code", 250)
+        val foreign = KeyIdentity(store, 0) { now }
+
+        assertTrue(foreign.isLearned)
+        assertEquals(250, foreign.scanCode)
     }
 
     @Test

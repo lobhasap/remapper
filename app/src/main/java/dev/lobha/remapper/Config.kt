@@ -2,6 +2,7 @@ package dev.lobha.remapper
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import dev.lobha.remapper.service.BatteryPolicy
 import dev.lobha.remapper.service.PaymentGuard
 import org.json.JSONObject
@@ -405,7 +406,7 @@ class Config internal constructor(
      * learning window) — owned by [KeyIdentity] over the same store;
      * Config no longer mirrors it in its own vars.
      */
-    internal val keyIdentity: KeyIdentity = KeyIdentity(store, clock)
+    internal val keyIdentity: KeyIdentity = KeyIdentity(store, defaultScanCodeForDevice(), clock)
 
     var longPressMs: Int
         get() = store.getInt(Keys.LONG_PRESS_MS, DEFAULT_LONG_PRESS_MS)
@@ -572,6 +573,22 @@ class Config internal constructor(
 
         /** Nothing Phone (3) / (3a) Essential Key: KeyEvent.KEYCODE_UNKNOWN + scanCode 250. */
         const val DEFAULT_SCAN_CODE = 250
+
+        /**
+         * Pre-Learn default identity for this device: the Nothing-family
+         * scan code on Nothing phones, 0 (no identity — matcher never
+         * matches) everywhere else until Learn captures a key. Shared
+         * brand check with the glyph segment fallback's intent: plain
+         * Build fields, safe on any device (null-safe via equals).
+         */
+        fun defaultScanCodeForDevice(): Int =
+            if (Build.MANUFACTURER.equals("Nothing", ignoreCase = true) ||
+                Build.BRAND.equals("Nothing", ignoreCase = true)
+            ) {
+                DEFAULT_SCAN_CODE
+            } else {
+                0
+            }
 
         /** Press-timing defaults (not Settings fields; owned here with the other schema defaults). */
         const val DEFAULT_LONG_PRESS_MS = 450

@@ -15,15 +15,30 @@ package dev.lobha.remapper
  *
  * Same store keys as the old Config vars, so persisted values carry
  * over unchanged.
+ *
+ * Learned vs default: [defaultScanCode] is the family default the
+ * production wiring derives from the device brand (250 on Nothing
+ * phones, 0 elsewhere). [isLearned] reports whether a key was ever
+ * actually captured (a stored scan code exists — legacy installs that
+ * learned under the old vars count, since the key is the same). On a
+ * non-Nothing device before Learn, scanCode reads 0 and the press
+ * matcher treats it as no identity (never matches), instead of
+ * asserting scan 250 on every brand.
  */
 internal class KeyIdentity(
     private val store: KeyValueStore,
+    private val defaultScanCode: Int = Config.DEFAULT_SCAN_CODE,
     private val clock: () -> Long,
 ) {
 
-    /** Learned scan code (default matches the Phone (3) Essential Key). */
+    /** Learned scan code, or the device-family default before any Learn. */
     val scanCode: Int
-        get() = store.getInt(KEY_SCAN_CODE, Config.DEFAULT_SCAN_CODE)
+        get() = store.getInt(KEY_SCAN_CODE, UNSET_SCAN_CODE)
+            .takeIf { it != UNSET_SCAN_CODE } ?: defaultScanCode
+
+    /** True once a key has actually been captured (stored scan code present). */
+    val isLearned: Boolean
+        get() = store.getInt(KEY_SCAN_CODE, UNSET_SCAN_CODE) != UNSET_SCAN_CODE
 
     /** Learned device id, 0 when none was captured. */
     val deviceId: Int
@@ -65,5 +80,8 @@ internal class KeyIdentity(
         const val KEY_LEARNING = "learning"
         const val KEY_LEARNING_AT = "learning_at"
         const val LEARNING_WINDOW_MS = 20_000L
+
+        /** Sentinel for "nothing stored yet" — never a real scan code. */
+        const val UNSET_SCAN_CODE = Int.MIN_VALUE
     }
 }

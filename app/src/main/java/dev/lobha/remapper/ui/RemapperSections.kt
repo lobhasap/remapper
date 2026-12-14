@@ -90,9 +90,13 @@ internal fun EssentialKeySection(
     SectionCard(
         index = "01",
         title = "Essential Key",
-        meta = "SCAN ${scanCode}",
-        subtitle = "scanCode ${scanCode} · " +
-            if (settings.consumeKey) "app owns the press" else "Nothing OS also sees it",
+        meta = if (scanCode > 0) "SCAN ${scanCode}" else "NOT LEARNED",
+        subtitle = if (scanCode > 0) {
+            "scanCode ${scanCode} · " +
+                if (settings.consumeKey) "app owns the press" else "Nothing OS also sees it"
+        } else {
+            "No key learned yet — use Learn this key in Key test"
+        },
     ) {
         ServiceRow(
             title = "Accessibility service",
