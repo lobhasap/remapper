@@ -249,6 +249,8 @@ internal fun SettingSlider(
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
     onChangeFinished: (() -> Unit)? = null,
+    /** Numeric percent readout rendered as dot digits; null shows [valueText] plain. */
+    readoutValue: Int? = null,
 ) {
     Column(Modifier.padding(top = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -260,11 +262,10 @@ internal fun SettingSlider(
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                     .padding(horizontal = 9.dp, vertical = 3.dp),
             ) {
-                val numeric = valueText.filter { it.isDigit() }.toIntOrNull()
-                if (numeric != null) {
+                if (readoutValue != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         DotDigits(
-                            numeric,
+                            readoutValue,
                             MaterialTheme.colorScheme.primary,
                             label = valueText,
                         )

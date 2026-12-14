@@ -121,18 +121,6 @@ internal fun DotText(
 
 @Composable
 internal fun DotDigits(value: Int, color: Color, label: String = "Scan code $value") {
-    val patterns = mapOf(
-        '0' to listOf("111", "101", "101", "101", "111"),
-        '1' to listOf("010", "110", "010", "010", "111"),
-        '2' to listOf("111", "001", "111", "100", "111"),
-        '3' to listOf("111", "001", "111", "001", "111"),
-        '4' to listOf("101", "101", "111", "001", "001"),
-        '5' to listOf("111", "100", "111", "001", "111"),
-        '6' to listOf("111", "100", "111", "101", "111"),
-        '7' to listOf("111", "001", "001", "010", "010"),
-        '8' to listOf("111", "101", "111", "101", "111"),
-        '9' to listOf("111", "101", "111", "001", "111"),
-    )
     val digits = value.toString()
     val pitch = 3.4.dp
     Canvas(
@@ -143,7 +131,9 @@ internal fun DotDigits(value: Int, color: Color, label: String = "Scan code $val
         val step = pitch.toPx()
         val r = 1.15.dp.toPx()
         digits.forEachIndexed { digitIndex, ch ->
-            val pattern = patterns[ch] ?: patterns.getValue('0')
+            // Shared glyph table (dotGlyphFor): digit glyphs are 3-wide,
+            // matching the width formula above; unknown chars render blank.
+            val pattern = dotGlyphFor(ch)
             pattern.forEachIndexed { row, bits ->
                 bits.forEachIndexed { col, bit ->
                     if (bit == '1') {
