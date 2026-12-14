@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -158,6 +159,18 @@ internal fun SectionCard(
     }
 }
 
+/**
+ * Whether the large-scaling squeeze protection (weighted, ellipsizing
+ * value/action elements) should engage. It must NOT engage at stock
+ * scaling: weighted fill=false elements shift the value pill and card
+ * action text even when space is plentiful (verified pixel-diff vs the
+ * pre-protection layout). Stock Phone (3) is density 3.0 / font 0.85;
+ * the Samsung large-zoom regime this guards against is ~4.0 / 1.3.
+ * Pure so the thresholds are unit-tested.
+ */
+internal fun scalingProtectionActive(density: Float, fontScale: Float): Boolean =
+    density > 3.4f || fontScale > 1.2f
+
 @Composable
 internal fun Divider() {
     HorizontalDivider(
@@ -174,6 +187,8 @@ internal fun ServiceRow(
     valueColor: Color,
     onClick: () -> Unit,
 ) {
+    val density = LocalDensity.current
+    val protectScaling = scalingProtectionActive(density.density, density.fontScale)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -189,8 +204,7 @@ internal fun ServiceRow(
         }
         Spacer(Modifier.width(12.dp))
         Box(
-            Modifier
-                .weight(1f, fill = false)
+            (if (protectScaling) Modifier.weight(1f, fill = false) else Modifier)
                 .clip(RoundedCornerShape(100))
                 .background(valueColor.copy(alpha = 0.10f))
                 .border(1.dp, valueColor.copy(alpha = 0.28f), RoundedCornerShape(100))
@@ -475,13 +489,20 @@ internal fun TriggerCard(
                 )
             }
             Spacer(Modifier.width(8.dp))
-            // Weighted (fill=false): on narrow/high-font-scale displays the
+            // Weighted (fill=false) ONLY under large scaling: there the
             // action label shares the row instead of starving the trigger
             // label column to one character per line (seen on Samsung with
-            // large display scaling). Ellipsizes when space runs out.
+            // large display scaling), ellipsizing when space runs out. At
+            // stock scaling the unweighted intrinsic layout is preserved
+            // exactly (weighting shifts the text even with room to spare).
+            val density = LocalDensity.current
             Text(
                 action.display,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = if (scalingProtectionActive(density.density, density.fontScale)) {
+                    Modifier.weight(1f, fill = false)
+                } else {
+                    Modifier
+                },
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,

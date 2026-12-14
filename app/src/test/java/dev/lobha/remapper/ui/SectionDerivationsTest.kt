@@ -71,6 +71,20 @@ class SectionDerivationsTest {
     }
 
     @Test
+    fun scalingProtectionStaysOffAtStockScaling() {
+        // Phone (3) stock: density 480/160 = 3.0, font 0.85. The weighted
+        // squeeze protection must not engage there (it shifts the pill and
+        // card action text even with room to spare).
+        assertFalse(scalingProtectionActive(density = 3.0f, fontScale = 0.85f))
+        assertFalse(scalingProtectionActive(density = 3.0f, fontScale = 1.0f))
+        assertFalse(scalingProtectionActive(density = 3.4f, fontScale = 1.2f))
+        // Samsung large-zoom regime the protection exists for.
+        assertTrue(scalingProtectionActive(density = 4.0f, fontScale = 1.3f))
+        assertTrue(scalingProtectionActive(density = 3.0f, fontScale = 1.3f))
+        assertTrue(scalingProtectionActive(density = 4.0f, fontScale = 0.85f))
+    }
+
+    @Test
     fun rearScheduleSubtitleReflectsWindow() {
         assertEquals(
             "Only flashes 09:30 – 17:45",
