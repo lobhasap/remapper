@@ -1,6 +1,6 @@
-# Remapper
+# Remapper — Essential Key & Moto Gestures for Nothing Phone (3)
 
-A small, no-root Android app for the **Nothing Phone (3)** that takes over the **Essential Key** and adds **Moto-style motion gestures** (chop-chop, twist, flip face-down) on top. Both feed one mapping table: any trigger can run any action.
+A small, no-root Android app for the **Nothing Phone (3)** that takes over the **Essential Key** and adds **Moto-style motion gestures** (chop-chop, twist, flip face-down) on top. Both feed one mapping table: any trigger can run any action. In short: an **Essential Key remapper** with **Moto gestures** and rear Glyph flashes — and key Learn works on Samsung, Pixel, OnePlus, Xiaomi and other Android phones too.
 
 ```
 Essential Key (scanCode 250) ─┐
@@ -8,7 +8,7 @@ Essential Key (scanCode 250) ─┐
 Chop / twist / flip ──────────┘
 ```
 
-<!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
+<!-- Badges are static; bump the version badge on each release. -->
 [![Release v2.9](https://img.shields.io/badge/release-v2.9-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
@@ -42,6 +42,7 @@ Built with Kotlin and Jetpack Compose. About 2.5 MB installed, no internet permi
 - [Permissions & privacy](#permissions--privacy)
 - [Project layout](#project-layout)
 - [Support](#support)
+- [Contributing](#contributing)
 - [Development](#development)
 - [Existing alternatives](#existing-alternatives)
 - [Notes and limits](#notes-and-limits)
@@ -697,6 +698,15 @@ Remapper is free and stays free — the app's final card (**11 SUPPORT REMAPPER*
 > Hi, I'm an indie developer, and Remapper is a side project built in my free hours — no ads, no tracking, no account. If it makes your Nothing Phone a little better, a small tip helps me keep improving it. Even ₹1 genuinely helps. Thank you for using it.
 
 - **Tip via Razorpay (UPI, cards, netbanking):** [razorpay.me/@lobhasamitpaithankar](https://razorpay.me/@lobhasamitpaithankar) — pay what you like (₹30 is a good starting point), one-time, no account or subscription needed.
+
+## Contributing
+
+Remapper is built in the open, and help is genuinely welcome — code, device testing, docs and ideas all count:
+
+- **Test on your phone (most needed):** hands-on reports from other Nothing models (Phone (3a)/(4a) Glyph panels) and from Samsung, OnePlus, Pixel and Xiaomi devices are the biggest help right now. Open an issue with your model, Android version and what you tried; the `device testing` label exists for this.
+- **Code & docs:** see [CONTRIBUTING.md](CONTRIBUTING.md) for build/test setup and conventions.
+- **Questions & ideas:** use [Discussions](https://github.com/lobhasap/remapper/discussions) — setup help, feature ideas and "does it work on my phone?" all belong there.
+- **Star the repo** if Remapper helps you — stars are how new users discover it.
 
 ## Development
 
