@@ -141,14 +141,7 @@ internal fun EssentialKeySection(
         }
 
         Spacer(Modifier.height(8.dp))
-        Trigger.keyTriggers().forEach { trigger ->
-            TriggerCard(
-                trigger = trigger,
-                action = actions[trigger] ?: ActionSpec(),
-                onClick = { onTriggerClick(trigger) },
-            )
-            Spacer(Modifier.height(8.dp))
-        }
+        TriggerCardList(Trigger.keyTriggers(), actions, onTriggerClick)
     }
 }
 
@@ -184,12 +177,7 @@ internal fun MotionGesturesSection(
     ) {
         SwitchRow(
             title = "Gesture listener",
-            subtitle = when (gestureStatus) {
-                GestureStatus.PAUSED -> "Paused to save battery"
-                GestureStatus.LISTENING -> "Listening for chop, twist and flip"
-                GestureStatus.STARTING -> "Starting..."
-                GestureStatus.OFF -> "Off"
-            },
+            subtitle = gestureStatusSubtitle(gestureStatus),
             checked = settings.gesturesEnabled,
         ) { checked ->
             val granted = ContextCompat.checkSelfPermission(
@@ -207,7 +195,7 @@ internal fun MotionGesturesSection(
         SettingSlider(
             label = "Chop sensitivity",
             value = settings.chopSensitivity,
-            valueText = "${(settings.chopSensitivity * 100).toInt()}%",
+            valueText = sensitivityPercentText(settings.chopSensitivity),
             range = Config.SENSITIVITY_MIN..Config.SENSITIVITY_MAX,
             onChange = setChopSensitivity,
             onChangeFinished = onSliderFinished,
@@ -215,7 +203,7 @@ internal fun MotionGesturesSection(
         SettingSlider(
             label = "Twist sensitivity",
             value = settings.twistSensitivity,
-            valueText = "${(settings.twistSensitivity * 100).toInt()}%",
+            valueText = sensitivityPercentText(settings.twistSensitivity),
             range = Config.SENSITIVITY_MIN..Config.SENSITIVITY_MAX,
             onChange = setTwistSensitivity,
             onChangeFinished = onSliderFinished,
@@ -227,14 +215,7 @@ internal fun MotionGesturesSection(
         )
 
         Spacer(Modifier.height(8.dp))
-        Trigger.motionTriggers().forEach { trigger ->
-            TriggerCard(
-                trigger = trigger,
-                action = actions[trigger] ?: ActionSpec(),
-                onClick = { onTriggerClick(trigger) },
-            )
-            Spacer(Modifier.height(8.dp))
-        }
+        TriggerCardList(Trigger.motionTriggers(), actions, onTriggerClick)
 
         Spacer(Modifier.height(4.dp))
         Button(
@@ -249,6 +230,61 @@ internal fun MotionGesturesSection(
 
 private fun formatMinutes(totalMinutes: Int): String =
     "%02d:%02d".format(totalMinutes / 60, totalMinutes % 60)
+
+/** Subtitle for the gesture-listener switch, by live gesture status. */
+internal fun gestureStatusSubtitle(status: GestureStatus): String = when (status) {
+    GestureStatus.PAUSED -> "Paused to save battery"
+    GestureStatus.LISTENING -> "Listening for chop, twist and flip"
+    GestureStatus.STARTING -> "Starting..."
+    GestureStatus.OFF -> "Off"
+}
+
+/** Sensitivity slider value text (range 0.5..2.0 renders "50%".."200%"). */
+internal fun sensitivityPercentText(value: Float): String = "${(value * 100).toInt()}%"
+
+/** Display label for a watched package: its installed label, else the package name itself. */
+internal fun appLabelOrFallback(apps: List<AppEntry>, pkg: String): String =
+    apps.firstOrNull { it.pkg == pkg }?.label ?: pkg
+
+/** Rear-schedule switch subtitle derived from the snapshot window. */
+internal fun rearScheduleSubtitle(enabled: Boolean, startMinutes: Int, endMinutes: Int): String =
+    if (enabled) {
+        "Only flashes ${formatMinutes(startMinutes)} – ${formatMinutes(endMinutes)}"
+    } else {
+        "Flash rear animations only during a daily window"
+    }
+
+/**
+ * The time-of-day choice dialog shared by the rear-schedule start and
+ * end rows (was two near-identical AlertDialog blocks).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeChoiceDialog(
+    title: String,
+    initialMinutes: Int,
+    onDismiss: () -> Unit,
+    onSet: (Int) -> Unit,
+) {
+    val pickerState = rememberTimePickerState(
+        initialHour = initialMinutes / 60,
+        initialMinute = initialMinutes % 60,
+        is24Hour = true,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { TimePicker(state = pickerState) },
+        confirmButton = {
+            TextButton(
+                onClick = { onSet(pickerState.hour * 60 + pickerState.minute) },
+            ) { Text("Set") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -275,11 +311,11 @@ internal fun FeelSection(
         Divider()
         SwitchRow(
             title = "Rear schedule",
-            subtitle = if (settings.rearScheduleEnabled) {
-                "Only flashes ${formatMinutes(settings.rearStartMinutes)} – ${formatMinutes(settings.rearEndMinutes)}"
-            } else {
-                "Flash rear animations only during a daily window"
-            },
+            subtitle = rearScheduleSubtitle(
+                settings.rearScheduleEnabled,
+                settings.rearStartMinutes,
+                settings.rearEndMinutes,
+            ),
             checked = settings.rearScheduleEnabled,
         ) { setRearScheduleEnabled(it) }
         Divider()
@@ -378,50 +414,20 @@ internal fun FeelSection(
         )
 
         if (showStartPicker) {
-            val pickerState = rememberTimePickerState(
-                initialHour = settings.rearStartMinutes / 60,
-                initialMinute = settings.rearStartMinutes % 60,
-                is24Hour = true,
-            )
-            AlertDialog(
-                onDismissRequest = { showStartPicker = false },
-                title = { Text("Rear flashes start") },
-                text = { TimePicker(state = pickerState) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            setRearStartMinutes(pickerState.hour * 60 + pickerState.minute)
-                            showStartPicker = false
-                        },
-                    ) { Text("Set") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showStartPicker = false }) { Text("Cancel") }
-                },
+            TimeChoiceDialog(
+                title = "Rear flashes start",
+                initialMinutes = settings.rearStartMinutes,
+                onDismiss = { showStartPicker = false },
+                onSet = { setRearStartMinutes(it); showStartPicker = false },
             )
         }
 
         if (showEndPicker) {
-            val pickerState = rememberTimePickerState(
-                initialHour = settings.rearEndMinutes / 60,
-                initialMinute = settings.rearEndMinutes % 60,
-                is24Hour = true,
-            )
-            AlertDialog(
-                onDismissRequest = { showEndPicker = false },
-                title = { Text("Rear flashes end") },
-                text = { TimePicker(state = pickerState) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            setRearEndMinutes(pickerState.hour * 60 + pickerState.minute)
-                            showEndPicker = false
-                        },
-                    ) { Text("Set") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showEndPicker = false }) { Text("Cancel") }
-                },
+            TimeChoiceDialog(
+                title = "Rear flashes end",
+                initialMinutes = settings.rearEndMinutes,
+                onDismiss = { showEndPicker = false },
+                onSet = { setRearEndMinutes(it); showEndPicker = false },
             )
         }
     }
@@ -587,7 +593,7 @@ internal fun PaymentsSection(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                apps.firstOrNull { it.pkg == pkg }?.label ?: pkg,
+                                appLabelOrFallback(apps, pkg),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                             )

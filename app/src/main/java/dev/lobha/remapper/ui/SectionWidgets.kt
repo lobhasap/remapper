@@ -497,6 +497,27 @@ internal fun TriggerCard(
     }
 }
 
+/**
+ * The trigger→action card list shared by the Essential Key and motion
+ * gesture sections (was hand-wired identically in both): one card per
+ * trigger with its mapped action, 8dp apart.
+ */
+@Composable
+internal fun TriggerCardList(
+    triggers: List<Trigger>,
+    actions: Map<Trigger, ActionSpec>,
+    onTriggerClick: (Trigger) -> Unit,
+) {
+    triggers.forEach { trigger ->
+        TriggerCard(
+            trigger = trigger,
+            action = actions[trigger] ?: ActionSpec(),
+            onClick = { onTriggerClick(trigger) },
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
 @Composable
 internal fun PackageRow(label: String, packageName: String, state: PackageState) {
     Row(

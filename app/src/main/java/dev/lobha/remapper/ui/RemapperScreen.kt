@@ -83,6 +83,13 @@ fun RemapperScreen() {
     // Trigger→action mapping picker flow; commits route to the state holder.
     val triggerFlow = remember { PickerFlow<Trigger>() }
     triggerFlow.onCommit = { trigger, spec -> state.setAction(trigger, spec) }
+    // The one trigger→action picker opener, shared by the Essential Key
+    // and motion-gesture sections (was duplicated verbatim at both).
+    val openTriggerPicker: (Trigger) -> Unit = { trigger ->
+        triggerFlow.openAction(
+            trigger, trigger.label, trigger.hint, actions[trigger] ?: ActionSpec(),
+        )
+    }
     var practiceOpen by remember { mutableStateOf(false) }
     val mainScrollState = rememberScrollState()
 
@@ -129,11 +136,7 @@ fun RemapperScreen() {
                 scanCode = scanCode,
                 canWriteSettings = capabilities.canWriteSettings,
                 actions = actions,
-                onTriggerClick = { trigger ->
-                    triggerFlow.openAction(
-                        trigger, trigger.label, trigger.hint, actions[trigger] ?: ActionSpec(),
-                    )
-                },
+                onTriggerClick = openTriggerPicker,
             )
             MotionGesturesSection(
                 gestureStatus = gestureStatus,
@@ -142,11 +145,7 @@ fun RemapperScreen() {
                 setChopSensitivity = state::setChopSensitivity,
                 setTwistSensitivity = state::setTwistSensitivity,
                 actions = actions,
-                onTriggerClick = { trigger ->
-                    triggerFlow.openAction(
-                        trigger, trigger.label, trigger.hint, actions[trigger] ?: ActionSpec(),
-                    )
-                },
+                onTriggerClick = openTriggerPicker,
                 onPracticeClick = { practiceOpen = true },
                 onSliderFinished = state::persistSliders,
             )
