@@ -20,6 +20,7 @@ class GestureRecognizer {
     private var lastLinearMagnitude = 0f
     private var lastHighRotationAt = 0L
     private var lastGestureAt: Long? = null
+    private var proximityNear = false
 
     var chopSensitivity: Float
         get() = chop.sensitivity
@@ -33,10 +34,27 @@ class GestureRecognizer {
             twist.sensitivity = value.coerceIn(Config.SENSITIVITY_MIN, Config.SENSITIVITY_MAX)
         }
 
+    /**
+     * Proximity coverage (pocket, case, face against a surface): while
+     * near, chop detection is suppressed and any half-counted chop is
+     * discarded — walking/rummaging peaks in a pocket must never read as
+     * a deliberate chop. Twist/flip are unaffected (their own patterns
+     * already exclude pocket motion). Magnitude still feeds the twist
+     * linear gate while near.
+     */
+    fun setProximityNear(near: Boolean) {
+        proximityNear = near
+        if (near) chop.reset()
+    }
+
     fun onLinearAcceleration(values: FloatArray, now: Long): Trigger? {
         flip.onLinear(values, now)
         val fired = chop.onLinear(values, now, recentlyRotating(now))
         lastLinearMagnitude = chop.lastMagnitude
+        if (proximityNear) {
+            chop.reset()
+            return null
+        }
         return if (fired) emit(Trigger.GESTURE_CHOP, now) else null
     }
 
@@ -45,6 +63,10 @@ class GestureRecognizer {
         if (!hasLinearSensor) {
             val fired = chop.onRawAccel(values, now, recentlyRotating(now))
             lastLinearMagnitude = chop.lastMagnitude
+            if (proximityNear) {
+                chop.reset()
+                return null
+            }
             if (fired) return emit(Trigger.GESTURE_CHOP, now)
         }
         return null

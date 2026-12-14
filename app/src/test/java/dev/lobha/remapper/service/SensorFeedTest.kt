@@ -10,12 +10,21 @@ import org.junit.Test
 
 class SensorFeedTest {
 
-    private class FakeRegistrar(var linearPresent: Boolean = true) : SensorRegistrar {
+    private class FakeRegistrar(
+        var linearPresent: Boolean = true,
+        var proximityPresent: Boolean = true,
+        var proximityMaxRangeValue: Float = 5f,
+    ) : SensorRegistrar {
         val registrations = mutableListOf<SensorRegistration>()
         var unregisterCalls = 0
 
-        override fun hasSensor(sensorType: Int): Boolean =
-            sensorType != Sensor.TYPE_LINEAR_ACCELERATION || linearPresent
+        override fun hasSensor(sensorType: Int): Boolean = when (sensorType) {
+            Sensor.TYPE_LINEAR_ACCELERATION -> linearPresent
+            Sensor.TYPE_PROXIMITY -> proximityPresent
+            else -> true
+        }
+
+        override fun proximityMaxRange(): Float = proximityMaxRangeValue
 
         override fun register(
             listener: SensorEventListener,
@@ -36,7 +45,12 @@ class SensorFeedTest {
 
     private class RecordingSink : SensorFeed.Sink {
         val events = mutableListOf<String>()
+        val proximity = mutableListOf<Boolean>()
         var lastHasLinear: Boolean? = null
+
+        override fun onProximity(near: Boolean) {
+            proximity += near
+        }
 
         override fun onLinearAcceleration(values: FloatArray, nowMs: Long) {
             events += "lin@$nowMs"
@@ -59,6 +73,7 @@ class SensorFeedTest {
         val regs = sensorRegistrations(
             SensorNeeds(chop = false, twist = false, flip = true),
             hasLinearSensor = true,
+            hasProximitySensor = true,
         )
         assertEquals(
             listOf(
@@ -74,7 +89,21 @@ class SensorFeedTest {
 
     @Test
     fun allNeededRegistersThreeSensorsAtGameRate() {
-        val regs = sensorRegistrations(SensorNeeds.ALL, hasLinearSensor = true)
+        val regs = sensorRegistrations(SensorNeeds.ALL, hasLinearSensor = true, hasProximitySensor = true)
+        assertEquals(
+            listOf(
+                SensorRegistration(Sensor.TYPE_LINEAR_ACCELERATION, SensorManager.SENSOR_DELAY_GAME, 0),
+                SensorRegistration(Sensor.TYPE_ACCELEROMETER, SensorManager.SENSOR_DELAY_GAME, 0),
+                SensorRegistration(Sensor.TYPE_GYROSCOPE, SensorManager.SENSOR_DELAY_GAME, 0),
+                SensorRegistration(Sensor.TYPE_PROXIMITY, SensorManager.SENSOR_DELAY_NORMAL, 0),
+            ),
+            regs,
+        )
+    }
+
+    @Test
+    fun chopWithoutProximitySensorOmitsProximityRegistration() {
+        val regs = sensorRegistrations(SensorNeeds.ALL, hasLinearSensor = true, hasProximitySensor = false)
         assertEquals(
             listOf(
                 SensorRegistration(Sensor.TYPE_LINEAR_ACCELERATION, SensorManager.SENSOR_DELAY_GAME, 0),
@@ -90,9 +119,13 @@ class SensorFeedTest {
         val regs = sensorRegistrations(
             SensorNeeds(chop = true, twist = false, flip = false),
             hasLinearSensor = false,
+            hasProximitySensor = true,
         )
         assertEquals(
-            listOf(SensorRegistration(Sensor.TYPE_ACCELEROMETER, SensorManager.SENSOR_DELAY_GAME, 0)),
+            listOf(
+                SensorRegistration(Sensor.TYPE_ACCELEROMETER, SensorManager.SENSOR_DELAY_GAME, 0),
+                SensorRegistration(Sensor.TYPE_PROXIMITY, SensorManager.SENSOR_DELAY_NORMAL, 0),
+            ),
             regs,
         )
     }
@@ -102,6 +135,7 @@ class SensorFeedTest {
         val regs = sensorRegistrations(
             SensorNeeds(chop = false, twist = true, flip = false),
             hasLinearSensor = true,
+            hasProximitySensor = true,
         )
         assertEquals(
             listOf(SensorRegistration(Sensor.TYPE_GYROSCOPE, SensorManager.SENSOR_DELAY_GAME, 0)),
@@ -111,7 +145,9 @@ class SensorFeedTest {
 
     @Test
     fun noneRegistersNothing() {
-        assertTrue(sensorRegistrations(SensorNeeds.NONE, hasLinearSensor = true).isEmpty())
+        assertTrue(
+            sensorRegistrations(SensorNeeds.NONE, hasLinearSensor = true, hasProximitySensor = true).isEmpty(),
+        )
     }
 
     // ------------------------------------------------------------- feed
@@ -201,5 +237,28 @@ class SensorFeedTest {
         feed.dispatch(Sensor.TYPE_GYROSCOPE, floatArrayOf(0f, 1f, 0f), 100)
         assertTrue(sink.events.isEmpty())
         assertFalse(registrar.registrations.isNotEmpty())
+    }
+
+    @Test
+    fun proximityDispatchForwardsNearAndFar() {
+        val feed = SensorFeed(FakeRegistrar(proximityMaxRangeValue = 5f))
+        val sink = RecordingSink()
+        feed.claimPrimary(sink, SensorNeeds.ALL)
+
+        feed.dispatch(Sensor.TYPE_PROXIMITY, floatArrayOf(0f), 100)
+        feed.dispatch(Sensor.TYPE_PROXIMITY, floatArrayOf(5f), 200)
+
+        assertEquals(listOf(true, false), sink.proximity)
+    }
+
+    @Test
+    fun proximityDispatchIgnoredWithoutMaxRange() {
+        val feed = SensorFeed(FakeRegistrar(proximityMaxRangeValue = 0f))
+        val sink = RecordingSink()
+        feed.claimPrimary(sink, SensorNeeds.ALL)
+
+        feed.dispatch(Sensor.TYPE_PROXIMITY, floatArrayOf(0f), 100)
+
+        assertTrue(sink.proximity.isEmpty())
     }
 }

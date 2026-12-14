@@ -105,6 +105,10 @@ internal class GesturePracticeSession(
 
     fun count(trigger: Trigger): Int = mutableCounts[trigger] ?: 0
 
+    fun setProximityNear(near: Boolean) {
+        recognizer.setProximityNear(near)
+    }
+
     fun onLinearAcceleration(values: FloatArray, now: Long): Trigger? {
         val mag = magnitudeOf(values)
         attemptMaxLinear = maxOf(attemptMaxLinear, mag)
@@ -214,6 +218,10 @@ internal fun GesturePracticeScreen(
             }
         }
         val sink = object : SensorFeed.Sink {
+            override fun onProximity(near: Boolean) {
+                session.setProximityNear(near)
+            }
+
             override fun onLinearAcceleration(values: FloatArray, nowMs: Long) {
                 if (nowMs - lastMeterAt.longValue >= 50) {
                     lastMeterAt.longValue = nowMs

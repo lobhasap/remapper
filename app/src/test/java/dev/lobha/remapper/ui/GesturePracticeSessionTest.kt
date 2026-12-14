@@ -27,6 +27,23 @@ class GesturePracticeSessionTest {
     }
 
     @Test
+    fun chopWhileProximityNearCountsNothing() {
+        val s = session()
+        s.setProximityNear(true)
+        s.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 1000)
+        s.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 1200)
+        assertEquals(0, s.count(Trigger.GESTURE_CHOP))
+
+        s.setProximityNear(false)
+        s.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 2000)
+        assertEquals(
+            Trigger.GESTURE_CHOP,
+            s.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 2200),
+        )
+        assertEquals(1, s.count(Trigger.GESTURE_CHOP))
+    }
+
+    @Test
     fun twistIsDetectedAndCounted() {
         val s = session()
         assertNull(s.onGyroscope(floatArrayOf(0f, 5f, 0f), 1000))

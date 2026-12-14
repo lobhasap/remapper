@@ -30,6 +30,39 @@ class GestureRecognizerTest {
     }
 
     @Test
+    fun chopSuppressedWhileProximityNear() {
+        val r = recognizer()
+        // Covered (pocket): walking peaks must never become a chop.
+        r.setProximityNear(true)
+        assertNull(r.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 1000))
+        assertNull(r.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 1200))
+
+        // Uncovered again: a fresh double chop fires.
+        r.setProximityNear(false)
+        assertNull(r.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 2000))
+        assertEquals(
+            Trigger.GESTURE_CHOP,
+            r.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 2200),
+        )
+    }
+
+    @Test
+    fun proximityNearDiscardsHalfCountedChop() {
+        val r = recognizer()
+        assertNull(r.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 1000))
+
+        r.setProximityNear(true)
+        r.setProximityNear(false)
+
+        // The pre-cover peak was discarded: one more peak is not a pair.
+        assertNull(r.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 1200))
+        assertEquals(
+            Trigger.GESTURE_CHOP,
+            r.onLinearAcceleration(floatArrayOf(20f, 0f, 0f), 1400),
+        )
+    }
+
+    @Test
     fun rawAccelerometerWorksWithoutALinearSensor() {
         val r = recognizer()
         // First sample seeds the gravity filter (constant gravity is not motion),

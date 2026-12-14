@@ -46,6 +46,10 @@ class GestureService : Service() {
         override fun onGyroscope(values: FloatArray, nowMs: Long) {
             recognizer.onGyroscope(values, nowMs)?.let { fire(it) }
         }
+
+        override fun onProximity(near: Boolean) {
+            recognizer.setProximityNear(near)
+        }
     }
 
     /** null until the first battery read, so onCreate always applies the state. */

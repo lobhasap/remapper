@@ -29,7 +29,11 @@ internal data class SensorRegistration(
  * for low latency. Chop falls back to the raw accelerometer when no
  * linear-acceleration sensor exists.
  */
-internal fun sensorRegistrations(needed: SensorNeeds, hasLinearSensor: Boolean): List<SensorRegistration> {
+internal fun sensorRegistrations(
+    needed: SensorNeeds,
+    hasLinearSensor: Boolean,
+    hasProximitySensor: Boolean,
+): List<SensorRegistration> {
     val out = mutableListOf<SensorRegistration>()
     val linear = needed.chop && hasLinearSensor
     if (linear) {
@@ -47,12 +51,21 @@ internal fun sensorRegistrations(needed: SensorNeeds, hasLinearSensor: Boolean):
     if (needed.twist) {
         out += SensorRegistration(Sensor.TYPE_GYROSCOPE, SensorManager.SENSOR_DELAY_GAME, 0)
     }
+    // Proximity rides along only for chop: near (covered/in a pocket) is
+    // the pocket signal that gates chop false positives; the sensor is
+    // change-only, so this costs almost nothing.
+    if (needed.chop && hasProximitySensor) {
+        out += SensorRegistration(Sensor.TYPE_PROXIMITY, SensorManager.SENSOR_DELAY_NORMAL, 0)
+    }
     return out
 }
 
 /** Registration seam: the production adapter wraps SensorManager; tests fake it. */
 internal interface SensorRegistrar {
     fun hasSensor(sensorType: Int): Boolean
+
+    /** Maximum range of the proximity sensor, or 0 when absent. */
+    fun proximityMaxRange(): Float
 
     /** Registers [listener] for [sensorType]; false when the sensor is absent. */
     fun register(listener: SensorEventListener, sensorType: Int, delayUs: Int, maxReportLatencyUs: Int): Boolean
@@ -65,6 +78,9 @@ internal class SensorManagerRegistrar(private val sensorManager: SensorManager) 
 
     override fun hasSensor(sensorType: Int): Boolean =
         sensorManager.getDefaultSensor(sensorType) != null
+
+    override fun proximityMaxRange(): Float =
+        sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.maximumRange ?: 0f
 
     override fun register(
         listener: SensorEventListener,
@@ -98,6 +114,9 @@ internal class SensorFeed(private val registrar: SensorRegistrar) : SensorEventL
         fun onLinearAcceleration(values: FloatArray, nowMs: Long)
         fun onAccelerometer(values: FloatArray, nowMs: Long, hasLinearSensor: Boolean)
         fun onGyroscope(values: FloatArray, nowMs: Long)
+
+        /** Proximity coverage changed (near = covered, e.g. in a pocket). */
+        fun onProximity(near: Boolean) {}
     }
 
     private var primarySink: Sink? = null
@@ -160,6 +179,10 @@ internal class SensorFeed(private val registrar: SensorRegistrar) : SensorEventL
             Sensor.TYPE_LINEAR_ACCELERATION -> sink.onLinearAcceleration(values, nowMs)
             Sensor.TYPE_ACCELEROMETER -> sink.onAccelerometer(values, nowMs, linearRegistered)
             Sensor.TYPE_GYROSCOPE -> sink.onGyroscope(values, nowMs)
+            Sensor.TYPE_PROXIMITY -> {
+                val maxRange = registrar.proximityMaxRange()
+                if (maxRange > 0f) sink.onProximity(values[0] < maxRange)
+            }
         }
     }
 
@@ -176,7 +199,8 @@ internal class SensorFeed(private val registrar: SensorRegistrar) : SensorEventL
         registrar.unregisterAll(this)
         linearRegistered = false
         val hasLinear = registrar.hasSensor(Sensor.TYPE_LINEAR_ACCELERATION)
-        for (registration in sensorRegistrations(needs, hasLinear)) {
+        val hasProximity = registrar.hasSensor(Sensor.TYPE_PROXIMITY)
+        for (registration in sensorRegistrations(needs, hasLinear, hasProximity)) {
             val ok = registrar.register(
                 this,
                 registration.sensorType,
