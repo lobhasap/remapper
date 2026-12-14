@@ -19,7 +19,7 @@ fun gestureStep(enabled: Boolean, running: Boolean): GestureStep = when {
 object GestureLifecycle {
 
     /** Starts or stops the listener so it matches [enabled] (default: the preference). */
-    fun apply(context: Context, enabled: Boolean = Config(context).gesturesEnabled) {
+    fun apply(context: Context, enabled: Boolean = Config(context).settings().gesturesEnabled) {
         when (gestureStep(enabled, AppRuntime.instance.gesturesRunning.value)) {
             GestureStep.START -> GestureService.start(context)
             GestureStep.STOP -> GestureService.stop(context)

@@ -81,12 +81,15 @@ internal class AccessibilityGuardian(
     private val log: (String) -> Unit = {},
 ) {
 
-    fun snapshot(config: Config): LifecycleSnapshot = LifecycleSnapshot(
-        serviceEnabled = listStore.containsOwn(),
-        pausedForPayment = config.pausedForPayment,
-        paymentGuard = config.paymentGuard,
-        keepAccessibility = config.keepAccessibility,
-    )
+    fun snapshot(config: Config): LifecycleSnapshot {
+        val settings = config.settings()
+        return LifecycleSnapshot(
+            serviceEnabled = listStore.containsOwn(),
+            pausedForPayment = config.pausedForPayment,
+            paymentGuard = settings.paymentGuard,
+            keepAccessibility = settings.keepAccessibility,
+        )
+    }
 
     /** Re-enables the service if the user opted in and the permission is granted; clears any in-flight pause. */
     fun restore(): Boolean {

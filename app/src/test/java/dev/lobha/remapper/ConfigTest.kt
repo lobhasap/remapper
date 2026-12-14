@@ -16,20 +16,21 @@ class ConfigTest {
 
     @Test
     fun defaultsMatchTheDocumentedBehaviour() {
-        assertTrue(config.consumeKey)
-        assertTrue(config.cameraShutterMode)
-        assertFalse(config.gesturesEnabled)
-        assertFalse(config.onlyWhenUnlocked)
-        assertFalse(config.ignoreGesturesWhenLocked)
-        assertFalse(config.ignoreCameraWhenLocked)
-        assertFalse(config.batteryGuard)
-        assertEquals(15, config.batteryGuardPercent)
-        assertTrue(config.batteryGuardSaver)
-        assertFalse(config.keepAccessibility)
-        assertFalse(config.paymentGuard)
-        assertEquals(PaymentGuard.PRESET_PACKAGES.toSet(), config.paymentGuardApps)
+        val s = config.settings()
+        assertTrue(s.consumeKey)
+        assertTrue(s.cameraShutter)
+        assertFalse(s.gesturesEnabled)
+        assertFalse(s.onlyWhenUnlocked)
+        assertFalse(s.ignoreGesturesWhenLocked)
+        assertFalse(s.ignoreCameraWhenLocked)
+        assertFalse(s.batteryGuard)
+        assertEquals(15, s.batteryGuardPercent)
+        assertTrue(s.batteryGuardSaver)
+        assertFalse(s.keepAccessibility)
+        assertFalse(s.paymentGuard)
+        assertEquals(PaymentGuard.PRESET_PACKAGES.toSet(), s.paymentGuardApps)
         assertFalse(config.pausedForPayment)
-        assertEquals(2, config.hapticStrength)
+        assertEquals(2, s.hapticStrength)
         assertEquals(250, config.scanCode)
 
         assertEquals(ActionType.NONE, config.actionFor(Trigger.KEY_SINGLE).type)
@@ -41,20 +42,20 @@ class ConfigTest {
 
     @Test
     fun hapticStrengthIsClamped() {
-        config.hapticStrength = 9
-        assertEquals(3, config.hapticStrength)
+        config.save(config.settings().copy(hapticStrength = 9))
+        assertEquals(3, config.settings().hapticStrength)
 
-        config.hapticStrength = -1
-        assertEquals(0, config.hapticStrength)
+        config.save(config.settings().copy(hapticStrength = -1))
+        assertEquals(0, config.settings().hapticStrength)
     }
 
     @Test
     fun batteryPercentIsClamped() {
-        config.batteryGuardPercent = 0
-        assertEquals(1, config.batteryGuardPercent)
+        config.save(config.settings().copy(batteryGuardPercent = 0))
+        assertEquals(1, config.settings().batteryGuardPercent)
 
-        config.batteryGuardPercent = 99
-        assertEquals(50, config.batteryGuardPercent)
+        config.save(config.settings().copy(batteryGuardPercent = 99))
+        assertEquals(50, config.settings().batteryGuardPercent)
     }
 
     @Test
@@ -123,8 +124,8 @@ class ConfigTest {
         config.save(snapshot)
 
         assertEquals(snapshot, config.settings())
-        assertFalse(config.consumeKey)
-        assertTrue(config.gesturesEnabled)
+        assertFalse(config.settings().consumeKey)
+        assertTrue(config.settings().gesturesEnabled)
     }
 
     @Test
@@ -165,26 +166,26 @@ class ConfigTest {
 
     @Test
     fun sensitivityAndHapticsClampOnWriteAndRead() {
-        config.chopSensitivity = 99f
-        assertEquals(Config.SENSITIVITY_MAX, config.chopSensitivity)
-        config.twistSensitivity = -1f
-        assertEquals(Config.SENSITIVITY_MIN, config.twistSensitivity)
+        config.save(config.settings().copy(chopSensitivity = 99f))
+        assertEquals(Config.SENSITIVITY_MAX, config.settings().chopSensitivity)
+        config.save(config.settings().copy(twistSensitivity = -1f))
+        assertEquals(Config.SENSITIVITY_MIN, config.settings().twistSensitivity)
 
         // Corrupted stored values clamp on read too.
         store.put("haptic_strength", 99)
-        assertEquals(Config.HAPTIC_MAX, config.hapticStrength)
+        assertEquals(Config.HAPTIC_MAX, config.settings().hapticStrength)
         store.put("chop_sensitivity", 42f)
-        assertEquals(Config.SENSITIVITY_MAX, config.chopSensitivity)
+        assertEquals(Config.SENSITIVITY_MAX, config.settings().chopSensitivity)
     }
 
     @Test
     fun paymentWatchAppsRoundTripAndCanBeEmptied() {
-        config.paymentGuardApps = setOf("com.example.bank")
-        assertEquals(setOf("com.example.bank"), Config(store) { now }.paymentGuardApps)
+        config.save(config.settings().copy(paymentGuardApps = setOf("com.example.bank")))
+        assertEquals(setOf("com.example.bank"), Config(store) { now }.settings().paymentGuardApps)
 
         // An explicitly stored empty set stays empty, not back to the presets.
-        config.paymentGuardApps = emptySet()
-        assertEquals(emptySet<String>(), Config(store) { now }.paymentGuardApps)
+        config.save(config.settings().copy(paymentGuardApps = emptySet()))
+        assertEquals(emptySet<String>(), Config(store) { now }.settings().paymentGuardApps)
     }
 
     @Test
@@ -236,7 +237,7 @@ class ConfigTest {
         c.save(Settings.defaults().copy(consumeKey = false, rearStartMinutes = 9999))
 
         assertEquals(1, batchStore.putAllCalls)
-        assertEquals(1439, c.rearStartMinutes)
-        assertFalse(c.consumeKey)
+        assertEquals(1439, c.settings().rearStartMinutes)
+        assertFalse(c.settings().consumeKey)
     }
 }

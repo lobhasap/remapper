@@ -61,8 +61,7 @@ class AccessibilityGuardianTest {
 
     private fun config(): Config {
         val c = Config(FakeKeyValueStore()) { 1000L }
-        c.paymentGuard = true
-        c.paymentGuardApps = setOf("com.bank")
+        c.save(c.settings().copy(paymentGuard = true, paymentGuardApps = setOf("com.bank")))
         return c
     }
 
@@ -137,7 +136,7 @@ class AccessibilityGuardianTest {
         val notifier = FakeNotifier()
         val watchdog = FakeWatchdog()
         val config = config()
-        config.keepAccessibility = true
+        config.save(config.settings().copy(keepAccessibility = true))
         config.pausedForPayment = true
         config.pausedForPaymentAt = 123L
         val guardian = guardian(list, notifier, FakeTile(), watchdog, config) { null }

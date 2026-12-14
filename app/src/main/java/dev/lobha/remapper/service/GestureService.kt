@@ -132,8 +132,9 @@ class GestureService : Service() {
     }
 
     private fun applySensorConfig() {
-        recognizer.chopSensitivity = config.chopSensitivity
-        recognizer.twistSensitivity = config.twistSensitivity
+        val settings = config.settings()
+        recognizer.chopSensitivity = settings.chopSensitivity
+        recognizer.twistSensitivity = settings.twistSensitivity
         recognizer.reset()
     }
 
