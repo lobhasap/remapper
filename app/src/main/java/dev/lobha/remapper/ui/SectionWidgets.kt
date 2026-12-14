@@ -187,6 +187,7 @@ internal fun ServiceRow(
         Spacer(Modifier.width(12.dp))
         Box(
             Modifier
+                .weight(1f, fill = false)
                 .clip(RoundedCornerShape(100))
                 .background(valueColor.copy(alpha = 0.10f))
                 .border(1.dp, valueColor.copy(alpha = 0.28f), RoundedCornerShape(100))
@@ -470,8 +471,13 @@ internal fun TriggerCard(
                 )
             }
             Spacer(Modifier.width(8.dp))
+            // Weighted (fill=false): on narrow/high-font-scale displays the
+            // action label shares the row instead of starving the trigger
+            // label column to one character per line (seen on Samsung with
+            // large display scaling). Ellipsizes when space runs out.
             Text(
                 action.display,
+                modifier = Modifier.weight(1f, fill = false),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
