@@ -9,7 +9,7 @@ Chop / twist / flip ──────────┘
 ```
 
 <!-- Badges are static because this repo is private (shields.io GitHub endpoints need a public repo). Bump the version badge on each release. -->
-[![Release v2.7](https://img.shields.io/badge/release-v2.7-blue)](https://github.com/lobhasap/remapper/releases/latest)
+[![Release v2.8](https://img.shields.io/badge/release-v2.8-blue)](https://github.com/lobhasap/remapper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-brightgreen)
 
@@ -19,7 +19,7 @@ Built with Kotlin and Jetpack Compose. About 2.5 MB installed, no internet permi
 
 **First time here?** Follow Screenshots → Quick start → Setup on the phone. Everything from Features onwards is reference.
 
-> **v2.7 — findings fixes, gesture tuning, toolchain majors.** Twist/flip/practice refinements, the full code-review backlog (watchdog reconcile, sequence ordering/guards, sensor power, caches), and Gradle 9.6 / AGP 9.5 / Kotlin 2.3 with generated baseline profiles. See [CHANGELOG.md](CHANGELOG.md).
+> **v2.8 — pocket lock, cross-device hardening, architecture deepening.** Chop no longer fires from a covered proximity sensor (pocket lock), Learn ignores more system keys and segment Glyph devices register correctly, and the codebase went through two deepening rounds: one press-session module, one pause owner, one firing runtime deciding each press from its down-time snapshot, one recognizer host, one picker-flow module, plus single owners for key identity/learning, sequence-engine composition, guard-signal reading, rear-flash entry, and payment foreground verdicts — behaviour preserved, 350 JVM tests. See [CHANGELOG.md](CHANGELOG.md).
 
 > **Support Remapper** — free forever, built by one indie developer in spare hours (no ads, no tracking, no account). If it helps you, a tip via [Razorpay](https://razorpay.me/@lobhasamitpaithankar) — even ₹1 — genuinely helps keep it growing. Thank you! Details in [Support](#support).
 
@@ -165,9 +165,9 @@ That's the whole install — no root, no computer needed for the basics. The ext
 
 ## Download & install
 
-Grab the latest APK (**v2.7**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
+Grab the latest APK (**v2.8**) from the [Releases page](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. It is a **signed release build**, so Android may ask you to allow installs from that source. The release page also lists the APK's SHA-256 checksum if you want to verify the download.
 
-> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9/v2.0/v2.1/v2.2/v2.3/v2.4/v2.5/v2.6 → v2.7 installs in place and keeps your settings.
+> **Upgrading from v1.2 or older?** Those builds were debug-signed. Android will not install the signed v1.3+ APK over them. Uninstall the old app first; that clears its settings and the accessibility binding, so re-enable the service after installing. Upgrading v1.3/v1.4/v1.5/v1.6/v1.7/v1.8/v1.9/v2.0/v2.1/v2.2/v2.3/v2.4/v2.5/v2.6/v2.7 → v2.8 installs in place and keeps your settings.
 
 ### Install from a release
 
@@ -492,11 +492,11 @@ For the curious — the app is two independent halves feeding one action runner:
         └──────────────────────────────────────────────────┘
 ```
 
-- **KeyAccessibilityService** is an accessibility service with `flagRequestFilterKeyEvents`. It sees the key, matches the scan code, and feeds a plain `PressResolver` state machine (no Android types, fully unit-tested). A `CameraKey` module decides whether a camera is in front and taps its shutter, with an injected tap as fallback for apps whose shutter is not clickable.
-- **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It forwards samples to a `GestureRecognizer` and restarts after a reboot; the screen reconciles it whenever the app opens. Sensor registration, suppression and forwarding live in one **SensorFeed** module shared with the practice screen (the live listener is its primary sink; practice claims it as an override while open), which also enforces the pause invariant — sensors never run while a guard pauses gestures.
+- **KeyAccessibilityService** is an accessibility service with `flagRequestFilterKeyEvents`. It sees the key and feeds the **PressSession** module — key matching, Learn capture, the latched down-decision and multi-press resolution behind one seam (no Android types, fully unit-tested); a `CameraKey` module decides whether a camera is in front (with `ShutterMatcher` choosing the node to tap), and key identity + learning live in one **KeyIdentity** module whose verdict includes the 20-second Learn expiry.
+- **GestureService** is a `specialUse` foreground service reading the accelerometer and gyroscope. It claims the **RecognizerHost** (recognizer, sensitivities, proximity forwarding, twist-attempt diagnostics) as its sensor sink with a fire tap, and restarts after a reboot; the screen reconciles it whenever the app opens. Sensor registration, suppression and forwarding live in one **SensorFeed** module shared with the practice screen (the live listener is its primary sink; practice claims it as an override while open), which also enforces the pause invariant — sensors never run while a guard pauses gestures.
 - **ActionRunner** executes one action through a narrow `KeyActions` interface for the accessibility-bound capabilities, with every Android system edge (torch, camera, media keys, ringer, app launch, toast) behind a `SystemActionPort` adapter. It never keeps state except the torch flag, so a gesture and a key press behave identically.
-- **TriggerDispatcher** owns guard ordering (none-action, battery, lock, camera-action) for both inputs; **TriggerRuntime** assembles the per-fire snapshot once (settings, action, live battery/lock signals) and runs the publish composite (runtime state → rear panel → custom sequences), haptics, the action and the camera-shutter special case. The two services are thin factories over that one assembly; battery is read live on both paths, and the same snapshot feeds the rear entry gate and the sequence-output guards downstream.
-- **RearPanelPlayer** owns rear playback gating, the single pending animation while disconnected, the frame loop and the timed clear behind a panel/scheduler seam; **BackMatrixDisplay** is the Nothing GDK app-mode adapter at the same publish point, re-sampling the toggle/battery/schedule gates every frame (so draining into the limit clears the panel mid-flash).
+- **TriggerRuntime** is the one firing seam for both inputs: it owns guard ordering (none-action, battery, lock, camera-action), snapshot assembly, the publish composite (runtime state → rear panel → custom sequences), haptics, the action run and the camera-shutter special case. Guard signals come from one **GuardSignalReader** (settings, keyguard, battery) as a single **GuardSignals** snapshot; a key press is decided — latch and firing alike — from the one snapshot captured at physical down-time, and the same snapshot feeds the rear entry gate and the sequence-output guards downstream. The two services are thin factories over that one assembly.
+- **RearPanelPlayer** owns rear playback gating, the single pending animation while disconnected, the frame loop and the timed clear behind a panel/scheduler seam; **RearFlashEntry** owns the supported-check, entry gate and frame-source selection above it; **BackMatrixDisplay** is the Nothing GDK app-mode production adapter at the same publish point, re-sampling the toggle/battery/schedule gates every frame (so draining into the limit clears the panel mid-flash).
 - **BatteryPolicy** is a pure decision over the settings snapshot, battery percentage and Battery Saver state. Both services consult it before firing; the gesture service also watches the battery broadcasts and stops or restarts its sensors to match.
 - **PaymentGuard** is the same kind of pure decision for payment apps: a watched package in front pauses the key service, any other app resumes it. `AccessibilityLifecycle` is the pure pause/resume/restore decision matrix; **AccessibilityGuardian** owns snapshot assembly, decision and execution as one sequence (list writes against Settings.Secure — only its own entry, only with the ADB grant — pause flags, resume notification, tile refresh, watchdog pairing) behind port seams, with `AccessibilityKeeper` as the production-wiring facade; the payment watchdog polls usage stats every five seconds while paused and resumes when the payment app has been left — independent of the gesture listener.
 - **Config** persists everything in one SharedPreferences file; actions are stored as JSON keyed by trigger id and action name, so old preferences keep working after updates. `Settings.defaults()` is the single schema owner for defaults and bounds (`Settings.normalized()` clamps at the UI and persistence boundaries), and snapshot saves write in one atomic batch.
@@ -518,26 +518,26 @@ Because the keycode is unknown, remappers that match on `keyCode` cannot see it.
 
 ## Battery & performance
 
-_Measured on a Nothing Phone (3) (`A024`, Android 17) on 8 December 2026 with the signed v1.3 release: screen off, unplugged, no other interaction. The phone reports a 4823 mAh estimated battery capacity. (Later versions only reduce this further — sensors now stop entirely while locked when *Ignore gestures* is on and only the sensors mapped gestures need are registered; the payment guard polls usage stats every five seconds only while paused, and the rear panel lights only for about two seconds per fired action — so these numbers stand as an upper bound.)_
+_Measured on a Nothing Phone (3) (`A024`, Android 17) on 14 December 2026 with the signed v2.8 release: screen off, unplugged (wireless ADB), no other interaction. The phone reports a 4823 mAh design battery capacity. Sensors stop entirely while locked when *Ignore gestures* is on, only the sensors mapped gestures need are registered (verified via `dumpsys sensorservice`: with only chop mapped, just the linear-acceleration and proximity sensors are active), the payment guard polls usage stats every five seconds only while paused, and the rear panel lights only for about two seconds per fired action._
 
 ![CPU and battery measurements](docs/stats-battery-performance.svg)
 
 | Metric | Gestures on | Battery-paused | App stopped |
 | --- | --- | --- | --- |
-| CPU, screen off | 2.2% of one core | 0.02% | 0% |
-| Battery, 10 min | 55 mAh | not measured | 54 mAh |
+| CPU, screen off | 0.15% of one core | not measured | 0% |
+| Battery, 10 min | 29 mAh | not measured | 26 mAh |
 
-Android's per-UID accounting attributes **0.85 mAh to the app over 30 minutes** (0.50 mAh of it the foreground gesture service): about **1.7 mAh/h, or 0.04% of the battery per hour** on this phone. The 1 mAh difference between the two 10-minute phases is below the fuel gauge's 1 mAh step, so the app cannot be distinguished from idle noise. The phone itself drained 54 mAh in 10 minutes (≈6.7%/h) in this test, dominated by the always-on display, background apps and the wireless-ADB session; both phases shared those conditions.
+The 3 mAh difference between the two 10-minute charge-counter phases is within phase-to-phase system noise at this scale (fuel-gauge step, doze entry, the wireless-ADB session both phases shared), so the listener's own cost is at most ~3 mAh per 10 minutes (≈0.4%/h) and likely far less. The phone itself drained 26 mAh in 10 minutes (≈5.4%/h) in this test, dominated by system background activity and the wireless-ADB session; both phases shared those conditions. CPU came from `/proc/<pid>/stat` deltas over the same 10 minutes with the PID verified stable: 87 ticks ≈ 0.15% of one core while listening.
 
 | Other measured numbers | Value |
 | --- | --- |
-| Cold start | 282 ms |
-| Memory (PSS) | ~165 MB foreground, ~35 MB background |
-| Release APK | 2.51 MB (v2.7) |
+| Cold start | ~200 ms (202–203 ms over three `am start -W` runs) |
+| Memory (PSS) | ~282 MB foreground, ~38 MB background |
+| Release APK | 2.52 MB (v2.8) |
 | Sensors while listening | only what mapped gestures need, at ~50 Hz (flip-only: a slow, batched accelerometer) |
 | Processes | one app process, one foreground service |
 
-How they were measured: CPU from `/proc/<pid>/stat` deltas over 60 s with the PID verified stable; battery from the `Charge counter` before and after each 10-minute phase; the app's share from `dumpsys batterystats`; memory from `dumpsys meminfo`; cold start from `am start -W`. These are one-device numbers, not a lab benchmark.
+How they were measured: CPU from `/proc/<pid>/stat` deltas over each 10-minute screen-off phase with the PID verified stable; battery from the `Charge counter` before and after each phase; memory from `dumpsys meminfo`; cold start from `am start -W`. These are one-device numbers, not a lab benchmark.
 
 ## Nothing OS settings the app cares about
 
@@ -620,13 +620,15 @@ The app cannot change these itself (they are secure settings), which is why it s
 ```
 app/src/main/java/dev/lobha/remapper/
   Config.kt                  settings snapshot, Trigger/ActionType/ActionSpec, JSON codec
+  KeyIdentity.kt             learned scan code/device + 20 s learning window owner
   TriggerIdentity.kt         trigger identity + key event types (live flows in RuntimeState)
   MainActivity.kt
   action/
     ActionRunner.kt          executes one action
     KeyActions.kt            accessibility capabilities actions need
     SystemActionPort.kt      torch/camera/media/ringer/launch/toast seam
-    CameraShutter.kt         finds and taps a camera shutter
+    CameraShutter.kt         finds and taps a camera shutter (Android adapter)
+    ShutterMatcher.kt        pure shutter-node matching policy
     CameraKey.kt             camera-in-front policy
     ScreenshotSaver.kt       saves captures like the stock tool
     Haptics.kt
@@ -636,8 +638,11 @@ app/src/main/java/dev/lobha/remapper/
   service/
     KeyAccessibilityService.kt  Essential Key interception
     PressResolver.kt         single/double/triple/long state machine
+    PressSession.kt          whole press lifecycle: matching, learning, latched decision, resolution
     GestureService.kt        sensor foreground service
-    SensorFeed.kt            sensor registration/suppression/forwarding (live + practice)
+    RecognizerHost.kt        recognizer + proximity + diagnostics behind the feed seam (fire/observe taps)
+    SensorFeed.kt            sensor registration/suppression/forwarding (live + practice) + needs policy
+    GuardSignals.kt          the one guard-signal snapshot + its single Context reader
     BatteryPolicy.kt         low battery / Battery Saver policy
     BatteryStatus.kt         reads the battery level and saver state
     LockGuard.kt             key / gesture / camera policy for the lock screen
@@ -651,27 +656,28 @@ app/src/main/java/dev/lobha/remapper/
     AccessibilityKeeper.kt   production wiring facade for the guardian (list store, notifier, tile)
     AccessibilityGuardian.kt snapshot + decision + execution for pause/resume/restore (ports)
     AccessibilityLifecycle.kt  pause/resume/restore decision matrix (pure)
-    TriggerDispatcher.kt     guard ordering + dispatch for both inputs
-    TriggerRuntime.kt        per-fire snapshot assembly + publish/haptics/run (both services)
+    TriggerRuntime.kt        the one firing seam: guards, snapshot, publish, haptics, run (both services)
     RuntimeState.kt          unified live state: recent triggers, last key, paused, running
     RearPanelPlayer.kt       rear gating/queue/playback behind a panel seam (pure)
+    RearFlashEntry.kt        rear supported-check + entry gate + frame selection (ports)
     GlyphConnectState.kt     shared Glyph connect lifecycle (matrix + segments)
-    BackMatrixDisplay.kt     rear Glyph Matrix playback via Nothing GDK (app-mode)
+    BackMatrixDisplay.kt     rear Glyph Matrix production adapter via Nothing GDK (app-mode)
     RearAnimations.kt        locked 25x25 frame animations per trigger (pure)
-    SequenceMatcher.kt       custom trigger chains: matching + output/rear dispatch
+    SequenceMatcher.kt       custom trigger chains: pure matcher + engine composition (ports)
+    PaymentForegroundVerdicts.kt  payment-guard pause/resume foreground verdicts
     BootReceiver.kt
   ui/
     RemapperScreen.kt        the screen
     RemapperState.kt         UI state holder (JVM-testable)
-    AndroidRemapperState.kt  gesture-control adapter over the sensor service
     Picker.kt                shared picker sheet
+    PickerFlow.kt            action→optional-app picker chain + app-list reload owner
     Theme.kt
     HeroCard.kt              hero (dot-matrix wordmark, brand mark, ticker), dot-digit readout, status pills
     SectionWidgets.kt        SectionCard, rows, slider, trigger cards, glyphs
     RemapperSections.kt      the eleven numbered sections
     ScreenPickers.kt         action/app picker sheets
     AndroidCapabilities.kt   Context capability probe + snapshot
-    GesturePractice.kt       gesture practice (own recognizer, glyph previews)
+    GesturePractice.kt       gesture practice (shared recognizer host taps, glyph previews)
     SequenceDraft.kt         custom-sequence editor state (rules + validation)
 app/src/main/res/xml/          accessibility service config + no-backup data rules
 app/src/main/generated/      generated baseline + startup profiles (committed)
