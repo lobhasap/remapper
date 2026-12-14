@@ -22,7 +22,7 @@ android {
         applicationId = "dev.lobha.remapper"
         minSdk = 30
         targetSdk = 34
-        versionCode = 20
+        versionCode = 53
         versionName = "2.9"
         // Nothing Glyph API key: inject a production key (Nothing developer
         // programme) with -PnothingKey=... at release time; the shipped
