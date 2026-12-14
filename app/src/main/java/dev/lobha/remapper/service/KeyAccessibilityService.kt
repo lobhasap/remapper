@@ -37,8 +37,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     /** Screenshot copy + PNG encode run here, never on the main thread. */
     private val screenshotExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
-    private lateinit var press: PressResolver
-    private val keyLatch = KeyDecisionLatch()
+    private lateinit var session: PressSession
     private lateinit var cameraKey: CameraKey
     private lateinit var runtime: TriggerRuntime
     private lateinit var config: Config
@@ -46,7 +45,7 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     /** Runs the press machine forward when a deadline passes. */
     private val tick = object : Runnable {
         override fun run() {
-            press.onTick(SystemClock.uptimeMillis())?.let { fire(it) }
+            session.onTick(SystemClock.uptimeMillis())?.let { fire(it) }
             scheduleNext()
         }
     }
@@ -55,9 +54,38 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
         super.onCreate()
         instance = this
         config = Config(this)
-        press = PressResolver(config.longPressMs.toLong(), config.multiPressMs.toLong())
         cameraKey = buildCameraKey()
         runtime = TriggerRuntime.forKey(this) { cameraKey.tap() }
+        session = PressSession(
+            resolver = PressResolver(config.longPressMs.toLong(), config.multiPressMs.toLong()),
+            latch = KeyDecisionLatch(),
+            storedScanCode = { config.scanCode },
+            storedDeviceId = { config.deviceId },
+            deviceExists = { android.view.InputDevice.getDeviceIds().contains(it) },
+            learning = { config.learning },
+            onLearned = { scanCode, deviceId ->
+                config.learning = false
+                config.scanCode = scanCode
+                config.deviceId = deviceId
+            },
+            settings = { config.settings() },
+            batteryBlocked = { settings ->
+                runtime.batteryBlocks(
+                    TriggerInput.KEY,
+                    settings,
+                    BatteryStatus.levelPercent(this),
+                    BatteryStatus.saverOn(this),
+                )
+            },
+            shutterOwned = { settings, freshDown ->
+                runtime.dispatchShutter(
+                    settings,
+                    getSystemService(KeyguardManager::class.java).isKeyguardLocked,
+                    cameraKey.isCameraInFront(),
+                    freshDown,
+                )
+            },
+        )
     }
 
     private fun buildCameraKey() = CameraKey(
@@ -94,76 +122,30 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
             )
         }
 
-        if (config.learning) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
-                isLearnableKeyCode(event.keyCode)
-            ) {
-                config.learning = false
-                config.scanCode = event.scanCode
-                config.deviceId = event.deviceId
-            }
-            return false
-        }
+        return when (
+            val outcome = session.onKeyEvent(
+                PressKeyEvent(
+                    scanCode = event.scanCode,
+                    keyCode = event.keyCode,
+                    deviceId = event.deviceId,
+                    actionDown = event.action == KeyEvent.ACTION_DOWN,
+                    actionUp = event.action == KeyEvent.ACTION_UP,
+                    repeatCount = event.repeatCount,
+                    eventTimeMs = event.eventTime,
+                ),
+            )
+        ) {
+            PressOutcome.PassThrough -> false
 
-        if (!matches(event, config)) return false
-
-        val settings = config.settings()
-        val isDown = event.action == KeyEvent.ACTION_DOWN
-        val freshDown = isDown && event.repeatCount == 0
-
-        // Latch the DOWN decision: repeats and the matching UP reuse it, so
-        // battery level, lock state or camera foreground flipping mid-press
-        // cannot split one physical press into two different decisions.
-        val decision = keyLatch.decide(isDown, freshDown) {
-            when {
-                // Fully disabled: leave the press to the system instead of swallowing it.
-                runtime.batteryBlocks(
-                    TriggerInput.KEY,
-                    settings,
-                    BatteryStatus.levelPercent(this),
-                    BatteryStatus.saverOn(this),
-                ) -> KeyDownDecision.BLOCKED
-
-                // In a camera app the key becomes a shutter: tap the on-screen
-                // button for apps that ignore the hardware key entirely (the
-                // Nothing camera does). "Ignore key" wins on the lock screen,
-                // so a pocket press cannot take a photo.
-                runtime.dispatchShutter(
-                    settings,
-                    getSystemService(KeyguardManager::class.java).isKeyguardLocked,
-                    cameraKey.isCameraInFront(),
-                    freshDown,
-                ) -> KeyDownDecision.SHUTTER
-
-                else -> KeyDownDecision.NORMAL
-            }
-        }
-
-        when (decision) {
-            KeyDownDecision.BLOCKED -> return false
-
-            KeyDownDecision.SHUTTER -> {
-                press.reset()
+            PressOutcome.ShutterOwned -> {
                 handler.removeCallbacks(tick)
                 // Own the key completely here, so no mapped shortcut fires over the camera.
-                return true
+                true
             }
 
-            KeyDownDecision.NORMAL -> {
-                when (event.action) {
-                    KeyEvent.ACTION_DOWN -> {
-                        if (freshDown) {
-                            press.onDown(event.eventTime)
-                            scheduleNext()
-                        }
-                    }
-
-                    KeyEvent.ACTION_UP -> {
-                        press.onUp(event.eventTime)
-                        scheduleNext()
-                    }
-                }
-                return settings.consumeKey
+            is PressOutcome.Consumed -> {
+                scheduleNext()
+                outcome.consume
             }
         }
     }
@@ -197,31 +179,15 @@ class KeyAccessibilityService : AccessibilityService(), KeyActions {
     override fun onDestroy() {
         instance = null
         handler.removeCallbacks(tick)
-        press.reset()
-        keyLatch.reset()
+        session.reset()
         super.onDestroy()
     }
 
     /** Schedules the next press-machine deadline, if any. */
     private fun scheduleNext() {
         handler.removeCallbacks(tick)
-        val deadline = press.nextDeadline() ?: return
+        val deadline = session.nextDeadline() ?: return
         handler.postAtTime(tick, deadline)
-    }
-
-    private fun matches(event: KeyEvent, config: Config): Boolean {
-        if (config.scanCode <= 0) return false
-        if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
-        if (event.scanCode != config.scanCode) return false
-        if (config.deviceId > 0 && event.deviceId != config.deviceId) {
-            // Runtime device ids can change across reboots/updates. If the
-            // stored device no longer exists, fall back to scan code alone
-            // instead of silently never matching again.
-            val storedDeviceKnown =
-                android.view.InputDevice.getDeviceIds().contains(config.deviceId)
-            if (storedDeviceKnown) return false
-        }
-        return true
     }
 
     // ------------------------------------------------------------ action capabilities
