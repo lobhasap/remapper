@@ -21,7 +21,6 @@ import dev.lobha.remapper.ActionType
 import dev.lobha.remapper.Config
 import dev.lobha.remapper.MainActivity
 import dev.lobha.remapper.Trigger
-import dev.lobha.remapper.gesture.GestureRecognizer
 
 /**
  * Foreground sensor listener for the Moto-style motion gestures. Runs separately from
@@ -33,29 +32,15 @@ class GestureService : Service() {
     private lateinit var runtime: TriggerRuntime
     private lateinit var feed: SensorFeed
 
-    /** Live sink: forwards samples to the recognizer and fires what it detects. */
-    private val sink = object : SensorFeed.Sink {
-        override fun onLinearAcceleration(values: FloatArray, nowMs: Long) {
-            recognizer.onLinearAcceleration(values, nowMs)?.let { fire(it) }
-        }
-
-        override fun onAccelerometer(values: FloatArray, nowMs: Long, hasLinearSensor: Boolean) {
-            recognizer.onAccelerometer(values, nowMs, hasLinearSensor)?.let { fire(it) }
-        }
-
-        override fun onGyroscope(values: FloatArray, nowMs: Long) {
-            recognizer.onGyroscope(values, nowMs)?.let { fire(it) }
-        }
-
-        override fun onProximity(near: Boolean) {
-            recognizer.setProximityNear(near)
-        }
-    }
+    /**
+     * The recognizer host is the feed's live sink; the fire tap is the
+     * service's only addition (recognizer, sensitivities, proximity and
+     * diagnostics live in the host).
+     */
+    private val host = RecognizerHost().apply { onTrigger = { fire(it) } }
 
     private lateinit var pauseController: GesturePauseController
     private var receiverRegistered = false
-
-    private val recognizer = GestureRecognizer()
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -89,7 +74,7 @@ class GestureService : Service() {
         // Verdict first, claim second: sensors never register unpaused,
         // not even briefly at startup.
         pauseController.refresh()
-        feed.claimPrimary(sink, neededSensors(), paused = pauseController.isPaused)
+        feed.claimPrimary(host, neededSensors(), paused = pauseController.isPaused)
         applySensorConfig()
 
         startForegroundInternal()
@@ -105,7 +90,7 @@ class GestureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        feed.releasePrimary(sink)
+        feed.releasePrimary(host)
         if (receiverRegistered) {
             unregisterReceiver(batteryReceiver)
             receiverRegistered = false
@@ -133,9 +118,8 @@ class GestureService : Service() {
 
     private fun applySensorConfig() {
         val settings = config.settings()
-        recognizer.chopSensitivity = settings.chopSensitivity
-        recognizer.twistSensitivity = settings.twistSensitivity
-        recognizer.reset()
+        host.setSensitivities(settings.chopSensitivity, settings.twistSensitivity)
+        host.reset()
     }
 
     /** Re-applies sensitivities and the needed-sensor set after mappings changed. */
@@ -235,10 +219,7 @@ class GestureService : Service() {
 
         /** Lets the settings UI change sensitivity without restarting the listener. */
         fun updateSensitivity(chop: Float, twist: Float) {
-            instance?.let {
-                it.recognizer.chopSensitivity = chop
-                it.recognizer.twistSensitivity = twist
-            }
+            instance?.host?.setSensitivities(chop, twist)
         }
 
         /** Re-evaluates the pause verdict now (UI changed the guard while running). */

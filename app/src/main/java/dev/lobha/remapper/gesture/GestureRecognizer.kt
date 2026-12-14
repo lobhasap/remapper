@@ -34,6 +34,10 @@ class GestureRecognizer {
             twist.sensitivity = value.coerceIn(Config.SENSITIVITY_MIN, Config.SENSITIVITY_MAX)
         }
 
+    /** Detector-true twist diagnostics inputs (see TwistDetector). */
+    val twistActivationThreshold: Float get() = twist.activationThreshold
+    val twistWindowMs: Long get() = twist.windowMs
+
     /**
      * Proximity coverage (pocket, case, face against a surface): while
      * near, chop detection is suppressed and any half-counted chop is

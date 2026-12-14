@@ -104,6 +104,17 @@ class TwistDetector {
 
     var sensitivity: Float = 1f
 
+    /**
+     * Yaw rate at/above which a gyro sample can count as a twist swing at
+     * the current sensitivity — the detector's own activation threshold,
+     * exposed so attempt diagnostics measure against the real thing
+     * instead of restating a magic number that drifts from tuning.
+     */
+    val activationThreshold: Float get() = BASE_THRESHOLD / sensitivity
+
+    /** Swing window: counted swings further apart than this are forgotten. */
+    val windowMs: Long get() = WINDOW_MS
+
     private var lastSign = 0
     private var lastPeakAt = 0L
     private var swings = 0

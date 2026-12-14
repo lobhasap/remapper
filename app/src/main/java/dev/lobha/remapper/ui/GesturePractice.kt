@@ -51,9 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lobha.remapper.ActionSpec
 import dev.lobha.remapper.TriggerIdentity
-import dev.lobha.remapper.gesture.magnitudeOf
 import dev.lobha.remapper.service.BackMatrixDisplay
-import dev.lobha.remapper.service.SensorFeed
+import dev.lobha.remapper.service.RecognizerHost
 import dev.lobha.remapper.service.SensorFeeds
 import dev.lobha.remapper.service.REAR_MATRIX_SIZE
 import dev.lobha.remapper.service.RearAnimations
@@ -61,110 +60,8 @@ import dev.lobha.remapper.service.RearPanelPlayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.lobha.remapper.Trigger
-import dev.lobha.remapper.gesture.GestureRecognizer
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 
-/**
- * One practice session: a private [GestureRecognizer] instance fed sensor
- * samples by the practice screen, counting detections. Nothing fires — this
- * is the recognizer with the user's sensitivities and no service attached.
- */
-internal class GesturePracticeSession(
-    chopSensitivity: Float,
-    twistSensitivity: Float,
-    private val recognizer: GestureRecognizer = GestureRecognizer(),
-) {
-
-    init {
-        recognizer.chopSensitivity = chopSensitivity
-        recognizer.twistSensitivity = twistSensitivity
-    }
-
-    var lastDetected: Trigger? = null
-        private set
-
-    /**
-     * Diagnostic summary of the last twist attempt (peak yaw rate, axis
-     * dominance at that peak, linear jolt, whether it fired), shown in the
-     * practice UI so tuning is based on real sensor values.
-     */
-    var attemptSummary: String? = null
-        private set
-
-    private var attemptActive = false
-    private var attemptFired = false
-    private var peakYaw = 0f
-    private var peakDominance = 0f
-    private var attemptMaxLinear = 0f
-    private var lastActiveAt = 0L
-
-    private val mutableCounts = mutableMapOf<Trigger, Int>()
-
-    val counts: Map<Trigger, Int> get() = mutableCounts
-
-    fun count(trigger: Trigger): Int = mutableCounts[trigger] ?: 0
-
-    fun setProximityNear(near: Boolean) {
-        recognizer.setProximityNear(near)
-    }
-
-    fun onLinearAcceleration(values: FloatArray, now: Long): Trigger? {
-        val mag = magnitudeOf(values)
-        attemptMaxLinear = maxOf(attemptMaxLinear, mag)
-        return record(recognizer.onLinearAcceleration(values, now))
-    }
-
-    fun onAccelerometer(values: FloatArray, now: Long, hasLinearSensor: Boolean): Trigger? {
-        if (!hasLinearSensor) {
-            attemptMaxLinear = maxOf(attemptMaxLinear, (magnitudeOf(values) - 9.8f).coerceAtLeast(0f))
-        }
-        return record(recognizer.onAccelerometer(values, now, hasLinearSensor))
-    }
-
-    fun onGyroscope(values: FloatArray, now: Long): Trigger? {
-        // Finalize on quiet (below-activation) samples, not sampling gaps:
-        // the gyro streams continuously at rest, so gaps never occur.
-        if (attemptActive && now - lastActiveAt > 600) finalizeAttempt()
-        val yaw = abs(values[1])
-        if (yaw > 0.8f) {
-            lastActiveAt = now
-            if (!attemptActive) {
-                attemptActive = true
-                attemptFired = false
-                peakYaw = 0f
-                peakDominance = 0f
-                attemptMaxLinear = 0f
-                attemptSummary = null
-            }
-            if (yaw > peakYaw) {
-                peakYaw = yaw
-                peakDominance = yaw / maxOf(abs(values[0]), abs(values[2]), 0.01f)
-            }
-        }
-        val trigger = record(recognizer.onGyroscope(values, now))
-        if (trigger == Trigger.GESTURE_TWIST) attemptFired = true
-        return trigger
-    }
-
-    private fun finalizeAttempt() {
-        attemptActive = false
-        attemptSummary = "Last twist: peak yaw %.1f rad/s · dominance %.2f · linear %.0f · %s".format(
-            peakYaw,
-            peakDominance,
-            attemptMaxLinear,
-            if (attemptFired) "fired" else "no fire",
-        )
-    }
-
-    private fun record(trigger: Trigger?): Trigger? {
-        if (trigger != null) {
-            lastDetected = trigger
-            mutableCounts[trigger] = count(trigger) + 1
-        }
-        return trigger
-    }
-}
 
 private fun shortLabel(trigger: Trigger): String = when (trigger) {
     Trigger.GESTURE_CHOP -> "CHOP"
@@ -188,12 +85,12 @@ internal fun GesturePracticeScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val session = remember {
-        GesturePracticeSession(
-            chopSensitivity = chopSensitivity,
-            twistSensitivity = twistSensitivity,
-        )
+    // The shared recognizer host with this screen's sensitivities; the
+    // observe taps below are this adapter, the host does the rest.
+    val host = remember {
+        RecognizerHost().apply { setSensitivities(chopSensitivity, twistSensitivity) }
     }
+    val mutableCounts = remember { mutableMapOf<Trigger, Int>() }
     var detected by remember { mutableStateOf<Trigger?>(null) }
     var counts by remember { mutableStateOf<Map<Trigger, Int>>(emptyMap()) }
     var linearMag by remember { mutableFloatStateOf(0f) }
@@ -205,48 +102,26 @@ internal fun GesturePracticeScreen(
     BackHandler { onClose() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(session, lifecycleOwner) {
+    DisposableEffect(host, lifecycleOwner) {
         val feed = SensorFeeds.shared(context)
-        fun recordHit(hit: Trigger?) {
-            if (hit != null) {
-                detected = hit
-                counts = session.counts.toMap()
-                hapticNow.performHapticFeedback(HapticFeedbackType.LongPress)
-                // Rear flash mirrors a real fire (same gates: toggle,
-                // battery, schedule) — practice still fires no action.
-                BackMatrixDisplay.onTrigger(context, TriggerIdentity.Fired(hit))
-            }
+        host.onTrigger = { hit ->
+            detected = hit
+            mutableCounts[hit] = (mutableCounts[hit] ?: 0) + 1
+            counts = mutableCounts.toMap()
+            hapticNow.performHapticFeedback(HapticFeedbackType.LongPress)
+            // Rear flash mirrors a real fire (same gates: toggle,
+            // battery, schedule) — practice still fires no action.
+            BackMatrixDisplay.onTrigger(context, TriggerIdentity.Fired(hit))
         }
-        val sink = object : SensorFeed.Sink {
-            override fun onProximity(near: Boolean) {
-                session.setProximityNear(near)
+        host.onSample = { atMs, linearMagnitude, yawRate ->
+            if (atMs - lastMeterAt.longValue >= 50) {
+                lastMeterAt.longValue = atMs
+                if (linearMagnitude != null) linearMag = linearMagnitude
+                if (yawRate != null) twistMag = yawRate
             }
-
-            override fun onLinearAcceleration(values: FloatArray, nowMs: Long) {
-                if (nowMs - lastMeterAt.longValue >= 50) {
-                    lastMeterAt.longValue = nowMs
-                    linearMag = magnitudeOf(values)
-                }
-                recordHit(session.onLinearAcceleration(values, nowMs))
-            }
-
-            override fun onAccelerometer(values: FloatArray, nowMs: Long, hasLinearSensor: Boolean) {
-                if (!hasLinearSensor && nowMs - lastMeterAt.longValue >= 50) {
-                    lastMeterAt.longValue = nowMs
-                    linearMag = (magnitudeOf(values) - 9.8f).coerceAtLeast(0f)
-                }
-                recordHit(session.onAccelerometer(values, nowMs, hasLinearSensor))
-            }
-
-            override fun onGyroscope(values: FloatArray, nowMs: Long) {
-                if (nowMs - lastMeterAt.longValue >= 50) {
-                    lastMeterAt.longValue = nowMs
-                    twistMag = abs(values[1])
-                }
-                val result = session.onGyroscope(values, nowMs)
-                val summary = session.attemptSummary
+            if (yawRate != null) {
+                val summary = host.attemptSummary
                 if (summary != twistSummary) twistSummary = summary
-                recordHit(result)
             }
         }
         val window = (context as? Activity)?.window
@@ -258,14 +133,14 @@ internal fun GesturePracticeScreen(
         fun startListening() {
             if (listening) return
             listening = true
-            feed.claimOverride(sink)
+            feed.claimOverride(host)
             window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 
         fun stopListening() {
             if (!listening) return
             listening = false
-            feed.releaseOverride(sink)
+            feed.releaseOverride(host)
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 
@@ -280,6 +155,8 @@ internal fun GesturePracticeScreen(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             stopListening()
+            host.onTrigger = null
+            host.onSample = null
         }
     }
 
