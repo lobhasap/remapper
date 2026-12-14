@@ -22,9 +22,11 @@ import dev.lobha.remapper.TriggerIdentity
 internal class RearFlashEntry(
     private val supportedPort: () -> Boolean,
     private val nowMinutes: () -> Int,
-    private val renderText: (String) -> List<List<Float>>,
+    private val renderText: (String, Int) -> List<List<Float>>,
     private val play: (List<List<RearCell>>, RearPlayMode) -> Unit,
     private val log: (String) -> Unit = {},
+    /** Logical matrix length for text frames (actual panel, or 25 for segments). */
+    private val panelLength: () -> Int = { REAR_MATRIX_SIZE },
 ) {
 
     /** Device support is a static hardware fact; probe once per process. */
@@ -70,7 +72,13 @@ internal class RearFlashEntry(
         if (seq.rearText.isBlank()) {
             RearAnimations.framesFor(Trigger.KEY_DOUBLE)
         } else {
-            RearAnimations.customTextFrames(seq.rearStyle, renderText(seq.rearText))
+            val length = panelLength().takeIf { it > 0 } ?: REAR_MATRIX_SIZE
+            RearTextFrames.frames(
+                style = seq.rearStyle,
+                source = renderText(seq.rearText, length),
+                panelLength = length,
+                direction = rearTextDirection(seq.rearText),
+            )
         }
 
     /**

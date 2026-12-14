@@ -171,7 +171,7 @@ class RearAnimationsTest {
 
     @Test
     fun customTextScrollReachesRightEdge() {
-        val frames = RearAnimations.customTextFrames(RearTextStyle.SCROLL, sourceWith(markerX = 29))
+        val frames = RearTextFrames.frames(RearTextStyle.SCROLL, sourceWith(markerX = 29))
         assertTrue("marker scrolled into view at the end", frames.last().any { it.x == 24 && it.y == 12 })
         assertTrue("marker not visible at start", frames.first().none { it.y == 12 && it.intensity > 0.5f })
     }
@@ -180,20 +180,20 @@ class RearAnimationsTest {
     fun customTextWideStaticFallsBackToScroll() {
         // Over-wide text in a non-scroll style scrolls instead of cropping to
         // the center window: the right-edge marker arrives by the last frame.
-        val frames = RearAnimations.customTextFrames(RearTextStyle.STATIC, sourceWith(markerX = 29))
+        val frames = RearTextFrames.frames(RearTextStyle.STATIC, sourceWith(markerX = 29))
         assertTrue("wide static scrolls: marker hidden at start", frames.first().none { it.y == 12 })
         assertTrue("wide static scrolls: marker reaches right edge", frames.last().any { it.x == 24 && it.y == 12 })
     }
 
     @Test
     fun customTextBlinkAndReveal() {
-        val blink = RearAnimations.customTextFrames(RearTextStyle.BLINK, sourceWith(markerX = 12, width = 25))
+        val blink = RearTextFrames.frames(RearTextStyle.BLINK, sourceWith(markerX = 12, width = 25))
         val on = blink.first().first { it.y == 12 && it.x == 12 }
         val off = blink[6].first { it.y == 12 && it.x == 12 }
         assertEquals(1f, on.intensity, 0.001f)
         assertTrue("blink dims second half", off.intensity < 0.2f)
 
-        val reveal = RearAnimations.customTextFrames(RearTextStyle.REVEAL, sourceWith(markerX = 20, width = 25))
+        val reveal = RearTextFrames.frames(RearTextStyle.REVEAL, sourceWith(markerX = 20, width = 25))
         assertTrue("reveal hides late columns early", reveal.first().none { it.x == 20 })
         assertTrue("reveal shows late columns at end", reveal.last().any { it.x == 20 && it.y == 12 })
     }

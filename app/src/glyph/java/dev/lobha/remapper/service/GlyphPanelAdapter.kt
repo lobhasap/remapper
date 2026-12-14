@@ -93,6 +93,13 @@ internal fun glyphMatrixSupported(): Boolean = GlyphPanels.kind() == GlyphPanelK
 
 internal fun glyphSegmentSupported(): Boolean = GlyphPanels.kind() == GlyphPanelKind.SEGMENT
 
+/**
+ * Matrix length for text rendering: the actual panel length where one
+ * exists, else the logical 25x25 grid segment frames are authored on.
+ */
+internal fun glyphMatrixLength(): Int =
+    GlyphPanels.matrixLength().takeIf { it > 0 } ?: REAR_MATRIX_SIZE
+
 /** Picks the panel implementation for this device: matrix where present, segments otherwise. */
 internal fun createRearPanel(context: Context): RearPanelPort = when (GlyphPanels.kind()) {
     GlyphPanelKind.MATRIX -> GlyphPanelAdapter(context)

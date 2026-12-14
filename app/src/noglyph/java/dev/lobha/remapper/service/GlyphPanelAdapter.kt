@@ -19,6 +19,9 @@ internal fun glyphSegmentSupported(): Boolean = false
 
 internal fun glyphPanelKind(): GlyphPanelKind = GlyphPanelKind.NONE
 
+/** Logical text grid when the SDK is absent (rear stays disabled anyway). */
+internal fun glyphMatrixLength(): Int = REAR_MATRIX_SIZE
+
 internal fun createRearPanel(context: Context): RearPanelPort = GlyphPanelAdapter(context)
 
 /** No-op [RearPanelPort] stand-in; see [glyphMatrixSupported]. */

@@ -67,7 +67,7 @@ internal fun rearEntryAllowed(
  * (Glyph SDK panel, Handler scheduler, live gate snapshot from
  * Config + guard-signal reader + clock, Bitmap text rasterizer) and the
  * historical call surface for services and UI. No-op on devices
- * without a 25x25 matrix.
+ * without a rear Glyph panel.
  */
 object BackMatrixDisplay {
 
@@ -101,9 +101,10 @@ object BackMatrixDisplay {
             val created = RearFlashEntry(
                 supportedPort = { glyphPanelKind() != GlyphPanelKind.NONE },
                 nowMinutes = { nowMinutes() },
-                renderText = { renderTextSource(it) },
+                renderText = { text, length -> renderTextSource(text, length) },
                 play = { frames, mode -> handler.post { player(app).show(frames, mode) } },
                 log = { Log.d(TAG, it) },
+                panelLength = { glyphMatrixLength() },
             )
             entryInstance = created
             return created
@@ -163,19 +164,28 @@ object BackMatrixDisplay {
         entry(context.applicationContext).showCustom(seq, publishContext)
     }
 
-    /** Renders [text] into a 25-row intensity grid (white text, alpha = coverage). */
-    private fun renderTextSource(text: String): List<List<Float>> {
+    /**
+     * Renders [text] into a [panelLength]-row intensity grid sized by
+     * [RearTextRasterMetrics] (white text, alpha = coverage). Bitmap is
+     * only the pixel source here; panel sizing/direction live in
+     * [RearTextFrames].
+     */
+    private fun renderTextSource(text: String, panelLength: Int): List<List<Float>> {
+        val metrics = RearTextRasterMetrics.forPanelLength(panelLength)
         val paint = Paint().apply {
             color = Color.WHITE
-            textSize = 14f
+            textSize = metrics.textSize
             isAntiAlias = true
         }
-        val width = maxOf(REAR_MATRIX_SIZE, (paint.measureText(text) + 4).roundToInt())
-        val bitmap = Bitmap.createBitmap(width, REAR_MATRIX_SIZE, Bitmap.Config.ARGB_8888)
-        Canvas(bitmap).drawText(text, 2f, 18f, paint)
-        val pixels = IntArray(width * REAR_MATRIX_SIZE)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, REAR_MATRIX_SIZE)
-        return (0 until REAR_MATRIX_SIZE).map { y ->
+        val width = maxOf(
+            metrics.panelLength,
+            (paint.measureText(text) + metrics.horizontalPadding).roundToInt(),
+        )
+        val bitmap = Bitmap.createBitmap(width, metrics.height, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).drawText(text, metrics.textX, metrics.baseline, paint)
+        val pixels = IntArray(width * metrics.height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, metrics.height)
+        return (0 until metrics.height).map { y ->
             (0 until width).map { x -> Color.alpha(pixels[y * width + x]) / 255f }
         }
     }

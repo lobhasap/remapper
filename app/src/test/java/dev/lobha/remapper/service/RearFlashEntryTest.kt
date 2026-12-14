@@ -15,16 +15,19 @@ class RearFlashEntryTest {
     private class Harness(
         var supportedValue: Boolean = true,
         var nowMinutesValue: Int = 600,
+        var panelLengthValue: Int = REAR_MATRIX_SIZE,
     ) {
         var supportedCalls = 0
         var renderCalls = 0
+        val renderPanelLengths = mutableListOf<Int>()
         val played = mutableListOf<Pair<List<List<RearCell>>, RearPlayMode>>()
         val logs = mutableListOf<String>()
 
-        /** Fake rasterizer: a 25x25 grid with a single lit cell per row. */
-        val rendered: List<List<Float>> = List(REAR_MATRIX_SIZE) { y ->
-            List(REAR_MATRIX_SIZE) { x -> if (x == y) 1f else 0f }
-        }
+        /** Fake rasterizer: a panel-sized grid with one lit diagonal cell per row. */
+        private fun renderedFor(length: Int): List<List<Float>> =
+            List(length) { y -> List(length) { x -> if (x == y) 1f else 0f } }
+
+        val rendered: List<List<Float>> = renderedFor(REAR_MATRIX_SIZE)
 
         val entry = RearFlashEntry(
             supportedPort = {
@@ -32,12 +35,14 @@ class RearFlashEntryTest {
                 supportedValue
             },
             nowMinutes = { nowMinutesValue },
-            renderText = {
+            renderText = { _, length ->
                 renderCalls++
-                rendered
+                renderPanelLengths += length
+                renderedFor(length)
             },
             play = { frames, mode -> played += frames to mode },
             log = { logs += it },
+            panelLength = { panelLengthValue },
         )
 
         fun snapshot(
@@ -196,12 +201,30 @@ class RearFlashEntryTest {
 
         assertEquals(
             listOf(
-                RearAnimations.customTextFrames(RearTextStyle.BLINK, h.rendered) to
-                    RearPlayMode.AUTOMATIC,
+                RearTextFrames.frames(
+                    RearTextStyle.BLINK,
+                    h.rendered,
+                    panelLength = REAR_MATRIX_SIZE,
+                    direction = RearTextDirection.LTR,
+                ) to RearPlayMode.AUTOMATIC,
             ),
             h.played,
         )
         assertEquals(1, h.renderCalls)
+        assertEquals(listOf(REAR_MATRIX_SIZE), h.renderPanelLengths)
+    }
+
+    @Test
+    fun customTextRendersAtActualPanelLength() {
+        val h = Harness(panelLengthValue = 13)
+
+        h.entry.showCustom(seq(rearText = "HI"), h.snapshot())
+
+        assertEquals(listOf(13), h.renderPanelLengths)
+        assertEquals(1, h.played.size)
+        val frames = h.played.single().first
+        assertTrue(frames.all { frame -> frame.all { it.x in 0 until 13 && it.y in 0 until 13 } })
+        assertTrue(frames.any { frame -> frame.any { it.x == 6 && it.y == 6 } })
     }
 
     @Test
