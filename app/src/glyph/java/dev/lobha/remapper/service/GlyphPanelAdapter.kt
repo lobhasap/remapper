@@ -17,140 +17,184 @@ import kotlin.math.roundToInt
 private const val GLYPH_TAG = "BackMatrix"
 
 /**
- * True on SDK 33+ devices with a Glyph Matrix of any size: 25x25 on
- * Phone (3) (DEVICE_23112), 13x13 on Phone (4a) Pro (DEVICE_25111p) —
- * frames are authored at 25x25 and downsampled by the matrix adapter.
- * Drives [BackMatrixDisplay]'s supported gate.
- */
-internal fun glyphMatrixSupported(): Boolean = runCatching {
-    if (Build.VERSION.SDK_INT < 33) return false
-    val length = Common.getDeviceMatrixLength()
-    if (length <= 0) {
-        Log.d(GLYPH_TAG, "no glyph matrix on this device (length=$length)")
-        return false
-    }
-    true
-}.getOrElse {
-    Log.w(GLYPH_TAG, "glyph matrix check failed", it)
-    false
-}
-
-/**
- * True on segment-Glyph devices (Phone (1)/(2) series, (3a) and (4a) series):
- * no matrix, but the legacy channel lights exist. Detection is the SDK's
- * device-identity checks plus a Nothing-brand fallback for models newer
- * than the SDK's hardcoded list (e.g. (4a) series, whose codename the
- * bundled SDK predates): a Nothing-branded phone without a matrix is a
- * segment device until proven otherwise — registration failure downstream
- * just leaves the lights dark, never crashes. Safe on any phone: brand
- * checks are plain Build fields and every SDK call is guarded.
- */
-internal fun glyphSegmentSupported(): Boolean = runCatching {
-    Build.VERSION.SDK_INT >= 33 && !glyphMatrixSupported() &&
-        (Common.is20111() || Common.is22111() || Common.is23111() || Common.is23113() ||
-            Common.is24111() || Common.is25111() || isNothingBrand())
-}.getOrElse {
-    Log.w(GLYPH_TAG, "glyph segment check failed", it)
-    false
-}
-
-private fun isNothingBrand(): Boolean =
-    Build.MANUFACTURER.equals("Nothing", ignoreCase = true) ||
-        Build.BRAND.equals("Nothing", ignoreCase = true)
-
-/**
- * Registers the segment manager with the device-specific id where the SDK
- * knows the model (Phone (1)/(2)/(2a)/(3a)/(4a) series), which marks the
- * adapted device for the frame builder. False on anything unrecognised —
- * the caller falls back to plain register().
- */
-private fun registerSegmentDevice(mgr: GlyphManager): Boolean = when {
-    Common.is20111() -> mgr.register(Glyph.DEVICE_20111)
-    Common.is22111() -> mgr.register(Glyph.DEVICE_22111)
-    Common.is23111() -> mgr.register(Glyph.DEVICE_23111)
-    Common.is23113() -> mgr.register(Glyph.DEVICE_23113)
-    Common.is24111() -> mgr.register(Glyph.DEVICE_24111)
-    Common.is25111() -> mgr.register(Glyph.DEVICE_25111)
-    else -> false
-}
-
-/** Picks the panel implementation for this device: matrix (any size) where present, segments otherwise. */
-internal fun createRearPanel(context: Context): RearPanelPort =
-    if (glyphMatrixSupported()) GlyphPanelAdapter(context) else SegmentGlyphPanelAdapter(context)
-
-/**
- * Production [RearPanelPort]: Nothing GDK app-mode over the Glyph service
- * binder. Compiled only when app/libs/glyph-matrix-sdk-2.0.aar is present at
+ * The Glyph panel module: one owner for device registry/selection, the
+ * shared connect scaffolding, and panel-kind registration — behind the
+ * existing [RearPanelPort] seam. The matrix and segment adapters keep
+ * only their SDK calls. Selection precedence and frame downsampling
+ * are pure functions in main ([selectGlyphPanelKind],
+ * [GlyphFrameMapping]) so they are JVM-testable; this file owns only
+ * the SDK probes and registrations, from the single device table below
+ * (previously restated in supported-check and register code alike).
+ *
+ * Compiled only when app/libs/glyph-matrix-sdk-2.0.aar is present at
  * build time; the src/noglyph stub replaces it otherwise.
  */
-internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
+internal object GlyphPanels {
+
+    /** Device matrix length (25 on Phone (3), 13 on Phone (4a) Pro), probed once. */
+    private val cachedMatrixLength: Int by lazy { probeMatrixLength() }
+
+    fun matrixLength(): Int = cachedMatrixLength
+
+    private fun probeMatrixLength(): Int = runCatching {
+        if (Build.VERSION.SDK_INT < 33) 0 else Common.getDeviceMatrixLength()
+    }.getOrElse {
+        Log.w(GLYPH_TAG, "glyph matrix check failed", it)
+        0
+    }
+
+    fun isKnownSegmentDevice(): Boolean = runCatching {
+        SEGMENT_DEVICES.any { it.predicate() }
+    }.getOrElse {
+        Log.w(GLYPH_TAG, "glyph segment check failed", it)
+        false
+    }
+
+    fun isNothingBrand(): Boolean =
+        Build.MANUFACTURER.equals("Nothing", ignoreCase = true) ||
+            Build.BRAND.equals("Nothing", ignoreCase = true)
+
+    fun kind(): GlyphPanelKind =
+        selectGlyphPanelKind(matrixLength(), isKnownSegmentDevice(), isNothingBrand())
+
+    /** Matrix registration, in preference order, short-circuiting on success. */
+    fun registerMatrix(mgr: GlyphMatrixManager): Boolean =
+        MATRIX_DEVICE_IDS.any { mgr.register(it) }
+
+    /**
+     * Device-specific segment registration for the matched model, or
+     * false when the model is unrecognised (caller falls back to plain
+     * register()).
+     */
+    fun registerSegment(mgr: GlyphManager): Boolean {
+        val device = SEGMENT_DEVICES.firstOrNull { it.predicate() } ?: return false
+        return mgr.register(device.deviceId)
+    }
+
+    private data class SegmentDevice(val predicate: () -> Boolean, val deviceId: String)
+
+    /** The one segment device table: supported-check and registration both read it. */
+    private val SEGMENT_DEVICES = listOf(
+        SegmentDevice({ Common.is20111() }, Glyph.DEVICE_20111),
+        SegmentDevice({ Common.is22111() }, Glyph.DEVICE_22111),
+        SegmentDevice({ Common.is23111() }, Glyph.DEVICE_23111),
+        SegmentDevice({ Common.is23113() }, Glyph.DEVICE_23113),
+        SegmentDevice({ Common.is24111() }, Glyph.DEVICE_24111),
+        SegmentDevice({ Common.is25111() }, Glyph.DEVICE_25111),
+    )
+
+    private val MATRIX_DEVICE_IDS = listOf(Glyph.DEVICE_23112, Glyph.DEVICE_25111p)
+}
+
+/** Panel kind for this device; drives [BackMatrixDisplay]'s supported gate. */
+internal fun glyphPanelKind(): GlyphPanelKind = GlyphPanels.kind()
+
+internal fun glyphMatrixSupported(): Boolean = GlyphPanels.kind() == GlyphPanelKind.MATRIX
+
+internal fun glyphSegmentSupported(): Boolean = GlyphPanels.kind() == GlyphPanelKind.SEGMENT
+
+/** Picks the panel implementation for this device: matrix where present, segments otherwise. */
+internal fun createRearPanel(context: Context): RearPanelPort = when (GlyphPanels.kind()) {
+    GlyphPanelKind.MATRIX -> GlyphPanelAdapter(context)
+    else -> SegmentGlyphPanelAdapter(context)
+}
+
+/**
+ * Shared connect scaffolding for both panel kinds: enqueue-once guard,
+ * SDK gate, init callback, register attempt, failure cleanup. The two
+ * adapters supply only their gate, manager init and registration.
+ * Failure contract is uniform: a failed/unavailable connect discards
+ * the pending animation via [GlyphConnectState.onFailure].
+ */
+internal abstract class BaseGlyphPanelAdapter : RearPanelPort {
+
+    protected val connectState = GlyphConnectState()
+
+    /** SDK/version gate evaluated inside the connect try block. */
+    protected abstract fun gate(): Boolean
+
+    protected abstract fun gateLog(): String
+
+    protected abstract fun unavailableLog(): String
+
+    /** Creates the SDK manager and inits it; [onReady] receives the registration result. */
+    protected abstract fun initManager(onReady: (Boolean) -> Unit)
+
+    protected abstract fun clearManager()
+
+    protected fun failConnection() {
+        connectState.onFailure()
+        clearManager()
+    }
+
+    override fun connect(onConnected: () -> Unit) {
+        if (!connectState.enqueue(onConnected)) return
+        try {
+            if (!gate()) {
+                Log.d(GLYPH_TAG, gateLog())
+                connectState.onFailure()
+                return
+            }
+            initManager { registered ->
+                if (registered) {
+                    connectState.onConnectedSuccess()
+                } else {
+                    failConnection()
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(GLYPH_TAG, unavailableLog(), t)
+            failConnection()
+        }
+    }
+}
+
+/**
+ * Production [RearPanelPort] for Glyph Matrix devices (any panel size:
+ * 25x25 on Phone (3), 13x13 on Phone (4a) Pro — frames are authored at
+ * 25x25 and downsampled by [GlyphFrameMapping]).
+ */
+internal class GlyphPanelAdapter(context: Context) : BaseGlyphPanelAdapter() {
 
     private val appContext: Context = context.applicationContext
     private var manager: GlyphMatrixManager? = null
     private var reusableBitmap: Bitmap? = null
     private var pixelBuffer = IntArray(0)
-    private var matrixLength: Int = 0
-    private val connectState = GlyphConnectState()
 
-    override fun connect(onConnected: () -> Unit) {
-        if (!connectState.enqueue(onConnected)) return
-        try {
-            if (Build.VERSION.SDK_INT < 33) {
-                Log.d(GLYPH_TAG, "rear matrix needs SDK 33+")
-                connectState.onFailure()
-                return
-            }
-            val length = Common.getDeviceMatrixLength()
-            if (length <= 0) {
-                Log.d(GLYPH_TAG, "no glyph matrix on this device (length=$length)")
-                connectState.onFailure()
-                return
-            }
-            matrixLength = length
-            val mgr = GlyphMatrixManager.getInstance(appContext)
-            manager = mgr
-            mgr.init(object : GlyphMatrixManager.Callback {
-                override fun onServiceConnected(name: ComponentName?) {
-                    try {
-                        // Phone (3) matrix first, then the other Glyph Matrix
-                        // device id the SDK ships, for cross-device support.
-                        val registered = mgr.register(Glyph.DEVICE_23112) ||
-                            mgr.register(Glyph.DEVICE_25111p)
-                        Log.d(GLYPH_TAG, "glyph service connected, registered=$registered")
-                        if (registered) {
-                            connectState.onConnectedSuccess()
-                        } else {
-                            // Dead manager: allow the next connect() to init again.
-                            connectState.onFailure()
-                            manager = null
-                        }
-                    } catch (t: Throwable) {
-                        connectState.onFailure()
-                        manager = null
-                        Log.w(GLYPH_TAG, "rear matrix register failed", t)
-                    }
-                }
+    override fun gate(): Boolean = GlyphPanels.matrixLength() > 0
 
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    connectState.onFailure()
-                    manager = null
+    override fun gateLog(): String =
+        "no glyph matrix on this device (length=${GlyphPanels.matrixLength()})"
+
+    override fun unavailableLog(): String = "rear matrix unavailable"
+
+    override fun initManager(onReady: (Boolean) -> Unit) {
+        val mgr = GlyphMatrixManager.getInstance(appContext)
+        manager = mgr
+        mgr.init(object : GlyphMatrixManager.Callback {
+            override fun onServiceConnected(name: ComponentName?) {
+                try {
+                    val registered = GlyphPanels.registerMatrix(mgr)
+                    Log.d(GLYPH_TAG, "glyph service connected, registered=$registered")
+                    onReady(registered)
+                } catch (t: Throwable) {
+                    Log.w(GLYPH_TAG, "rear matrix register failed", t)
+                    onReady(false)
                 }
-            })
-        } catch (t: Throwable) {
-            connectState.onFailure()
-            manager = null
-            Log.w(GLYPH_TAG, "rear matrix unavailable", t)
-        }
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) = failConnection()
+        })
+    }
+
+    override fun clearManager() {
+        manager = null
     }
 
     override fun showFrame(frame: List<RearCell>) {
-        val mgr = manager ?: throw IllegalStateException("glyph manager not initialized")
-        // Frames are authored at 25x25; the panel may be smaller
-        // (13x13 on Phone (4a) Pro) — downsample by block-max so thin
-        // lines stay visible. Identity mapping at 25.
-        val length = matrixLength.takeIf { it > 0 }
-            ?: Common.getDeviceMatrixLength().takeIf { it > 0 }
-            ?: REAR_MATRIX_SIZE
+        val mgr = manager ?: return
+        val length = GlyphPanels.matrixLength().takeIf { it > 0 } ?: REAR_MATRIX_SIZE
+        val cells = GlyphFrameMapping.downsample(frame, length)
         if (pixelBuffer.size != length * length) {
             pixelBuffer = IntArray(length * length)
         }
@@ -159,15 +203,10 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
             ?: Bitmap.createBitmap(length, length, Bitmap.Config.ARGB_8888)
                 .also { reusableBitmap = it }
         pixelBuffer.fill(Color.BLACK)
-        for (cell in frame) {
-            if (cell.x in 0 until REAR_MATRIX_SIZE && cell.y in 0 until REAR_MATRIX_SIZE) {
+        for (cell in cells) {
+            if (cell.x in 0 until length && cell.y in 0 until length) {
                 val g = (cell.intensity * 255).roundToInt().coerceIn(0, 255)
-                val ox = cell.x * length / REAR_MATRIX_SIZE
-                val oy = cell.y * length / REAR_MATRIX_SIZE
-                val index = oy * length + ox
-                if ((pixelBuffer[index] and 0xFF) < g) {
-                    pixelBuffer[index] = Color.rgb(g, g, g)
-                }
+                pixelBuffer[cell.y * length + cell.x] = Color.rgb(g, g, g)
             }
         }
         bitmap.setPixels(pixelBuffer, 0, length, 0, 0, length, length)
@@ -194,53 +233,41 @@ internal class GlyphPanelAdapter(context: Context) : RearPanelPort {
  * through the legacy [GlyphManager] API. Best-effort by design — every SDK
  * call is guarded, failures just leave the lights dark.
  */
-internal class SegmentGlyphPanelAdapter(context: Context) : RearPanelPort {
+internal class SegmentGlyphPanelAdapter(context: Context) : BaseGlyphPanelAdapter() {
 
     private val appContext: Context = context.applicationContext
     private var manager: GlyphManager? = null
-    private val connectState = GlyphConnectState()
 
-    override fun connect(onConnected: () -> Unit) {
-        if (!connectState.enqueue(onConnected)) return
-        try {
-            if (Build.VERSION.SDK_INT < 33) {
-                Log.d(GLYPH_TAG, "glyph segments need SDK 33+")
-                connectState.onFailure()
-                return
+    override fun gate(): Boolean = Build.VERSION.SDK_INT >= 33
+
+    override fun gateLog(): String = "glyph segments need SDK 33+"
+
+    override fun unavailableLog(): String = "glyph segments unavailable"
+
+    override fun initManager(onReady: (Boolean) -> Unit) {
+        val mgr = GlyphManager.getInstance(appContext)
+        manager = mgr
+        mgr.init(object : GlyphManager.Callback {
+            override fun onServiceConnected(name: ComponentName?) {
+                try {
+                    // Device-specific registration first (marks the adapted
+                    // device for the frame builder), plain register() as
+                    // fallback for anything unrecognised.
+                    val registered = GlyphPanels.registerSegment(mgr) || mgr.register()
+                    Log.d(GLYPH_TAG, "glyph segment service connected, registered=$registered")
+                    onReady(registered)
+                } catch (t: Throwable) {
+                    Log.w(GLYPH_TAG, "glyph segment register failed", t)
+                    onReady(false)
+                }
             }
-            val mgr = GlyphManager.getInstance(appContext)
-            manager = mgr
-            mgr.init(object : GlyphManager.Callback {
-                override fun onServiceConnected(name: ComponentName?) {
-                    try {
-                        // Device-specific registration first (marks the adapted
-                        // device for the frame builder), plain register() as
-                        // fallback for anything unrecognised.
-                        val registered = registerSegmentDevice(mgr) || mgr.register()
-                        Log.d(GLYPH_TAG, "glyph segment service connected, registered=$registered")
-                        if (registered) {
-                            connectState.onConnectedSuccess()
-                        } else {
-                            connectState.onFailure()
-                            manager = null
-                        }
-                    } catch (t: Throwable) {
-                        connectState.onFailure()
-                        manager = null
-                        Log.w(GLYPH_TAG, "glyph segment register failed", t)
-                    }
-                }
 
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    connectState.onFailure()
-                    manager = null
-                }
-            })
-        } catch (t: Throwable) {
-            connectState.onFailure()
-            manager = null
-            Log.w(GLYPH_TAG, "glyph segments unavailable", t)
-        }
+            override fun onServiceDisconnected(name: ComponentName?) = failConnection()
+        })
+    }
+
+    override fun clearManager() {
+        manager = null
     }
 
     override fun showFrame(frame: List<RearCell>) {

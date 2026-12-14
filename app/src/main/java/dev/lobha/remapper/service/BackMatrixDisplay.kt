@@ -99,7 +99,7 @@ object BackMatrixDisplay {
         synchronized(this) {
             entryInstance?.let { return it }
             val created = RearFlashEntry(
-                supportedPort = { glyphMatrixSupported() || glyphSegmentSupported() },
+                supportedPort = { glyphPanelKind() != GlyphPanelKind.NONE },
                 nowMinutes = { nowMinutes() },
                 renderText = { renderTextSource(it) },
                 play = { frames, mode -> handler.post { player(app).show(frames, mode) } },
