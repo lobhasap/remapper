@@ -42,7 +42,7 @@ class GestureService : Service() {
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            BatteryStatus.invalidate()
+            GuardSignalReader.invalidateBatteryCache()
             pauseController.refresh()
         }
     }

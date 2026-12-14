@@ -65,7 +65,7 @@ internal fun rearEntryAllowed(
  * supported-check, entry gate and frame-source selection live in
  * [RearFlashEntry]; this object is the production adapter wiring
  * (Glyph SDK panel, Handler scheduler, live gate snapshot from
- * Config + BatteryStatus + clock, Bitmap text rasterizer) and the
+ * Config + guard-signal reader + clock, Bitmap text rasterizer) and the
  * historical call surface for services and UI. No-op on devices
  * without a 25x25 matrix.
  */

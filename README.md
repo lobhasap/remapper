@@ -643,9 +643,8 @@ app/src/main/java/dev/lobha/remapper/
     GestureService.kt        sensor foreground service
     RecognizerHost.kt        recognizer + proximity + diagnostics behind the feed seam (fire/observe taps)
     SensorFeed.kt            sensor registration/suppression/forwarding (live + practice) + needs policy
-    GuardSignals.kt          the one guard-signal snapshot + its single Context reader
+    GuardSignals.kt          guard-signal snapshot + single Context reader (cached battery pair)
     BatteryPolicy.kt         low battery / Battery Saver policy
-    BatteryStatus.kt         reads the battery level and saver state
     LockGuard.kt             key / gesture / camera policy for the lock screen
     PaymentGuard.kt          pause/resume policy for payment apps
     PaymentAppDetector.kt    finds installed UPI apps (upi://pay handlers)
