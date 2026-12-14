@@ -27,12 +27,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -71,9 +69,10 @@ private fun shortLabel(trigger: Trigger): String = when (trigger) {
 }
 
 /**
- * Full-screen gesture practice: registers the motion sensors while visible,
- * feeds its own recognizer, and shows what each detected gesture triggers.
- * The gesture service is untouched and no action ever fires here.
+ * Full-screen gesture practice: a [PracticeSession] claims the shared
+ * recognizer host as the feed's override while visible, and shows what
+ * each detected gesture triggers. The gesture service is untouched and
+ * no action ever fires here.
  */
 @Composable
 internal fun GesturePracticeScreen(
@@ -85,78 +84,45 @@ internal fun GesturePracticeScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    // The shared recognizer host with this screen's sensitivities; the
-    // observe taps below are this adapter, the host does the rest.
-    val host = remember {
-        RecognizerHost().apply { setSensitivities(chopSensitivity, twistSensitivity) }
+    // The practice session owns counters/meters/claim lifecycle over the
+    // shared recognizer host; this screen only renders its flows.
+    val session = remember {
+        PracticeSession(
+            host = RecognizerHost().apply { setSensitivities(chopSensitivity, twistSensitivity) },
+            feed = SensorFeeds.shared(context),
+            onRearFlash = { hit -> BackMatrixDisplay.onTrigger(context, TriggerIdentity.Fired(hit)) },
+            onHaptic = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+            keepScreenOn = { on ->
+                val window = (context as? Activity)?.window
+                if (on) {
+                    window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            },
+        )
     }
-    val mutableCounts = remember { mutableMapOf<Trigger, Int>() }
-    var detected by remember { mutableStateOf<Trigger?>(null) }
-    var counts by remember { mutableStateOf<Map<Trigger, Int>>(emptyMap()) }
-    var linearMag by remember { mutableFloatStateOf(0f) }
-    var twistMag by remember { mutableFloatStateOf(0f) }
-    var twistSummary by remember { mutableStateOf<String?>(null) }
-    val lastMeterAt = remember { mutableLongStateOf(0L) }
-    val hapticNow by rememberUpdatedState(haptic)
+    val detected by session.detected.collectAsStateWithLifecycle()
+    val counts by session.counts.collectAsStateWithLifecycle()
+    val linearMag by session.linearMag.collectAsStateWithLifecycle()
+    val twistMag by session.twistMag.collectAsStateWithLifecycle()
+    val twistSummary by session.twistSummary.collectAsStateWithLifecycle()
 
     BackHandler { onClose() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(host, lifecycleOwner) {
-        val feed = SensorFeeds.shared(context)
-        host.onTrigger = { hit ->
-            detected = hit
-            mutableCounts[hit] = (mutableCounts[hit] ?: 0) + 1
-            counts = mutableCounts.toMap()
-            hapticNow.performHapticFeedback(HapticFeedbackType.LongPress)
-            // Rear flash mirrors a real fire (same gates: toggle,
-            // battery, schedule) — practice still fires no action.
-            BackMatrixDisplay.onTrigger(context, TriggerIdentity.Fired(hit))
-        }
-        host.onSample = { atMs, linearMagnitude, yawRate ->
-            if (atMs - lastMeterAt.longValue >= 50) {
-                lastMeterAt.longValue = atMs
-                if (linearMagnitude != null) linearMag = linearMagnitude
-                if (yawRate != null) twistMag = yawRate
-            }
-            if (yawRate != null) {
-                val summary = host.attemptSummary
-                if (summary != twistSummary) twistSummary = summary
-            }
-        }
-        val window = (context as? Activity)?.window
-
-        // Claiming the feed as override silences the live listener while
-        // practice is visible; ON_PAUSE/ON_STOP releases it, so real
-        // gestures work again with no background sensor drain.
-        var listening = false
-        fun startListening() {
-            if (listening) return
-            listening = true
-            feed.claimOverride(host)
-            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-
-        fun stopListening() {
-            if (!listening) return
-            listening = false
-            feed.releaseOverride(host)
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-
+    DisposableEffect(session, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> startListening()
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> stopListening()
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> session.start()
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> session.stop()
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            stopListening()
-            host.onTrigger = null
-            host.onSample = null
+            session.stop()
         }
     }
 
