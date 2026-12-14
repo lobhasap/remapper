@@ -66,6 +66,33 @@ class PaymentGuardTest {
     }
 
     @Test
+    fun oemCredentialSurfacesNeverResume() {
+        // Xiaomi/HyperOS, OxygenOS/ColorOS and Samsung host permission /
+        // credential prompts in their own security packages; resuming
+        // for any of them re-enables the service mid-payment-flow.
+        val oemSurfaces = listOf(
+            "com.miui.securitycenter",
+            "com.miui.packageinstaller",
+            "com.oplus.securitypermission",
+            "com.coloros.securitypermission",
+            "com.oplus.safecenter",
+            "com.coloros.safecenter",
+            "com.samsung.android.permissioncontroller",
+        )
+        for (pkg in oemSurfaces) {
+            assertTrue("$pkg is transient", PaymentGuard.isTransientSystemSurface(pkg))
+            assertFalse(
+                "should not resume for $pkg",
+                PaymentGuard.hasLeftPaymentApp(settings(), pkg, ownPackage),
+            )
+        }
+        // Ordinary OEM apps still count as leaving the payment flow.
+        for (pkg in listOf("com.miui.gallery", "com.coloros.video", "com.android.settings")) {
+            assertTrue("$pkg counts as left", PaymentGuard.hasLeftPaymentApp(settings(), pkg, ownPackage))
+        }
+    }
+
+    @Test
     fun hasLeftIgnoresTheGuardToggle() {
         // The watchdog gates on the lifecycle's canResume (paused flag OR
         // guard), so "has left" itself must not depend on the toggle: with

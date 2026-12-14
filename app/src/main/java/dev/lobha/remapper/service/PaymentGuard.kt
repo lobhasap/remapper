@@ -42,6 +42,26 @@ object PaymentGuard {
     )
 
     /**
+     * True for transient system surfaces that must never read as "left":
+     * the [SYSTEM_PACKAGES] families plus their OEM forks. Xiaomi/HyperOS
+     * hosts permission and credential prompts in its security manager
+     * (`com.miui.securitycenter`, `com.miui.packageinstaller`), OnePlus/
+     * Oppo theirs in ColorOS/OPlus security packages, and Samsung ships
+     * its own permission controller — counting any of those as "left"
+     * would auto-resume the service mid-payment-flow. The family checks
+     * (permissioncontroller/packageinstaller/securitypermission/
+     * safecenter segments) cover forks we have not enumerated; ordinary
+     * OEM apps (gallery, video, settings) still count as left.
+     */
+    fun isTransientSystemSurface(packageName: String): Boolean =
+        packageName in SYSTEM_PACKAGES ||
+            packageName.contains("permissioncontroller") ||
+            packageName.contains("packageinstaller") ||
+            packageName.contains("securitypermission") ||
+            packageName.contains("safecenter") ||
+            packageName.endsWith(".securitycenter")
+
+    /**
      * True when the foreground app is no longer a watched payment app and not
      * a transient system surface — the user has left the payment flow.
      * Independent of the payment-guard toggle: whether resuming is allowed
@@ -53,6 +73,7 @@ object PaymentGuard {
         ownPackage: String,
     ): Boolean {
         val pkg = foregroundPackage ?: return false
-        return pkg != ownPackage && pkg !in settings.paymentGuardApps && pkg !in SYSTEM_PACKAGES
+        return pkg != ownPackage && pkg !in settings.paymentGuardApps &&
+            !isTransientSystemSurface(pkg)
     }
 }
