@@ -155,7 +155,7 @@ The app matches the key by **scan code**, not key code, so it keeps working even
 
 The short version — everything after this is optional polish:
 
-1. **Download the APK** from the [latest release](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. Allow installs from that source if Android asks.
+1. **Download the APK** from the [latest release](https://github.com/lobhasap/remapper/releases/latest) and open it on the phone. If Android or Play Protect warns or blocks the install (“Blocked by Play Protect”, “may be harmful”), follow the [60-second fix](#install-it-anyway--the-60-second-fix) below — it takes a minute, and yes, this warning is expected for every sideloaded accessibility app.
 2. **Enable the key service:** open Remapper, tap **Accessibility service**, and turn on **Remapper Essential Key**. If the toggle is greyed out, allow restricted settings for the app first ([Setup step 1](#1-enable-the-essential-key-service-required)).
 3. **(Optional) gestures:** turn on **Gesture listener** and allow notifications. Chop, twist and flip start working with the screen off.
 4. **Map your triggers:** tap any trigger row — single/double/triple/long press, chop, twist, flip — and pick an action.
@@ -302,20 +302,21 @@ All are optional: without them the app still works, but Nothing OS keeps parts o
 | Camera shutter does nothing | Make sure a camera app is in front and its shutter is on screen |
 | Ring cycle never goes silent | Grant notification policy access from the Feel section |
 | Torch doesn't turn on | Some devices disable the flash while the camera is active |
-| Install blocked ("Blocked by Play Protect" / "may be harmful") | Sideloaded accessibility apps always trigger this — see [Install warnings](#install-warnings-play-protect--oem-blockers) below |
+| Install blocked ("Blocked by Play Protect" / "may be harmful") | Sideloaded accessibility apps always trigger this — follow the [60-second fix](#install-it-anyway--the-60-second-fix) |
 | Service or gestures die in the background (Samsung/OnePlus/Xiaomi) | Set Remapper battery usage to **Unrestricted** and allow autostart where offered (see Install warnings below) |
 
 Still stuck? The **Key test** card shows the last raw hardware event — if your press shows up there but no action fires, the problem is mapping or a guard (locked/battery/payment pause); if it never shows up, the service is not enabled.
 
-### Install warnings (Play Protect & OEM blockers)
+### Install it anyway — the 60-second fix
 
-Remapper is distributed as a signed APK from GitHub Releases, not the Play Store. Because it is an accessibility service that filters key events — and optionally holds the ADB-granted `WRITE_SECURE_SETTINGS` permission — Google Play Protect and several OEM installers warn about it or block installation outright. There is no code switch that removes these warnings for a sideloaded build; they are expected for this kind of app. To install and keep it running:
+> **"Blocked by Play Protect" / "may be harmful app" / installer blocked?** Remapper is a signed APK from GitHub Releases, not the Play Store. Because it is an accessibility service that filters key events — and optionally holds the ADB-granted `WRITE_SECURE_SETTINGS` permission — Play Protect and several OEM installers flag *every* sideloaded build like this. It is expected, there is no code switch to remove it, and it takes about a minute to get past. You can verify the download first: the release page lists the APK's SHA-256 (`v2.9`: `5a9fd55de0f9497fd33384395837a99dbf73f462dc500f7e93ffe07aa5796e92`).
 
-- **Google Play Protect (all brands):** if Android blocks the install with "Blocked by Play Protect", tap **Install anyway** when offered. If installation is fully blocked: Play Store → profile icon → **Play Protect** → ⚙️ → turn off **Scan apps with Play Protect**, install Remapper, then turn scanning back on.
-- **Samsung:** Auto Blocker (Settings → Security and privacy → Auto Blocker) blocks sideloaded and USB-debugging installs — allow the install (or temporarily turn Auto Blocker off). Afterwards set Remapper's battery usage to **Unrestricted**, or Samsung kills the listener in the background.
-- **OnePlus / OxygenOS:** allow installs for whichever app you open the APK with ("Install via unknown apps"), dismiss any "Verify apps" prompt via the Play Protect steps above, and in App info set battery to **Don't optimize** and allow **Autostart** — OxygenOS otherwise kills the service.
-- **Xiaomi / MIUI:** proceed past the installer's own risk warning with **Install anyway**; turn **Autostart** on and set Battery saver to **No restrictions** for Remapper, or MIUI kills the accessibility service and gesture listener.
-- **Android 13+ "restricted settings":** sideloaded apps start restricted, which greys out accessibility toggles. Fix: App info (ⓘ) → ⋮ → **Allow restricted settings** (see Setup step 1).
+1. **Allow installs from this source** when Android asks (the browser or file manager you opened the APK with).
+2. **Play Protect:** if you see “Blocked by Play Protect”, tap **Install anyway** when offered. If there is no such button and the install is fully blocked: Play Store → profile icon → **Play Protect** → ⚙️ → turn off **Scan apps with Play Protect**, install Remapper, then turn scanning back on.
+3. **Samsung:** Auto Blocker (Settings → Security and privacy → Auto Blocker) blocks sideloaded installs — allow the install (or temporarily turn Auto Blocker off). Afterwards set Remapper's battery usage to **Unrestricted**, or Samsung kills the listener in the background.
+4. **OnePlus / OxygenOS:** allow installs for whichever app you open the APK with (“Install via unknown apps”), dismiss any “Verify apps” prompt via the Play Protect steps above, and in App info set battery to **Don't optimize** and allow **Autostart** — OxygenOS otherwise kills the service.
+5. **Xiaomi / MIUI / HyperOS:** proceed past the installer's risk warning with **Install anyway**; turn **Autostart** on and set Battery saver to **No restrictions** for Remapper, or the OEM kills the accessibility service and gesture listener.
+6. **Android 13+ “restricted settings”:** sideloaded apps start restricted, which greys out accessibility toggles. Fix: App info (ⓘ) → ⋮ → **Allow restricted settings** (see Setup step 1).
 
 ## Features
 
